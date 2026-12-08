@@ -1,0 +1,69 @@
+// 보스 3 심해 군주: 촉수·먹물·소용돌이·물방울 감옥·전기 뱀장어·해일·밀물·대소용돌이
+import type { Boss, Player, World } from './types';
+import { addHazard } from './world';
+import { phaseMax, safeSpots, thinkWith } from './boss';
+import { DEEP as D } from '../data/deep';
+import { ARENA_R } from '../data/arena';
+
+export function createDeep(w: World): Boss[] {
+  const hp = D.hp * w.mods.bossHp;
+  return [{ id: w.nextId++, x: D.x, y: D.y, r: D.r, hp, maxHp: hp, nextPatternAt: w.t + D.firstAt, lastPattern: 0 }];
+}
+
+export function availableDeep(w: World, b: Boss): number[] {
+  const max = phaseMax(b, D.phase2, D.phase3);
+  const safeUp = w.hazards.some(h => h.shape.k === 'safe');
+  const trapped = w.adds.some(a => a.trap !== undefined);
+  return Array.from({ length: max }, (_, i) => i + 1).filter(n => n !== b.lastPattern
+    && !(n === 4 && trapped) && !((n === 6 || n === 7 || n === 8) && safeUp) && !(n === 8 && !w.mods.finale));
+}
+
+export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase3: D.phase3, solo: [4, 6, 7, 8] });
+
+const alive = (w: World) => w.players.filter(p => p.alive);
+
+/** 패턴 n 을 시작하고 보스가 묶이는 시간(초)을 돌려준다 */
+export function runDeep(w: World, b: Boss, n: number): number {
+  const ps = alive(w);
+  const target: Player = ps[Math.floor(w.rng() * ps.length)];
+  switch (n) {
+    case 1: // 가장자리 무작위 자리에서 대상 자리를 지나 내려침
+      for (let i = 0; i < D.p1.count; i++) {
+        const a = w.rng() * Math.PI * 2, x = Math.cos(a) * ARENA_R, y = Math.sin(a) * ARENA_R;
+        addHazard(w, { k: 'rect', x, y, angle: Math.atan2(target.y - y, target.x - x), len: D.p1.len, w: D.p1.w },
+          { warn: D.p1.warn + D.p1.delay * i, active: D.p1.active, dmg: D.p1.dmg });
+      }
+      return D.p1.busy;
+    case 2:
+      for (const p of ps)
+        addHazard(w, { k: 'circle', x: p.x, y: p.y, r: D.p2.r }, { warn: D.p2.warn, active: D.p2.active, dmg: D.p2.dmg }).ink = D.p2.ink;
+      return D.p2.busy;
+    case 3:
+      addHazard(w, { k: 'circle', x: 0, y: 0, r: D.p3.r }, { warn: D.p3.warn, active: D.p3.active, dmg: 0 }).pull = D.p3.pull;
+      addHazard(w, { k: 'circle', x: 0, y: 0, r: D.p3.core }, { warn: D.p3.warn, active: D.p3.active, dmg: D.p3.dmg, tick: D.p3.tick });
+      return D.p3.busy;
+    case 4:
+      w.adds.push({ id: w.nextId++, x: target.x, y: target.y, r: D.p4.r, hp: D.p4.hp * w.mods.bossHp, speed: 0, dmg: D.p4.dmg,
+        trap: target.id, until: w.t + D.p4.life });
+      return D.p4.busy;
+    case 5: { // 같은 방향 선 3개, 간격 spacing ± jitter
+      const a = w.rng() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i < D.p5.count; i++) {
+        const o = (i - (D.p5.count - 1) / 2) * D.p5.spacing + (w.rng() * 2 - 1) * D.p5.jitter;
+        addHazard(w, { k: 'rect', x: -c * ARENA_R - s * o, y: -s * ARENA_R + c * o, angle: a, len: 2 * ARENA_R, w: D.p5.w },
+          { warn: D.p5.warn + D.p5.delay * i, active: D.p5.active, dmg: D.p5.dmg });
+      }
+      return D.p5.busy;
+    }
+    case 6:
+      addHazard(w, { k: 'safe', circles: safeSpots(w, D.p6) }, { warn: D.p6.warn, active: D.p6.active, dmg: D.p6.dmg });
+      return D.p6.busy;
+    case 7: // 예고 배율은 첫 원에만: 다음 원은 앞 원이 끝나는 순간 시작
+      D.p7.rs.forEach((r, k) => addHazard(w, { k: 'safe', circles: [{ x: 0, y: 0, r }] },
+        { warn: D.p7.warn + (D.p7.every * k) / w.mods.warn, active: D.p7.every, dmg: D.p7.dmg, tick: D.p7.tick }));
+      return D.p7.busy;
+    case 8:
+      return Math.max(runDeep(w, b, 3), runDeep(w, b, 5), runDeep(w, b, 6));
+  }
+  throw new Error(`심해 군주 패턴 ${n} 없음`);
+}

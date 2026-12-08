@@ -70,9 +70,9 @@ test('저장 형식', () => {
     expect(parseSave(bad)).toBeNull();
 });
 
-test('expert 스테이지 3 보스 체력 1.4 × 2.4 (스테이지 2 는 여왕 자체 체력이라 1.4 × 1)', () => {
+test('expert 보스 체력 1.4 (스테이지 2·3 은 보스 자체 체력이라 배율 1)', () => {
   const r = newRun('archer', 'expert', 1); r.stage = 2;
-  expect(worldMods(r).bossHp).toBeCloseTo(3.36);
+  expect(worldMods(r).bossHp).toBeCloseTo(1.4);
   r.stage = 1;
   expect(worldMods(r).bossHp).toBeCloseTo(1.4);
 });
