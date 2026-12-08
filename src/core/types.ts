@@ -9,7 +9,7 @@ export interface Hazard {
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
-  invulnUntil: number; nextShotAt: number;
+  invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -23,8 +23,10 @@ export interface World {
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
   result: 'playing' | 'win' | 'lose'; bossInvulnerable: boolean;
   pendingEvents: GameEvent[]; // think 가 넣고 step 이 비우며 내보냄
+  mods: Mods;
 }
-export interface PlayerInput { id: number; mx: number; my: number; attack: boolean } // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로
+// mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. attack = Q 를 누르고 있음 (기본 공격 없음, 2b 에서 w·e·r 과 같이 이름 바꿈)
+export interface PlayerInput { id: number; mx: number; my: number; attack: boolean }
 export type GameEvent =
   | { type: 'hit'; playerId: number; dmg: number }
   | { type: 'pattern'; bossId: number; pattern: number }
@@ -40,3 +42,5 @@ export type SkillSpec =
   | { kind: 'shot'; dmg: number; cd: number; range: number; speed: number; pierce: boolean }
   | { kind: 'dash'; dmg: number; cd: number; dist: number; speed: number; stun: number };
 export interface PlayerSpec { maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number; q: SkillSpec }
+export type Difficulty = 'easy' | 'hard' | 'expert';
+export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용

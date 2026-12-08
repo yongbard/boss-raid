@@ -1,19 +1,24 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Boss, Bullet, GameEvent, Hazard, Player, PlayerInput, Shape, World } from './types';
+import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, World } from './types';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
-import { PLAYER } from '../data/player';
+import { DEFAULT_SPEC, PLAYER } from '../data/player';
+import { HARD_MODS } from '../data/difficulty';
+import { armorFactor } from './stats';
 
-export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[]): World {
+export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[],
+  opts: { specs?: PlayerSpec[]; mods?: Mods } = {}): World {
   const w: World = {
     t: 0, rng: makeRng(seed), nextId: playerCount, players: [], bosses: [], hazards: [], bullets: [], adds: [], shots: [],
-    split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [],
+    split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [], mods: opts.mods ?? HARD_MODS,
   };
-  for (let i = 0; i < playerCount; i++)
+  for (let i = 0; i < playerCount; i++) {
+    const spec = opts.specs?.[i] ?? DEFAULT_SPEC;
     w.players.push({
       id: i, x: (i - (playerCount - 1) / 2) * PLAYER.spacing, y: PLAYER.startY,
-      hp: PLAYER.hp, maxHp: PLAYER.hp, alive: true, invulnUntil: 0, nextShotAt: 0,
+      hp: spec.maxHp, maxHp: spec.maxHp, alive: true, invulnUntil: 0, nextShotAt: 0, spec,
     });
+  }
   w.bosses = bossFactory(w);
   return w;
 }
@@ -21,7 +26,7 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
 export function addHazard(w: World, shape: Shape,
   o: { warn: number; active: number; dmg: number; tick?: number; slow?: number }): Hazard {
   const h: Hazard = {
-    id: w.nextId++, shape, warnUntil: w.t + o.warn, activeUntil: w.t + o.warn + o.active, dmg: o.dmg,
+    id: w.nextId++, shape, warnUntil: w.t + o.warn * w.mods.warn, activeUntil: w.t + o.warn * w.mods.warn + o.active, dmg: o.dmg,
     tick: o.tick, slow: o.slow, hit: new Set(), lastTick: new Map(),
   };
   w.hazards.push(h);
@@ -39,21 +44,24 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     if (w.t < p.invulnUntil) return;
     p.invulnUntil = w.t + PLAYER.invuln;
   }
+  dmg *= w.mods.bossDmg * armorFactor(p.spec.armor);
   p.hp = Math.max(0, p.hp - dmg);
   ev.push({ type: 'hit', playerId: p.id, dmg });
 }
 
 function shoot(w: World, p: Player) {
-  let best: { x: number; y: number } | undefined, bd = PLAYER.range;
+  const q = p.spec.q;
+  if (q.kind !== 'shot') return; // shortcut: 돌진은 과제 3
+  let best: { x: number; y: number } | undefined, bd = q.range;
   for (const t of [...w.bosses, ...w.adds]) {
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d <= bd) { bd = d; best = t; }
   }
   if (!best) return;
   const a = Math.atan2(best.y - p.y, best.x - p.x);
-  w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * PLAYER.shotSpeed, vy: Math.sin(a) * PLAYER.shotSpeed,
-    dmg: PLAYER.shotDmg, until: w.t + PLAYER.range / PLAYER.shotSpeed });
-  p.nextShotAt = w.t + PLAYER.shotEvery;
+  w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
+    dmg: q.dmg, until: w.t + q.range / q.speed });
+  p.nextShotAt = w.t + q.cd;
 }
 
 export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: World, b: Boss) => void): GameEvent[] {
@@ -67,11 +75,12 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
     const slow = Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
-    const v = PLAYER.speed * (1 - slow) * dt * k;
+    const v = p.spec.speed * (1 - slow) * dt * k;
     p.x += inp.mx * v; p.y += inp.my * v;
     clampToArena(p, PLAYER.r);
     if (inp.attack && w.t >= p.nextShotAt) shoot(w, p);
   }
+  for (const p of w.players) if (p.alive) p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
 
   for (const b of w.bosses) {
     think(w, b);

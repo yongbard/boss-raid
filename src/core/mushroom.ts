@@ -5,7 +5,8 @@ import { clampToArena } from './geom';
 import { MUSHROOM as M } from '../data/mushroom';
 
 export function createMushroom(w: World): Boss[] {
-  return [{ id: w.nextId++, x: M.x, y: M.y, r: M.r, hp: M.hp, maxHp: M.hp, nextPatternAt: w.t + M.firstAt, lastPattern: 0 }];
+  const hp = M.hp * w.mods.bossHp;
+  return [{ id: w.nextId++, x: M.x, y: M.y, r: M.r, hp, maxHp: hp, nextPatternAt: w.t + M.firstAt, lastPattern: 0 }];
 }
 
 export function availablePatterns(w: World, b: Boss): number[] {
@@ -13,7 +14,7 @@ export function availablePatterns(w: World, b: Boss): number[] {
   const max = ratio > M.phase2 ? 4 : ratio > M.phase3 ? 6 : 8;
   const all = Array.from({ length: max }, (_, i) => i + 1);
   const safeUp = w.hazards.some(h => h.shape.k === 'safe'); // 분열 뒤 두 보스의 숲의 분노가 겹치면 피할 곳이 없음
-  return all.filter(n => n !== b.lastPattern && !(n === 7 && w.split) && !(n === 8 && safeUp));
+  return all.filter(n => n !== b.lastPattern && !(n === 7 && w.split) && !(n === 8 && (safeUp || !w.mods.finale)));
 }
 
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
@@ -24,7 +25,7 @@ export function thinkMushroom(w: World, b: Boss): void {
   const n = pick(w, availablePatterns(w, b));
   const busy = runPattern(w, b, n);
   b.lastPattern = n;
-  b.nextPatternAt = w.t + busy + M.gap;
+  b.nextPatternAt = w.t + busy * w.mods.warn + M.gap; // easy 는 예고가 길어서 쉬는 시간도 같이 늘림
   w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n });
 }
 
@@ -93,7 +94,7 @@ export function runPattern(w: World, b: Boss, n: number): number {
     case 4: {
       addHazard(w, { k: 'rect', x: b.x, y: b.y, angle: aim, len: M.p4.len, w: M.p4.w },
         { warn: M.p4.warn, active: M.p4.active, dmg: M.p4.dmg });
-      const from = w.t + M.p4.warn;
+      const from = w.t + M.p4.warn * w.mods.warn;
       b.charge = { vx: Math.cos(aim) * M.p4.speed, vy: Math.sin(aim) * M.p4.speed, from, until: from + M.p4.len / M.p4.speed };
       return M.p4.busy;
     }

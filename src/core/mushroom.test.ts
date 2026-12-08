@@ -5,6 +5,7 @@ import type { PlayerInput, World } from './types';
 import { MUSHROOM as M } from '../data/mushroom';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
+import { DIFFICULTY } from '../data/difficulty';
 
 const DT = 1 / 60;
 const noThink = () => {};
@@ -208,4 +209,28 @@ test('안전 원 장판이 남아 있으면 패턴 8 을 다시 고르지 않는
   expect(availablePatterns(w, b)).not.toContain(8);
   w.hazards = [];
   expect(availablePatterns(w, b)).toContain(8);
+});
+
+const easy = { ...DIFFICULTY.easy };
+
+test('easy: 체력 0.7배, 패턴 8 없음', () => {
+  const w = createWorld(3, 1, createMushroom, { mods: easy }), b = w.bosses[0];
+  expect(b.maxHp).toBeCloseTo(M.hp * 0.7);
+  b.hp = b.maxHp * 0.1;
+  expect(availablePatterns(w, b)).not.toContain(8);
+});
+
+test('easy: 몸통 박치기 예고 1.5배, 돌진은 예고 끝에 시작', () => {
+  const w = createWorld(3, 1, createMushroom, { mods: easy }), b = w.bosses[0];
+  runPattern(w, b, 4);
+  expect(w.hazards[0].warnUntil).toBeCloseTo(M.p4.warn * 1.5);
+  expect(b.charge!.from).toBeCloseTo(w.hazards[0].warnUntil);
+});
+
+test('easy: 다음 패턴까지 busy 도 1.5배', () => {
+  const w = createWorld(3, 1, createMushroom, { mods: easy }), b = w.bosses[0];
+  w.t = b.nextPatternAt;
+  thinkMushroom(w, b);
+  const n = b.lastPattern, busy = runPattern(createWorld(3, 1, createMushroom), createWorld(3, 1, createMushroom).bosses[0], n);
+  expect(b.nextPatternAt - w.t).toBeCloseTo(busy * 1.5 + M.gap);
 });

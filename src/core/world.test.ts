@@ -2,7 +2,9 @@ import { expect, test } from 'vitest';
 import { addHazard, createWorld, step } from './world';
 import type { Boss, PlayerInput, World } from './types';
 import { ARENA_R } from '../data/arena';
-import { PLAYER } from '../data/player';
+import { DEFAULT_SPEC, PLAYER } from '../data/player';
+import { armorFactor } from './stats';
+import { HARD_MODS } from '../data/difficulty';
 
 const DT = 1 / 60;
 const idle = () => {};
@@ -89,4 +91,19 @@ test('사람이 모두 죽으면 lose', () => {
   w.players.forEach(p => (p.hp = 0));
   expect(run(w, DT).map(e => e.type)).toContain('lose');
   expect(w.result).toBe('lose');
+});
+
+test('보스 피해 배율과 방어', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, armor: 10 }], mods: { ...HARD_MODS, bossDmg: 0.6 } });
+  const p = w.players[0];
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 1, dmg: 100 });
+  run(w, DT);
+  expect(p.hp).toBeCloseTo(500 - 100 * 0.6 * armorFactor(10));
+});
+
+test('체력 회복은 최대 체력까지', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, hpRegen: 10 }] });
+  w.players[0].hp = 495;
+  run(w, 1);
+  expect(w.players[0].hp).toBe(500);
 });

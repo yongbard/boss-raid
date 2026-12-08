@@ -1,3 +1,5 @@
+import type { PlayerSpec } from '../core/types';
+
 // 1단계 캐릭터: 바람 궁수 기본 공격만 (설계 5.4 #9)
 export const PLAYER = {
   hp: 500,
@@ -10,4 +12,10 @@ export const PLAYER = {
   invuln: 0.5,       // 맞은 뒤 무적(초)
   startY: 400,
   spacing: 60,       // 시작할 때 사람 사이 간격
+};
+
+// 1단계 값으로 만든 기본 능력 (시험·perf 용, 판 없이 투기장을 열 때)
+export const DEFAULT_SPEC: PlayerSpec = {
+  maxHp: PLAYER.hp, hpRegen: 0, maxMana: 0, manaRegen: 0, armor: 0, speed: PLAYER.speed,
+  q: { kind: 'shot', dmg: PLAYER.shotDmg, cd: PLAYER.shotEvery, range: PLAYER.range, speed: PLAYER.shotSpeed, pierce: false },
 };
