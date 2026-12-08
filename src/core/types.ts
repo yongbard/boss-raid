@@ -13,7 +13,7 @@ export interface Player {
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
-  nextPatternAt: number; lastPattern: number; charge?: { vx: number; vy: number; until: number };
+  nextPatternAt: number; lastPattern: number; charge?: { vx: number; vy: number; from: number; until: number };
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number }
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number }

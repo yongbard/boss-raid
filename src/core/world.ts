@@ -71,8 +71,20 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (inp.attack && w.t >= p.nextShotAt) shoot(w, p);
   }
 
-  for (const b of w.bosses) think(w, b);
+  for (const b of w.bosses) {
+    think(w, b);
+    const c = b.charge;
+    if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt; b.y += c.vy * dt; clampToArena(b, b.r); }
+  }
 
+  for (const a of w.adds) {
+    let near: Player | undefined, nd = Infinity;
+    for (const p of w.players) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      if (p.alive && d < nd) { nd = d; near = p; }
+    }
+    if (near && nd > 0) { const s = Math.min(a.speed * dt, nd); a.x += (near.x - a.x) / nd * s; a.y += (near.y - a.y) / nd * s; }
+  }
   for (const b of w.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const s of w.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
 
@@ -96,6 +108,8 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     }
     for (const b of w.bullets)
       if (Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
+    for (const a of w.adds)
+      if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
   }
 
   w.hazards = w.hazards.filter(h => w.t < h.activeUntil);
