@@ -7,7 +7,7 @@ import { PLAYER } from '../data/player';
 
 const POOL = 400;
 const C = {
-  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a,
+  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
 };
 
@@ -56,7 +56,7 @@ export class Drawer {
     const active = isActive(w, h);
     // 예고는 끝나 갈수록 진해진다 (마지막 1초 동안)
     const alpha = active ? 0.55 : 0.12 + 0.3 * (1 - Math.min(1, h.warnUntil - w.t));
-    const color = h.slow ? C.slow : C.danger;
+    const color = h.byPlayer ? C.mine : h.slow ? C.slow : C.danger;
     const s = h.shape;
     if (s.k === 'circle') {
       g.fillStyle(color, alpha).fillCircle(s.x, s.y, s.r);
@@ -69,6 +69,9 @@ export class Drawer {
       ];
       g.fillStyle(color, alpha).fillPoints(pts, true);
       if (!active) g.lineStyle(2, color, 0.9).strokePoints(pts, true);
+    } else if (s.k === 'tri') {
+      const pts = s.pts.map(p => new Phaser.Math.Vector2(p.x, p.y));
+      g.fillStyle(color, alpha).fillPoints(pts, true).lineStyle(2, color, 0.9).strokePoints(pts, true);
     } else {
       g.fillStyle(color, alpha).fillCircle(0, 0, ARENA_R);
       for (const c of s.circles) g.fillStyle(C.safe, 0.6).fillCircle(c.x, c.y, c.r).lineStyle(3, 0xffffff, 0.9).strokeCircle(c.x, c.y, c.r);

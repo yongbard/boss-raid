@@ -31,3 +31,10 @@ test('clampToArena 는 반지름 안으로', () => {
   clampToArena(q, 20);
   expect(q.x).toBe(10);
 });
+
+test('삼각형 안·밖', () => {
+  const s: Shape = { k: 'tri', pts: [{ x: 0, y: -100 }, { x: 87, y: 50 }, { x: -87, y: 50 }] };
+  expect(contains(s, 0, 0)).toBe(true);
+  expect(contains(s, 0, 80)).toBe(false);
+  expect(contains(s, 80, -80)).toBe(false);
+});

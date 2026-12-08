@@ -1,11 +1,13 @@
 export type Shape =
   | { k: 'circle'; x: number; y: number; r: number }
   | { k: 'rect'; x: number; y: number; angle: number; len: number; w: number } // (x,y) 에서 angle 방향으로 len, 폭 w
-  | { k: 'safe'; circles: { x: number; y: number; r: number }[] };             // 투기장에서 원들 밖이 모두 위험
+  | { k: 'safe'; circles: { x: number; y: number; r: number }[] }
+  | { k: 'tri'; pts: { x: number; y: number }[] };                                // 꼭짓점 3개 (성좌)             // 투기장에서 원들 밖이 모두 위험
 
 export interface Hazard {
   id: number; shape: Shape; warnUntil: number; activeUntil: number; dmg: number;
   tick?: number; slow?: number; hit: Set<number>; lastTick: Map<number, number>;
+  byPlayer?: boolean; // 내 스킬 장판: 보스·졸개만 때림 (hit·lastTick 키는 그 id)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;

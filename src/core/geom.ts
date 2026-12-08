@@ -13,6 +13,13 @@ export function contains(s: Shape, x: number, y: number): boolean {
     }
     case 'safe':
       return !s.circles.some(c => Math.hypot(x - c.x, y - c.y) <= c.r);
+    case 'tri': {
+      // 세 변에 대해 같은 쪽이면 안
+      const [a, b, c] = s.pts;
+      const side = (p: typeof a, q: typeof a) => (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x);
+      const d1 = side(a, b), d2 = side(b, c), d3 = side(c, a);
+      return (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
+    }
   }
 }
 

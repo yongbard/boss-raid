@@ -296,3 +296,50 @@ test('철벽 중 죽으면 폭발 없음', () => {
   expect(p.alive).toBe(false);
   expect(w.bosses[0].hp).toBe(10000);
 });
+
+test('내 장판은 보스만 때리고 나는 안 맞음, 보스 장판은 보스를 안 때림', () => {
+  const w = createWorld(1, 1, dummy(1000)), p = w.players[0], b = w.bosses[0];
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 2000 }, { warn: 0, active: 1, dmg: 50, byPlayer: true });
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 2000 }, { warn: 0, active: 1, dmg: 70 });
+  run(w, 0.1);
+  expect(b.hp).toBe(950);
+  expect(p.hp).toBe(430);
+});
+
+test('easy 여도 내 장판 예고는 그대로', () => {
+  const w = createWorld(1, 1, dummy(), { mods: { ...HARD_MODS, warn: 1.5 } });
+  const h = addHazard(w, { k: 'circle', x: 0, y: 0, r: 10 }, { warn: 0.5, active: 1, dmg: 1, byPlayer: true });
+  expect(h.warnUntil).toBeCloseTo(0.5);
+});
+
+test('성좌: 대상 둘레 삼각형, 0.5초마다', () => {
+  const zone = { kind: 'zone', dmg: 30, cd: 9, mana: 0, shape: 'tri', size: 130, time: 3, tick: 0.5, range: 2000 } as const;
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('w', zone)] });
+  run(w, DT, { cast: 'w' });
+  expect(w.hazards[0].shape.k).toBe('tri');
+  run(w, 1.1);
+  expect(w.bosses[0].hp).toBe(1000 - 30 * 3);
+});
+
+test('유성우: spread 0 이면 count 개 모두 맞음, 대상이 없으면 쓰지 않음', () => {
+  const met = { kind: 'meteors', dmg: 50, cd: 60, mana: 40, count: 4, over: 1, spread: 0, r: 90, range: 2000 } as const;
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('r', met)] });
+  run(w, DT, { cast: 'r' });
+  run(w, 1.5);
+  expect(w.bosses[0].hp).toBe(800);
+  const w2 = createWorld(1, 2, () => [], { specs: [withSkill('r', met)] });
+  w2.result = 'playing';
+  step(w2, DT, [{ id: 0, mx: 0, my: 0, q: false, cast: 'r' }], idle);
+  expect(w2.players[0].mana).toBe(100);
+});
+
+test('쌓기: W 두 번 뒤 Q 피해 1.2배, keep 지나면 1배', () => {
+  const spec: PlayerSpec = { ...withSkill('w', { kind: 'haste', cd: 0, mana: 0, time: 1, mul: 1 }), passive: { kind: 'stack', per: 0.1, max: 5, keep: 6 } };
+  const w = createWorld(1, 1, dummy(1000), { specs: [spec] });
+  run(w, DT, { cast: 'w' }); run(w, DT, { cast: 'w' });
+  run(w, DT, { q: true }); run(w, 1.0); // 한 발만 쏘고 닿을 때까지
+  expect(w.bosses[0].hp).toBeCloseTo(1000 - 24);
+  run(w, 7);
+  run(w, DT, { q: true }); run(w, 1.0);
+  expect(w.bosses[0].hp).toBeCloseTo(1000 - 24 - 20);
+});

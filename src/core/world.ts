@@ -27,9 +27,10 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
 }
 
 export function addHazard(w: World, shape: Shape,
-  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number }): Hazard {
+  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number; byPlayer?: boolean }): Hazard {
+  const warn = o.byPlayer ? o.warn : o.warn * w.mods.warn; // 난이도 예고 배율은 보스 장판만
   const h: Hazard = {
-    id: w.nextId++, shape, warnUntil: w.t + o.warn * w.mods.warn, activeUntil: w.t + o.warn * w.mods.warn + o.active, dmg: o.dmg,
+    id: w.nextId++, shape, warnUntil: w.t + warn, activeUntil: w.t + warn + o.active, dmg: o.dmg, byPlayer: o.byPlayer,
     tick: o.tick, slow: o.slow, hit: new Set(), lastTick: new Map(),
   };
   w.hazards.push(h);
@@ -61,7 +62,11 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
   ev.push({ type: 'hit', playerId: p.id, dmg });
 }
 
-const rage = (w: World, p: Player) => (w.t < p.rageUntil ? ITEM.rageMul : 1);
+/** 스킬 피해 배율: 분노 물약 × 점성술사 쌓기 (쓰는 순간 계산) */
+function power(w: World, p: Player): number {
+  const pv = p.spec.passive, stacks = pv.kind === 'stack' && w.t < p.stackUntil ? p.stacks : 0;
+  return (w.t < p.rageUntil ? ITEM.rageMul : 1) * (1 + (pv.kind === 'stack' ? pv.per : 0) * stacks);
+}
 
 /** 소비 아이템 한 칸 쓰기. 빈 칸이면 아무 일 없음, 다 쓰면 칸을 지워 뒤 칸이 당겨진다 */
 function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
@@ -96,6 +101,11 @@ function castSkill(w: World, p: Player, k: SkillKey) {
   if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s)) return;
   p.mana -= s.mana;
   p.cds[k] = w.t + s.cd;
+  const pv = p.spec.passive;
+  if (pv.kind === 'stack') { // 이번 스킬은 쌓기 전 배율, 다음 스킬부터 +1
+    p.stacks = Math.min(pv.max, (w.t < p.stackUntil ? p.stacks : 0) + 1);
+    p.stackUntil = w.t + pv.keep;
+  }
 }
 
 /** 스킬 효과. 대상을 못 찾아 쓰지 못하면 false */
@@ -104,8 +114,26 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
     case 'guard': p.guard = { until: w.t + s.time, mul: s.mul }; return true;
     case 'invuln': p.shieldUntil = Math.max(p.shieldUntil, w.t + s.time); return true;
     case 'haste': p.hasteUntil = w.t + s.time; p.hasteMul = s.mul; return true;
-    case 'counter': p.counter = { until: w.t + s.time, dmg: s.dmg, range: s.range }; return true;
-    case 'wall': p.wall = { until: w.t + s.time, mul: s.mul, dmg: s.dmg, r: s.blastR, per: s.blastPer, taken: 0 }; return true;
+    case 'counter': p.counter = { until: w.t + s.time, dmg: s.dmg * power(w, p), range: s.range }; return true;
+    case 'wall': p.wall = { until: w.t + s.time, mul: s.mul, dmg: s.dmg * power(w, p), r: s.blastR, per: s.blastPer, taken: 0 }; return true;
+    case 'zone': {
+      const t = nearest(w, p, s.range);
+      if (!t) return false;
+      const shape: Shape = s.shape === 'circle' ? { k: 'circle', x: t.x, y: t.y, r: s.size }
+        : { k: 'tri', pts: [0, 1, 2].map(i => ({ x: t.x + Math.cos(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size, y: t.y + Math.sin(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size })) };
+      addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true });
+      return true;
+    }
+    case 'meteors': {
+      const t = nearest(w, p, s.range);
+      if (!t) return false;
+      for (let i = 0; i < s.count; i++) {
+        const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * s.spread;
+        addHazard(w, { k: 'circle', x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: s.r },
+          { warn: s.over * i / s.count, active: 0.2, dmg: s.dmg * power(w, p), byPlayer: true });
+      }
+      return true;
+    }
     default: return false; // shortcut: 나머지 종류는 2b 과제 2~4
   }
 }
@@ -118,8 +146,8 @@ function castQ(w: World, p: Player) {
   const a = Math.atan2(best.y - p.y, best.x - p.x);
   if (q.kind === 'shot')
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
-      dmg: q.dmg * rage(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
-  else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg * rage(w, p), stun: q.stun };
+      dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
+  else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg * power(w, p), stun: q.stun };
   p.nextShotAt = w.t + q.cd;
 }
 
@@ -200,7 +228,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   // 장판·탄 → 사람
   for (const p of w.players) {
     for (const h of w.hazards) {
-      if (!isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
+      if (h.byPlayer || !isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
       if (h.tick) {
         const last = h.lastTick.get(p.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); }
@@ -210,6 +238,18 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
     for (const a of w.adds)
       if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
+  }
+
+  // 내 스킬 장판 → 보스·졸개 (중심 기준, 사람과 같은 tick / 한 번 규칙)
+  for (const h of w.hazards) {
+    if (!h.byPlayer || !isActive(w, h)) continue;
+    for (const t of [...w.bosses, ...w.adds]) {
+      if (!contains(h.shape, t.x, t.y)) continue;
+      if (h.tick) {
+        const last = h.lastTick.get(t.id);
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg); }
+      } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg); }
+    }
   }
 
   w.hazards = w.hazards.filter(h => w.t < h.activeUntil);
