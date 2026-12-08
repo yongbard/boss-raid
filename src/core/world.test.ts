@@ -253,3 +253,46 @@ test('마나 회복은 최대까지', () => {
   run(w, 1);
   expect(w.players[0].mana).toBe(100);
 });
+
+const wallR = { kind: 'wall', dmg: 100, cd: 60, mana: 0, time: 5, mul: 0.2, blastR: 2000, blastPer: 1 } as const;
+
+test('반격: 장판 tick 여러 번이어도 첫 피해만 0, 반격 한 번', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('e', { kind: 'counter', dmg: 80, cd: 8, mana: 0, time: 1, range: 2000 })] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'e' });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 1, dmg: 10, tick: 0.25 });
+  run(w, 0.6);
+  expect(w.bosses[0].hp).toBe(920);
+  expect(p.hp).toBe(500 - 10 * 2);
+});
+
+test('반격 자세 중 안 맞으면 시간이 지나 사라짐', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('e', { kind: 'counter', dmg: 80, cd: 8, mana: 0, time: 1, range: 2000 })] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'e' });
+  run(w, 1.1);
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 10 });
+  run(w, 0.1);
+  expect([p.hp, w.bosses[0].hp]).toEqual([490, 1000]);
+});
+
+test('철벽: 5초 뒤 막은 피해만큼 더해 폭발', () => {
+  const w = createWorld(1, 1, dummy(10000), { specs: [withSkill('r', wallR)] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'r' });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 200 });
+  run(w, 5.1);
+  expect(p.hp).toBeCloseTo(500 - 40);
+  expect(w.bosses[0].hp).toBeCloseTo(10000 - 100 - 160);
+});
+
+test('철벽 중 죽으면 폭발 없음', () => {
+  const w = createWorld(1, 2, dummy(10000), { specs: [withSkill('r', wallR)] }); // 둘이라 한 명이 죽어도 계속
+  const p = w.players[0];
+  run(w, DT, { cast: 'r' });
+  p.hp = 1;
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 200 });
+  run(w, 5.1);
+  expect(p.alive).toBe(false);
+  expect(w.bosses[0].hp).toBe(10000);
+});

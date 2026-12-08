@@ -15,6 +15,8 @@ export interface Player {
   dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number }; // 방패 돌진 중. dx,dy 단위 방향, left 남은 거리
   mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
   guard?: { until: number; mul: number };   // 방패 막기: 받는 피해 × mul
+  counter?: { until: number; dmg: number; range: number };  // 반격 자세: 첫 피해 0 + 반격
+  wall?: { until: number; mul: number; dmg: number; r: number; per: number; taken: number }; // 철벽: taken = 막은 피해
   hasteUntil: number; hasteMul: number;      // 바람 걸음
   stacks: number; stackUntil: number;        // 점성술사 쌓기
 }

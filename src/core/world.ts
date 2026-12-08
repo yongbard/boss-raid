@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
+import type { Add, Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
@@ -48,7 +48,15 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     p.invulnUntil = w.t + PLAYER.invuln;
   }
   dmg *= w.mods.bossDmg * armorFactor(p.spec.armor);
+  if (p.counter && w.t < p.counter.until) { // 반격 자세: 이 피해는 0, 가까운 적에게 되돌림 (한 번)
+    const c = p.counter;
+    p.counter = undefined;
+    const t = nearest(w, p, c.range);
+    if (t) hurt(w, t, c.dmg);
+    return;
+  }
   if (p.guard && w.t < p.guard.until) dmg *= p.guard.mul;
+  if (p.wall && w.t < p.wall.until) { p.wall.taken += dmg * (1 - p.wall.mul); dmg *= p.wall.mul; }
   p.hp = Math.max(0, p.hp - dmg);
   ev.push({ type: 'hit', playerId: p.id, dmg });
 }
@@ -67,6 +75,21 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   ev.push({ type: 'item', playerId: p.id, item: s.id });
 }
 
+/** 보스 무적(성능 시험)이면 보스는 안 깎는다 */
+function hurt(w: World, t: Boss | Add, dmg: number) {
+  if (!(w.bossInvulnerable && w.bosses.includes(t as Boss))) t.hp -= dmg;
+}
+
+/** range 안 가장 가까운 보스·졸개 */
+function nearest(w: World, p: Player, range: number): Boss | Add | undefined {
+  let best: Boss | Add | undefined, bd = range;
+  for (const t of [...w.bosses, ...w.adds]) {
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d <= bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
 /** W·E·R: 배웠고, 대기가 끝났고, 마나가 있고, 효과를 냈을 때만 마나·대기를 쓴다 */
 function castSkill(w: World, p: Player, k: SkillKey) {
   const s = p.spec[k];
@@ -81,6 +104,8 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
     case 'guard': p.guard = { until: w.t + s.time, mul: s.mul }; return true;
     case 'invuln': p.shieldUntil = Math.max(p.shieldUntil, w.t + s.time); return true;
     case 'haste': p.hasteUntil = w.t + s.time; p.hasteMul = s.mul; return true;
+    case 'counter': p.counter = { until: w.t + s.time, dmg: s.dmg, range: s.range }; return true;
+    case 'wall': p.wall = { until: w.t + s.time, mul: s.mul, dmg: s.dmg, r: s.blastR, per: s.blastPer, taken: 0 }; return true;
     default: return false; // shortcut: 나머지 종류는 2b 과제 2~4
   }
 }
@@ -88,11 +113,7 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
 /** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
 function castQ(w: World, p: Player) {
   const q = p.spec.q;
-  let best: { x: number; y: number } | undefined, bd = q.kind === 'shot' ? q.range : Infinity;
-  for (const t of [...w.bosses, ...w.adds]) {
-    const d = Math.hypot(t.x - p.x, t.y - p.y);
-    if (d <= bd) { bd = d; best = t; }
-  }
+  const best = nearest(w, p, q.kind === 'shot' ? q.range : Infinity);
   if (!best) return;
   const a = Math.atan2(best.y - p.y, best.x - p.x);
   if (q.kind === 'shot')
@@ -141,6 +162,11 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   for (const p of w.players) if (p.alive) {
     p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
     p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.manaRegen * dt);
+    const wl = p.wall;
+    if (wl && w.t >= wl.until) { // 철벽 끝: 반경 안 적 모두에 폭발
+      p.wall = undefined;
+      for (const t of [...w.bosses, ...w.adds]) if (Math.hypot(t.x - p.x, t.y - p.y) <= wl.r) hurt(w, t, wl.dmg + wl.taken * wl.per);
+    }
   }
 
   for (const b of w.bosses) {
@@ -193,7 +219,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   ev.push(...w.pendingEvents.splice(0));
   for (const b of w.bosses) if (b.hp <= 0) ev.push({ type: 'bossDown', bossId: b.id });
   w.bosses = w.bosses.filter(b => b.hp > 0);
-  for (const p of w.players) if (p.hp <= 0) p.alive = false;
+  for (const p of w.players) if (p.hp <= 0) { p.alive = false; p.wall = undefined; }
   if (w.bosses.length === 0) { w.result = 'win'; ev.push({ type: 'win' }); }
   else if (w.players.every(p => !p.alive)) { w.result = 'lose'; ev.push({ type: 'lose' }); }
   return ev;
