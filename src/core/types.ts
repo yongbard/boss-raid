@@ -10,6 +10,8 @@ export interface Hazard {
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
+  dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
+  shieldUntil: number; rageUntil: number; items: Slot[];
   dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number }; // 방패 돌진 중. dx,dy 단위 방향, left 남은 거리
 }
 export interface Boss {
@@ -28,11 +30,12 @@ export interface World {
   mods: Mods;
 }
 // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. attack = Q 를 누르고 있음 (기본 공격 없음, 2b 에서 w·e·r 과 같이 이름 바꿈)
-export interface PlayerInput { id: number; mx: number; my: number; attack: boolean }
+export interface PlayerInput { id: number; mx: number; my: number; attack: boolean; item?: number } // item: 이번 조각에 쓸 칸 0 ~ 3
 export type GameEvent =
   | { type: 'hit'; playerId: number; dmg: number }
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
+  | { type: 'item'; playerId: number; item: ItemId }
   | { type: 'win' }
   | { type: 'lose' };
 
@@ -46,3 +49,6 @@ export type SkillSpec =
 export interface PlayerSpec { maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number; q: SkillSpec }
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용
+export type ItemId = 'hp' | 'shield' | 'rage' | 'blink';
+export interface Slot { id: ItemId; n: number }
+export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';

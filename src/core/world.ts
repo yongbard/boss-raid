@@ -1,5 +1,6 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, World } from './types';
+import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, Slot, World } from './types';
+import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
 import { DEFAULT_SPEC, PLAYER } from '../data/player';
@@ -7,7 +8,7 @@ import { HARD_MODS } from '../data/difficulty';
 import { armorFactor } from './stats';
 
 export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[],
-  opts: { specs?: PlayerSpec[]; mods?: Mods } = {}): World {
+  opts: { specs?: PlayerSpec[]; items?: Slot[][]; mods?: Mods } = {}): World {
   const w: World = {
     t: 0, rng: makeRng(seed), nextId: playerCount, players: [], bosses: [], hazards: [], bullets: [], adds: [], shots: [],
     split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [], mods: opts.mods ?? HARD_MODS,
@@ -17,6 +18,7 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
     w.players.push({
       id: i, x: (i - (playerCount - 1) / 2) * PLAYER.spacing, y: PLAYER.startY,
       hp: spec.maxHp, maxHp: spec.maxHp, alive: true, invulnUntil: 0, nextShotAt: 0, spec,
+      dirX: 0, dirY: -1, shieldUntil: 0, rageUntil: 0, items: (opts.items?.[i] ?? []).map(s => ({ ...s })),
     });
   }
   w.bosses = bossFactory(w);
@@ -39,7 +41,7 @@ export const isActive = (w: World, h: Hazard) => w.t >= h.warnUntil && w.t < h.a
 
 /** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다 */
 export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln: boolean) {
-  if (!p.alive || dmg <= 0) return;
+  if (!p.alive || dmg <= 0 || w.t < p.shieldUntil) return;
   if (invuln) {
     if (w.t < p.invulnUntil) return;
     p.invulnUntil = w.t + PLAYER.invuln;
@@ -47,6 +49,20 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
   dmg *= w.mods.bossDmg * armorFactor(p.spec.armor);
   p.hp = Math.max(0, p.hp - dmg);
   ev.push({ type: 'hit', playerId: p.id, dmg });
+}
+
+const rage = (w: World, p: Player) => (w.t < p.rageUntil ? ITEM.rageMul : 1);
+
+/** 소비 아이템 한 칸 쓰기. 빈 칸이면 아무 일 없음, 다 쓰면 칸을 지워 뒤 칸이 당겨진다 */
+function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
+  const s = p.items[i];
+  if (!s) return;
+  if (s.id === 'hp') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * ITEM.hpHeal);
+  else if (s.id === 'shield') p.shieldUntil = w.t + ITEM.shieldTime;
+  else if (s.id === 'rage') p.rageUntil = w.t + ITEM.rageTime;
+  else { p.x += p.dirX * ITEM.blinkDist; p.y += p.dirY * ITEM.blinkDist; clampToArena(p, PLAYER.r); }
+  if (--s.n <= 0) p.items.splice(i, 1);
+  ev.push({ type: 'item', playerId: p.id, item: s.id });
 }
 
 /** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
@@ -61,8 +77,8 @@ function castQ(w: World, p: Player) {
   const a = Math.atan2(best.y - p.y, best.x - p.x);
   if (q.kind === 'shot')
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
-      dmg: q.dmg, until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
-  else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg, stun: q.stun };
+      dmg: q.dmg * rage(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
+  else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg * rage(w, p), stun: q.stun };
   p.nextShotAt = w.t + q.cd;
 }
 
@@ -88,7 +104,9 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   for (const p of w.players) {
     const inp = inputs.find(i => i.id === p.id);
     if (!p.alive || !inp) continue;
+    if (inp.item !== undefined) useItem(w, p, inp.item, ev);
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
+    if (len > 0) { p.dirX = inp.mx / len; p.dirY = inp.my / len; }
     const slow = Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
     if (p.dash) dashStep(w, p, dt);

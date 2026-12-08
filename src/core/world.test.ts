@@ -155,3 +155,43 @@ test('대상이 없으면 Q 를 쓰지 않음 (대기도 안 돎)', () => {
   step(w, DT, [{ id: 0, mx: 0, my: 0, attack: true }], idle);
   expect(p.nextShotAt).toBe(0);
 });
+
+test('체력 물약 40%, 다 쓰면 칸이 빠짐', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'hp', n: 1 }, { id: 'blink', n: 2 }]] });
+  const p = w.players[0]; p.hp = 100;
+  run(w, DT, { item: 0 });
+  expect(p.hp).toBe(300);
+  expect(p.items).toEqual([{ id: 'blink', n: 2 }]);
+});
+
+test('보호막 중에는 피해 없음', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'shield', n: 1 }]] });
+  const p = w.players[0];
+  run(w, DT, { item: 0 });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 1, dmg: 100 });
+  run(w, DT);
+  expect(p.hp).toBe(500);
+});
+
+test('순간이동: 움직인 방향으로 180', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'blink', n: 1 }]] });
+  const p = w.players[0];
+  run(w, DT, { mx: 1 });
+  const x0 = p.x;
+  run(w, DT, { item: 0 });
+  expect(p.x - x0).toBeCloseTo(180);
+});
+
+test('분노: Q 피해 1.25배', () => {
+  const w = createWorld(1, 1, dummy(1000), { items: [[{ id: 'rage', n: 1 }]] });
+  run(w, DT, { item: 0 });
+  run(w, 1.0, { attack: true }); // 첫 탄만 닿는 시간
+  expect(w.bosses[0].hp).toBe(975);
+});
+
+test('죽은 사람·빈 칸은 아무 일 없음', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'hp', n: 1 }]] });
+  const p = w.players[0]; p.alive = false; p.hp = 0;
+  run(w, DT, { item: 0 }); run(w, DT, { item: 3 });
+  expect(p.items).toEqual([{ id: 'hp', n: 1 }]);
+});
