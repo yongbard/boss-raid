@@ -29,7 +29,7 @@ function skillLine(s: SkillSpec): string {
   return parts.join(' · ');
 }
 
-type TextKey = 'head' | 'last' | 'pts' | 'derived' | 'skillHead' | 'bag' | 'msg';
+type TextKey = 'head' | 'last' | 'pts' | 'derived' | 'skillHead' | 'passive' | 'bag' | 'msg';
 
 export class CampScene extends Phaser.Scene {
   private run!: RunState;
@@ -46,6 +46,7 @@ export class CampScene extends Phaser.Scene {
       head: label(this, 40, 20, '', 26, '#ffe066'), last: label(this, 40, 58, ''), msg: label(this, 660, 58, '', 22, '#ff9a8a'),
       pts: label(this, 40, 100, '', 24), derived: label(this, 40, 290, '', 22),
       skillHead: label(this, 40, 330, '', 22, '#ffe066'), bag: label(this, 660, 618, '', 22),
+      passive: label(this, 40, 606, '', 20, '#ffe066').setWordWrapWidth(600), // 길어서 상점과 겹치지 않게 스킬 아래 따로
     };
     this.stat = {} as Record<StatKey, Phaser.GameObjects.Text>;
     KEYS.forEach((k, i) => {
@@ -86,7 +87,8 @@ export class CampScene extends Phaser.Scene {
     this.t.pts.setText(`능력치 (남은 점수 ${r.free})`);
     for (const k of KEYS) this.stat[k].setText(`${STAT_NAME[k]}  ${Math.floor(s[k])}${k === c.main ? '  (주)' : ''}`);
     this.t.derived.setText(`체력 ${Math.round(p.maxHp)} · 방어 ${p.armor.toFixed(1)} · 마나 ${Math.round(p.maxMana)} (초당 ${p.manaRegen.toFixed(1)})`);
-    this.t.skillHead.setText(`스킬 (포인트 ${r.skillPts})   지속: ${c.passiveText}`);
+    this.t.skillHead.setText(`스킬 (포인트 ${r.skillPts})`);
+    this.t.passive.setText(`지속: ${c.passiveText}`);
     for (const k of SKILLS) {
       const spec = p[k], lv = r.skills[k], next = STAT.rUnlock[lv];
       const lock = k === 'r' && next !== undefined && r.level < next ? `  (${next}레벨부터)` : '';

@@ -253,11 +253,12 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
   }
 
-  // 내 스킬 장판 → 보스·졸개 (중심 기준, 사람과 같은 tick / 한 번 규칙)
+  // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원은 몸에 닿으면, 삼각형은 중심이 안에 있으면
   for (const h of w.hazards) {
     if (!h.byPlayer || !isActive(w, h)) continue;
+    const s = h.shape;
     for (const t of [...w.bosses, ...w.adds]) {
-      if (!contains(h.shape, t.x, t.y)) continue;
+      if (s.k === 'circle' ? Math.hypot(t.x - s.x, t.y - s.y) > s.r + t.r : !contains(s, t.x, t.y)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg); }

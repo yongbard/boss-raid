@@ -372,3 +372,11 @@ test('마나 물약: 최대 마나 50%', () => {
   run(w, DT, { item: 0 });
   expect(p.mana).toBe(110);
 });
+
+test('내 원 장판은 보스 몸에 닿기만 해도 맞음 (중심이 밖이어도)', () => {
+  const w = createWorld(1, 1, dummy(1000)), b = w.bosses[0];
+  addHazard(w, { k: 'circle', x: b.x + b.r + 60, y: b.y, r: 90 }, { warn: 0, active: 0.2, dmg: 50, byPlayer: true });
+  addHazard(w, { k: 'circle', x: b.x + b.r + 100, y: b.y, r: 90 }, { warn: 0, active: 0.2, dmg: 7, byPlayer: true }); // 몸에서 10 떨어짐
+  run(w, 0.1);
+  expect(b.hp).toBe(950);
+});
