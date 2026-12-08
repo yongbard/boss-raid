@@ -1,6 +1,7 @@
 // 보스 1 버섯왕: 체력 구간으로 패턴을 고르고 장판·탄·졸개를 만든다
 import type { Boss, Player, World } from './types';
 import { addHazard } from './world';
+import { clampToArena } from './geom';
 import { MUSHROOM as M } from '../data/mushroom';
 
 export function createMushroom(w: World): Boss[] {
@@ -24,6 +25,34 @@ export function thinkMushroom(w: World, b: Boss): void {
   b.lastPattern = n;
   b.nextPatternAt = w.t + busy + M.gap;
   w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n });
+}
+
+/** 보스 중심 탄 고리, gap 칸부터 gapCount 칸을 비움. from 전에는 탄이 멈춰 있고 맞지 않는다 */
+function ring(w: World, b: Boss, gap: number, from: number) {
+  const n = M.p6.count;
+  for (let i = 0; i < n; i++) {
+    if ((i - gap + n) % n < M.p6.gapCount) continue;
+    const a = (i / n) * Math.PI * 2;
+    w.bullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * M.p6.speed, vy: Math.sin(a) * M.p6.speed, r: M.p6.r,
+      dmg: M.p6.dmg, from, until: from + M.p6.life });
+  }
+}
+
+/** 숲의 분노 안전 원: 반지름 within 안, 서로 apart 이상. 100번 안에 못 찾으면 정삼각형 */
+function safeSpots(w: World): { x: number; y: number; r: number }[] {
+  const { count, r, within, apart } = M.p8;
+  for (let tries = 0; tries < 100; tries++) {
+    const cs: { x: number; y: number; r: number }[] = [];
+    for (let i = 0; i < count; i++) {
+      const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * within;
+      cs.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r });
+    }
+    if (cs.every((c, i) => cs.every((o, j) => j <= i || Math.hypot(c.x - o.x, c.y - o.y) >= apart))) return cs;
+  }
+  return Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    return { x: Math.cos(a) * apart, y: Math.sin(a) * apart, r };
+  });
 }
 
 /** 패턴 n 을 시작하고 보스가 묶이는 시간(초)을 돌려준다 */
@@ -61,6 +90,33 @@ export function runPattern(w: World, b: Boss, n: number): number {
       b.charge = { vx: Math.cos(aim) * M.p4.speed, vy: Math.sin(aim) * M.p4.speed, from, until: from + M.p4.len / M.p4.speed };
       return M.p4.busy;
     }
+    case 5:
+      addHazard(w, { k: 'circle', x: target.x, y: target.y, r: M.p5.r },
+        { warn: M.p5.warn, active: M.p5.active, dmg: 0, slow: M.p5.slow });
+      return M.p5.busy;
+    case 6: {
+      const g1 = Math.floor(w.rng() * M.p6.count);
+      const g2 = (g1 + 1 + Math.floor(w.rng() * (M.p6.count - 1))) % M.p6.count; // 첫 틈과 다른 자리
+      ring(w, b, g1, w.t);
+      ring(w, b, g2, w.t + M.p6.second);
+      return M.p6.busy;
+    }
+    case 7: {
+      if (w.split) return M.p7.busy;
+      w.split = true;
+      const half = b.hp / 2;
+      const twin: Boss = { ...b, id: w.nextId++, charge: undefined, nextPatternAt: w.t + M.p7.busy + M.gap * 2 };
+      const x0 = b.x;
+      for (const [x, s] of [[b, -1], [twin, 1]] as const) {
+        x.hp = half; x.r = M.p7.r; x.x = x0 + s * M.p7.offset;
+        clampToArena(x, x.r);
+      }
+      w.bosses.push(twin);
+      return M.p7.busy;
+    }
+    case 8:
+      addHazard(w, { k: 'safe', circles: safeSpots(w) }, { warn: M.p8.warn, active: M.p8.active, dmg: M.p8.dmg });
+      return M.p8.busy;
   }
   throw new Error(`버섯왕 패턴 ${n} 없음`);
 }

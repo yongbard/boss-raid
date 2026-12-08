@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Boss, GameEvent, Hazard, Player, PlayerInput, Shape, World } from './types';
+import type { Boss, Bullet, GameEvent, Hazard, Player, PlayerInput, Shape, World } from './types';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
 import { PLAYER } from '../data/player';
@@ -28,6 +28,8 @@ export function addHazard(w: World, shape: Shape,
   return h;
 }
 
+/** 늦게 시작하는 탄(from)은 그 전에는 멈춰 있고 맞지 않는다 */
+export const started = (w: World, b: Bullet) => b.from === undefined || b.from <= w.t;
 export const isActive = (w: World, h: Hazard) => w.t >= h.warnUntil && w.t < h.activeUntil;
 
 /** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다 */
@@ -85,7 +87,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     }
     if (near && nd > 0) { const s = Math.min(a.speed * dt, nd); a.x += (near.x - a.x) / nd * s; a.y += (near.y - a.y) / nd * s; }
   }
-  for (const b of w.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const b of w.bullets) if (started(w, b)) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const s of w.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
 
   // 내 탄 → 보스·졸개
@@ -107,7 +109,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false); }
     }
     for (const b of w.bullets)
-      if (Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
+      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
     for (const a of w.adds)
       if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
   }

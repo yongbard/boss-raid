@@ -106,3 +106,83 @@ test('같은 시드면 30초 패턴 순서가 같다', () => {
   expect(a.length).toBeGreaterThan(5);
   expect(order()).toEqual(a);
 });
+
+test('패턴 5 그물: 안에서는 절반 속도, 피해 없음', () => {
+  const w = world(), b = w.bosses[0], p = w.players[0];
+  runPattern(w, b, 5);
+  run(w, M.p5.warn + 0.05);
+  const x0 = p.x;
+  run(w, 1, noThink, { mx: 1 });
+  expect(p.x - x0).toBeCloseTo(PLAYER.speed * (1 - M.p5.slow), 0);
+  expect(p.hp).toBe(PLAYER.hp);
+});
+
+test('패턴 6 포자 폭발: 43개 고리에 연속 5칸 틈, 0.8초 뒤 다른 틈으로 한 번 더', () => {
+  const w = world(), b = w.bosses[0];
+  runPattern(w, b, 6);
+  const slots = (bs: typeof w.bullets) => bs.map(x => {
+    const a = Math.atan2(x.vy, x.vx);
+    return Math.round(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / M.p6.count)) % M.p6.count;
+  });
+  const gapOf = (bs: typeof w.bullets) => {
+    const have = new Set(slots(bs));
+    const miss = Array.from({ length: M.p6.count }, (_, i) => i).filter(i => !have.has(i));
+    expect(miss).toHaveLength(M.p6.gapCount);
+    // 연속: 빠진 칸들 중 앞 칸이 빠지지 않은 칸이 정확히 하나 (원형)
+    expect(miss.filter(i => !miss.includes((i + M.p6.count - 1) % M.p6.count))).toHaveLength(1);
+    return miss;
+  };
+  const now = w.bullets.filter(x => !x.from || x.from <= w.t);
+  const later = w.bullets.filter(x => x.from && x.from > w.t);
+  expect(now).toHaveLength(M.p6.count - M.p6.gapCount);
+  expect(later).toHaveLength(M.p6.count - M.p6.gapCount);
+  expect(later[0].from! - w.t).toBeCloseTo(M.p6.second);
+  expect(gapOf(later)).not.toEqual(gapOf(now));
+  // 늦은 탄은 시작 전에는 움직이지 않는다
+  const y0 = later[0].y;
+  run(w, 0.5);
+  expect(later[0].y).toBe(y0);
+});
+
+test('패턴 7 분열: 한 번만, 반씩, 둘 다 잡아야 이김', () => {
+  const w = world(), b = w.bosses[0];
+  b.hp = 2000;
+  runPattern(w, b, 7);
+  expect(w.bosses).toHaveLength(2);
+  expect(w.bosses.map(x => x.hp)).toEqual([1000, 1000]);
+  expect(w.bosses.map(x => x.maxHp)).toEqual([M.hp, M.hp]);
+  expect(w.bosses[1].x - w.bosses[0].x).toBeCloseTo(2 * M.p7.offset);
+  expect(w.split).toBe(true);
+  runPattern(w, w.bosses[0], 7);
+  expect(w.bosses).toHaveLength(2);
+  w.bosses[0].hp = 0;
+  run(w, DT);
+  expect(w.result).toBe('playing');
+  w.bosses[0].hp = 0;
+  run(w, DT);
+  expect(w.result).toBe('win');
+});
+
+test('패턴 8 숲의 분노: 안전 원 3개는 반지름 350 안, 서로 200 이상, 밖이면 200', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const w = createWorld(seed, 1, createMushroom);
+    runPattern(w, w.bosses[0], 8);
+    const s = w.hazards[0].shape;
+    if (s.k !== 'safe') throw new Error('safe 아님');
+    expect(s.circles).toHaveLength(M.p8.count);
+    for (const c of s.circles) {
+      expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(M.p8.within);
+      expect(c.r).toBe(M.p8.r);
+    }
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++)
+      expect(Math.hypot(s.circles[i].x - s.circles[j].x, s.circles[i].y - s.circles[j].y)).toBeGreaterThanOrEqual(M.p8.apart);
+  }
+  const w = world(2), [a, c] = w.players;
+  runPattern(w, w.bosses[0], 8);
+  const s = w.hazards[0].shape as { circles: { x: number; y: number }[] };
+  a.x = s.circles[0].x; a.y = s.circles[0].y;
+  c.x = 0; c.y = -ARENA_R + 30;
+  run(w, M.p8.warn + 0.1);
+  expect(a.hp).toBe(PLAYER.hp);
+  expect(c.hp).toBe(PLAYER.hp - M.p8.dmg);
+});
