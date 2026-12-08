@@ -1,12 +1,12 @@
 // 보스전 장면: 실제 프레임마다 규칙 조각을 돌리고 그린다. 판(run)을 받아 끝나면 캠프로, 판이 끝나면 제목으로
 // 주소 옵션: ?pattern=N (버섯왕 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험). 이 둘은 판 없이 1단계처럼 돈다
 import Phaser from 'phaser';
-import type { Boss, PlayerInput, RunState, World } from '../core/types';
+import type { Boss, PlayerInput, RunState, SkillKey, World } from '../core/types';
 import { createWorld, step } from '../core/world';
 import { createMushroom, runPattern, thinkMushroom } from '../core/mushroom';
 import { advanceFrame, STEP } from '../core/clock';
 import { loseStage, playerSpec, stageSeed, winStage, worldMods } from '../core/run';
-import { Controls } from './input';
+import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
 import { Perf } from './perf';
 import { button } from './ui';
@@ -73,7 +73,12 @@ export class ArenaScene extends Phaser.Scene {
       !a || Math.hypot(b.x - me.x, b.y - me.y) < Math.hypot(a.x - me.x, a.y - me.y) ? b : a, undefined);
     this.cameras.main.centerOn(boss ? (me.x + boss.x) / 2 : me.x, (boss ? (me.y + boss.y) / 2 : me.y) - 20); // 위쪽 막대와 겹침을 조금 줄임. shortcut: 보스·나 거리가 멀면 둘 중 하나가 화면 끝, 확대 비율 + 화면 고정 UI 카메라로
     this.drawer.draw(this.w, ME);
-    this.controls.draw(me.items, Math.min(1, Math.max(0, (me.nextShotAt - this.w.t) / me.spec.q.cd)));
+    const left = (until: number, cd: number) => Math.min(1, Math.max(0, (until - this.w.t) / cd));
+    const view = (k: SkillKey): SkillView => {
+      const s = me.spec[k];
+      return s ? { learned: true, cd: left(me.cds[k], s.cd), noMana: me.mana < s.mana } : { learned: false, cd: 0, noMana: false };
+    };
+    this.controls.draw(me.items, left(me.nextShotAt, me.spec.q.cd), { w: view('w'), e: view('e'), r: view('r') });
     this.drawHud();
     if (this.w.result !== 'playing' && !this.ended) this.showResult();
   }
@@ -86,6 +91,10 @@ export class ArenaScene extends Phaser.Scene {
     const me = this.w.players[ME];
     g.fillStyle(0x000000, 0.6).fillRect(24, 24, 240, 14);
     g.fillStyle(0x4fd07a, 1).fillRect(24, 24, (240 * me.hp) / me.maxHp, 14);
+    if (me.spec.maxMana > 0) {
+      g.fillStyle(0x000000, 0.6).fillRect(24, 42, 240, 8);
+      g.fillStyle(0x3a8fe0, 1).fillRect(24, 42, (240 * me.mana) / me.spec.maxMana, 8);
+    }
     if (this.run) this.hudText.setText(`Lv ${this.run.level}  ${'♥'.repeat(this.run.lives)}`);
   }
 

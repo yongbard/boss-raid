@@ -40,6 +40,8 @@ export class Drawer {
     for (const p of w.players) {
       g.fillStyle(!p.alive ? C.dead : p.id === me ? C.me : C.ally, 1).fillCircle(p.x, p.y, PLAYER.r);
       if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
+      const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
+      if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeCircle(p.x, p.y, PLAYER.r + 6); // 막기·철벽·반격·장막·보호막 중
     }
     g.fillStyle(C.shot, 1);
     for (const s of w.shots) g.fillCircle(s.x, s.y, 5);
