@@ -52,3 +52,5 @@
 - core: boss.ts(thinkWith·phaseMax·safeSpots 를 버섯왕에서 옮겨 같이 씀), bosses.ts(BOSSES), queen.ts(패턴 8). world: 장판 pull(모래 늪, 수문장 면역)·chase(회오리), 보스 hiddenUntil(땅속: 표적·피해·생각 없음)·move(순간 이동), 졸개 decoy·until(신기루 가짜), fogUntil(모래 폭풍). stages 2번 = 모래 여왕(체력 14000, 배율 1).
 - game: ArenaScene 이 BOSSES 로 보스를 고름, ?boss=queen. draw: 숨은 보스 안 그림, 가짜는 진짜와 똑같이, 모래 폭풍은 내 둘레 230 밖 어둡게, 늪 모래색, 회오리 옅은 색.
 - 시험 105개 통과, 타입 확인·빌드 통과. Chrome: 신기루·모래 폭풍·회오리 그림, 판 2스테이지 = 모래 여왕.
+- 최종 검토(다른 에이전트, 심각 0 / 중요 1 / 작은 것 5). 고침: 풍뎅이 떼가 투기장 가장자리에서 예고 없이 맞던 것(0.6초 × 예고 배율만큼 밖에서 다가옴, 시험 추가). 시험 106개.
+- 미룬 작은 것: 카메라가 숨은·진짜 여왕을 계속 비춰 잠행·신기루를 알려 줌, ?boss=toString 오류(확인용 주소), 숨은 보스 W·E·R·모두 죽은 뒤 회오리 시험, 모래 폭풍 반경을 QUEEN 에서 읽음, 회오리 소용돌이 표시. 확인할 것: 모래 폭풍 그림이 폰에서 무거운지(?perf=1&boss=queen&pattern=6).
