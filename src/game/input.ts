@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import type { PlayerInput, Slot } from '../core/types';
 import { SHOP } from '../data/items';
+import { uiAlpha } from './settings';
 
 const STICK_R = 90;
 const BTN = { x: 1280 - 140, y: 720 - 130, r: 70 };
@@ -22,9 +23,11 @@ export class Controls {
   constructor(private scene: Phaser.Scene) {
     this.keys = scene.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,Q,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
-    scene.add.text(BTN.x, BTN.y, 'Q', { fontSize: '34px', color: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(101);
+    const alpha = uiAlpha(); // 캠프에서 고른 진하기. 버튼이 투기장을 가리지 않게
+    this.gfx.setAlpha(alpha);
+    scene.add.text(BTN.x, BTN.y, 'Q', { fontSize: '34px', color: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(101).setAlpha(alpha);
     this.itemText = ITEM_BTN.map(b => scene.add.text(b.x, b.y, '', { fontSize: '18px', color: '#ffffff', align: 'center' })
-      .setOrigin(0.5).setScrollFactor(0).setDepth(101));
+      .setOrigin(0.5).setScrollFactor(0).setDepth(101).setAlpha(alpha));
     ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
 
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {

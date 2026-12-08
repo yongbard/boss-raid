@@ -51,6 +51,7 @@ warcraft_usemap_1208/
 │       ├── ArenaScene.ts         보스전 장면, 카메라, 위쪽 막대, 승리·패배 → 캠프 / 판 끝·클리어 → 제목
 │       ├── ui.ts                 글자 버튼
 │       ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
+│       ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
 │       ├── draw.ts               상태 → 도형 (탄은 이미지 400개 돌려 씀)
 │       ├── input.ts              조이스틱(왼쪽 절반)·Q 버튼·아이템 4칸(Q 위)·키보드
 │       ├── perf.ts               ?perf=1 성능 시험 (봇 3, 탄 300, 초당 프레임·가장 긴 프레임)
