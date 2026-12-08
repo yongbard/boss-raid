@@ -1,26 +1,36 @@
-// 조작: 왼쪽 절반 아무 곳 = 조이스틱, 오른쪽 아래 = 공격 버튼(누르는 동안). PC 는 WASD/방향키 + 스페이스
+// 조작: 왼쪽 절반 아무 곳 = 조이스틱, 오른쪽 아래 = Q 버튼(누르는 동안), Q 위 = 아이템 4칸.
+// PC 는 WASD/방향키 + 스페이스·Q + 1 ~ 4
 import Phaser from 'phaser';
-import type { PlayerInput } from '../core/types';
+import type { PlayerInput, Slot } from '../core/types';
+import { SHOP } from '../data/items';
 
 const STICK_R = 90;
 const BTN = { x: 1280 - 140, y: 720 - 130, r: 70 };
+// 아래 가운데는 보스전 시작 때 내 캐릭터가 서는 곳이라 Q 위 오른쪽에 둔다
+const ITEM_BTN = [0, 1, 2, 3].map(i => ({ x: 1020 + 75 * i, y: 450, r: 30 }));
 
 export class Controls {
   private stickId = -1;
   private stickBase = { x: 0, y: 0 };
   private stick = { x: 0, y: 0 };
   private attackId = -1;
+  private item?: number; // 다음 read() 한 번만 돌려줌
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
   private gfx: Phaser.GameObjects.Graphics;
+  private itemText: Phaser.GameObjects.Text[];
 
   constructor(private scene: Phaser.Scene) {
-    scene.input.addPointer(2);
-    this.keys = scene.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = scene.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,Q,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
-    scene.add.text(BTN.x, BTN.y, '공격', { fontSize: '26px', color: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(101);
+    scene.add.text(BTN.x, BTN.y, 'Q', { fontSize: '34px', color: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(101);
+    this.itemText = ITEM_BTN.map(b => scene.add.text(b.x, b.y, '', { fontSize: '18px', color: '#ffffff', align: 'center' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(101));
+    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
 
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (Math.hypot(p.x - BTN.x, p.y - BTN.y) <= BTN.r * 1.3) this.attackId = p.id;
+      const it = ITEM_BTN.findIndex(b => Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2);
+      if (it >= 0) this.item = it;
+      else if (Math.hypot(p.x - BTN.x, p.y - BTN.y) <= BTN.r * 1.3) this.attackId = p.id;
       else if (p.x < 640 && this.stickId < 0) { this.stickId = p.id; this.stickBase = { x: p.x, y: p.y }; this.stick = { x: 0, y: 0 }; }
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -50,15 +60,27 @@ export class Controls {
     const k = this.keys;
     const kx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
     const ky = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
-    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, attack: this.attackId >= 0 || k.SPACE.isDown };
+    const item = this.item;
+    this.item = undefined;
+    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, attack: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, item };
   }
 
-  draw() {
+  /** cdLeft: Q 남은 대기 비율 0 ~ 1 (버튼을 그만큼 어둡게 덮음) */
+  draw(items: Slot[], cdLeft: number) {
     const g = this.gfx.clear();
     if (this.stickId >= 0) {
       g.fillStyle(0xffffff, 0.12).fillCircle(this.stickBase.x, this.stickBase.y, STICK_R);
       g.fillStyle(0xffffff, 0.35).fillCircle(this.stickBase.x + this.stick.x * STICK_R, this.stickBase.y + this.stick.y * STICK_R, 36);
     }
     g.fillStyle(0xd04a3a, this.attackId >= 0 ? 0.8 : 0.45).fillCircle(BTN.x, BTN.y, BTN.r);
+    if (cdLeft > 0) {
+      g.fillStyle(0x000000, 0.55).beginPath().moveTo(BTN.x, BTN.y)
+        .arc(BTN.x, BTN.y, BTN.r, -Math.PI / 2, -Math.PI / 2 + cdLeft * Math.PI * 2).closePath().fillPath();
+    }
+    ITEM_BTN.forEach((b, i) => {
+      const s = items[i];
+      g.fillStyle(0x2f6fb0, s ? 0.6 : 0.2).fillCircle(b.x, b.y, b.r);
+      this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n${s.n}` : `${i + 1}`);
+    });
   }
 }
