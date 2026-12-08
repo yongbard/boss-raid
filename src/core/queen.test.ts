@@ -121,3 +121,12 @@ test('같은 시드면 같은 패턴 순서 (3구간)', () => {
   expect(a.length).toBeGreaterThan(5);
   expect(seq()).toEqual(a);
 });
+
+test('4 풍뎅이 떼: 투기장 밖 멀리서 나와 다가오는 게 보임 (easy 는 더 멀리)', () => {
+  for (const mods of [DIFFICULTY.hard, DIFFICULTY.easy]) {
+    const w = createWorld(3, 1, createQueen, { mods });
+    runQueen(w, w.bosses[0], 4);
+    const lead = Q.p4.speed * Q.p4.lead * mods.warn;
+    for (const b of w.bullets) expect(Math.hypot(b.x, b.y)).toBeGreaterThanOrEqual(ARENA_R + lead - 1e-6);
+  }
+});

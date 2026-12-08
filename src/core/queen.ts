@@ -23,15 +23,17 @@ export const thinkQueen = (w: World, b: Boss): void => thinkWith(w, b, available
 
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-/** 투기장 한쪽 끝에서 반대쪽으로 지나가는 풍뎅이 한 줄. 연속 gapCount 칸이 빈다 */
+/** 투기장 한쪽 밖에서 반대쪽으로 지나가는 풍뎅이 한 줄. 연속 gapCount 칸이 빈다.
+ *  lead × 예고 배율 초만큼 밖에서 시작해 다가오는 게 보이게 한다(가장자리에 선 사람이 바로 맞지 않게) */
 function beetles(w: World, angle: number, from: number) {
   const dx = Math.cos(angle), dy = Math.sin(angle), n = Q.p4.count;
+  const start = ARENA_R + Q.p4.speed * Q.p4.lead * w.mods.warn;
   const gap = Math.floor(w.rng() * (n - Q.p4.gapCount + 1));
   for (let i = 0; i < n; i++) {
     if (i >= gap && i < gap + Q.p4.gapCount) continue;
     const off = (i - (n - 1) / 2) * Q.p4.spacing;
-    w.bullets.push({ x: -dx * ARENA_R - dy * off, y: -dy * ARENA_R + dx * off, vx: dx * Q.p4.speed, vy: dy * Q.p4.speed,
-      r: Q.p4.r, dmg: Q.p4.dmg, from, until: from + (2 * ARENA_R) / Q.p4.speed });
+    w.bullets.push({ x: -dx * start - dy * off, y: -dy * start + dx * off, vx: dx * Q.p4.speed, vy: dy * Q.p4.speed,
+      r: Q.p4.r, dmg: Q.p4.dmg, from, until: from + (start + ARENA_R) / Q.p4.speed });
   }
 }
 

@@ -5,7 +5,7 @@ export const QUEEN = {
   p1: { r: 110, warn: 0.8, active: 4, slow: 0.4, pull: 90, tick: 0.5, dmg: 10, busy: 1.2 },                 // 모래 늪
   p2: { count: 6, r: 70, within: 300, delay: 0.15, warn: 0.9, active: 0.2, dmg: 70, busy: 1.8 },            // 모래 기둥
   p3: { hide: 1.2, r: 120, active: 0.3, dmg: 110, busy: 2.0 },                                              // 땅속 잠행
-  p4: { count: 13, spacing: 90, r: 26, speed: 300, gapCount: 2, dmg: 45, second: 0.9, busy: 2.0 },          // 풍뎅이 떼
+  p4: { count: 13, spacing: 90, r: 26, speed: 300, gapCount: 2, dmg: 45, second: 0.9, lead: 0.6, busy: 2.0 }, // 풍뎅이 떼. lead 초만큼 투기장 밖에서 다가옴(예고 대신)
   p5: { ring: 250, life: 12, busy: 1.0 },                                                                   // 신기루 (네 자리 중 하나가 진짜)
   p6: { time: 6, sight: 230, busy: 0.8 },                                                                   // 모래 폭풍 (내 둘레 sight 밖 어두움)
   p7: { count: 2, r: 60, spread: 120, warn: 0.5, speed: 140, time: 6, tick: 0.4, dmg: 18, busy: 1.5 },      // 회오리
