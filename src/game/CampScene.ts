@@ -60,7 +60,7 @@ export class CampScene extends Phaser.Scene {
     });
     label(this, 660, 100, '상점', 24, '#ffe066');
     (Object.keys(SHOP) as ShopId[]).forEach((id, i) => {
-      const y = 148 + i * 47;
+      const y = 148 + i * 43; // 11줄이 가방 글(618) 위에 들어가게
       label(this, 680, y - 14, SHOP[id].name);
       label(this, 1000, y - 14, `${SHOP[id].price}`, 24, '#ffe066');
       button(this, 1150, y, '사기', () => {

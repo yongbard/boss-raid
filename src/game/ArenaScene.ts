@@ -1,8 +1,8 @@
 // 보스전 장면: 실제 프레임마다 규칙 조각을 돌리고 그린다. 판(run)을 받아 끝나면 캠프로, 판이 끝나면 제목으로
-// 주소 옵션(판 없이 확인용): ?boss=queen (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복), ?perf=1 (성능 시험)
+// 주소 옵션(판 없이 확인용): ?boss=queen·deep (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복), ?perf=1 (성능 시험)
 import Phaser from 'phaser';
 import type { Boss, PlayerInput, RunState, SkillKey, World } from '../core/types';
-import { createWorld, step } from '../core/world';
+import { createWorld, enrageMul, step } from '../core/world';
 import { BOSSES, type BossId } from '../core/bosses';
 import { advanceFrame, STEP } from '../core/clock';
 import { loseStage, playerSpec, stageSeed, winStage, worldMods } from '../core/run';
@@ -26,6 +26,7 @@ export class ArenaScene extends Phaser.Scene {
   private think!: (w: World, b: Boss) => void;
   private hud!: Phaser.GameObjects.Graphics;
   private hudText!: Phaser.GameObjects.Text;
+  private rageText!: Phaser.GameObjects.Text;
   private bossFull = 1;
   private ended = false;
 
@@ -35,7 +36,8 @@ export class ArenaScene extends Phaser.Scene {
     const isPerf = params.get('perf') === '1';
     this.run = data?.run;
     const r = this.run;
-    const boss = BOSSES[r ? STAGES[r.stage].boss : ((params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom')];
+    const id: BossId = r ? STAGES[r.stage].boss : (params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom';
+    const boss = BOSSES[id];
     if (r) { r.fighting = true; saveRun(r); } // 이 채로 창이 닫히면 다음에 열 때 패배
     this.w = r
       ? createWorld(stageSeed(r), 1, boss.create, { specs: [playerSpec(r)], items: [r.items], mods: worldMods(r) })
@@ -47,11 +49,12 @@ export class ArenaScene extends Phaser.Scene {
     this.think = only >= 1 && only <= 8
       ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
       : boss.think;
-    this.drawer = new Drawer(this);
+    this.drawer = new Drawer(this, id === 'deep');
     this.controls = new Controls(this);
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
     this.hudText = this.add.text(276, 18, '', { fontSize: '22px', color: '#ffffff' }).setScrollFactor(0).setDepth(91);
     this.add.text(640, 14, boss.name, { fontSize: '22px', color: '#ffffff' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
+    this.rageText = this.add.text(640, 66, '', { fontSize: '22px', color: '#ff6b5a' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
   }
 
@@ -95,6 +98,8 @@ export class ArenaScene extends Phaser.Scene {
       g.fillStyle(0x3a8fe0, 1).fillRect(24, 42, (240 * me.mana) / me.spec.maxMana, 8);
     }
     if (this.run) this.hudText.setText(`Lv ${this.run.level}  ${'♥'.repeat(this.run.lives)}`);
+    const rage = enrageMul(this.w); // expert 분노 시간
+    this.rageText.setText(rage > 1 ? `분노 ×${rage.toFixed(2)}` : '');
   }
 
   private showResult() {

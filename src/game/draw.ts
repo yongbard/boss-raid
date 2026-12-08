@@ -3,12 +3,13 @@ import Phaser from 'phaser';
 import type { Hazard, World } from '../core/types';
 import { hidden, isActive, started } from '../core/world';
 import { QUEEN } from '../data/queen';
+import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 
 const POOL = 400;
 const C = {
-  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0xc9a050, wind: 0xe0d0a0,
+  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0xc9a050, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x1a2a5a, bubble: 0x9fe0ff,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
 };
 
@@ -17,7 +18,8 @@ export class Drawer {
   private fog: Phaser.GameObjects.Graphics;
   private bullets: Phaser.GameObjects.Image[] = [];
 
-  constructor(scene: Phaser.Scene) {
+  /** water = 끌림 장판을 물색으로 (심해 군주 소용돌이, 아니면 모래 늪 색) */
+  constructor(scene: Phaser.Scene, private water = false) {
     scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
     if (!scene.textures.exists('bullet')) { // 다시 하기로 장면을 다시 열 때는 이미 있음
       const t = scene.make.graphics({}, false);
@@ -26,7 +28,7 @@ export class Drawer {
       t.destroy();
     }
     this.g = scene.add.graphics();
-    this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍: 탄·장판 위, 화면 버튼 아래
+    this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍·먹물: 탄·장판 위, 화면 버튼 아래
     for (let i = 0; i < POOL; i++) this.bullets.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
   }
 
@@ -36,6 +38,7 @@ export class Drawer {
 
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
     for (const a of w.adds) {
+      if (a.trap !== undefined) { g.fillStyle(C.bubble, 0.35).fillCircle(a.x, a.y, a.r).lineStyle(3, C.bubble, 0.9).strokeCircle(a.x, a.y, a.r); continue; } // 물방울 감옥
       if (!a.decoy) { g.fillStyle(C.add, 1).fillCircle(a.x, a.y, a.r); continue; }
       // 신기루 가짜: 진짜와 똑같이 (체력 막대도 진짜 비율)
       g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
@@ -65,14 +68,16 @@ export class Drawer {
     for (; i < POOL; i++) this.bullets[i].setVisible(false);
 
     const f = this.fog.clear(), m = w.players[me];
-    if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500); // 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리
+    // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
+    if (m && w.t < m.inkUntil) f.lineStyle(3000, 0x050c1a, 0.9).strokeCircle(m.x, m.y, DEEP.p2.sight + 1500);
+    else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
   }
 
   private hazard(g: Phaser.GameObjects.Graphics, w: World, h: Hazard) {
     const active = isActive(w, h);
     // 예고는 끝나 갈수록 진해진다 (마지막 1초 동안)
     const alpha = active ? 0.55 : 0.12 + 0.3 * (1 - Math.min(1, h.warnUntil - w.t));
-    const color = h.byPlayer ? C.mine : h.pull ? C.sand : h.chase ? C.wind : h.slow ? C.slow : C.danger;
+    const color = h.byPlayer ? C.mine : h.ink ? C.ink : h.pull ? (this.water ? C.water : C.sand) : h.chase ? C.wind : h.slow ? C.slow : C.danger;
     const s = h.shape;
     if (s.k === 'circle') {
       g.fillStyle(color, alpha).fillCircle(s.x, s.y, s.r);
