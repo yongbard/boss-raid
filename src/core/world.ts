@@ -11,7 +11,7 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
   opts: { specs?: PlayerSpec[]; items?: Slot[][]; mods?: Mods } = {}): World {
   const w: World = {
     t: 0, rng: makeRng(seed), nextId: playerCount, players: [], bosses: [], hazards: [], bullets: [], adds: [], shots: [],
-    split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [], mods: opts.mods ?? HARD_MODS,
+    split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [], mods: opts.mods ?? HARD_MODS, fogUntil: 0,
   };
   for (let i = 0; i < playerCount; i++) {
     const spec = opts.specs?.[i] ?? DEFAULT_SPEC;
@@ -86,10 +86,14 @@ function hurt(w: World, t: Boss | Add, dmg: number) {
   if (!(w.bossInvulnerable && w.bosses.includes(t as Boss))) t.hp -= dmg;
 }
 
+export const hidden = (w: World, b: Boss) => b.hiddenUntil !== undefined && w.t < b.hiddenUntil;
+/** 맞힐 수 있는 것: 땅속에 숨지 않은 보스 + 졸개 */
+const targets = (w: World): (Boss | Add)[] => [...w.bosses.filter(b => !hidden(w, b)), ...w.adds];
+
 /** range 안 가장 가까운 보스·졸개 */
 function nearest(w: World, p: Player, range: number): Boss | Add | undefined {
   let best: Boss | Add | undefined, bd = range;
-  for (const t of [...w.bosses, ...w.adds]) {
+  for (const t of targets(w)) {
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d <= bd) { bd = d; best = t; }
   }
@@ -169,7 +173,7 @@ function dashStep(w: World, p: Player, dt: number) {
   const d = p.dash!, s = Math.min(d.speed * dt, d.left);
   p.x += d.dx * s; p.y += d.dy * s; d.left -= s;
   clampToArena(p, PLAYER.r);
-  const hit = d.noHit ? undefined : [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
+  const hit = d.noHit ? undefined : targets(w).find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
   if (hit) {
     const isBoss = w.bosses.includes(hit as Boss);
     if (!(w.bossInvulnerable && isBoss)) hit.hp -= d.dmg;
@@ -196,6 +200,11 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     else {
       const v = p.spec.speed * (w.t < p.hasteUntil ? p.hasteMul : 1) * (1 - slow) * dt * k;
       p.x += inp.mx * v; p.y += inp.my * v;
+      for (const h of w.hazards) // 모래 늪: 가운데로 끌림 (끌림 면역 빼고)
+        if (h.pull && !p.spec.pullImmune && h.shape.k === 'circle' && isActive(w, h) && contains(h.shape, p.x, p.y)) {
+          const c = h.shape, d = Math.hypot(c.x - p.x, c.y - p.y), s = Math.min(h.pull * dt, d);
+          if (d > 0) { p.x += (c.x - p.x) / d * s; p.y += (c.y - p.y) / d * s; }
+        }
       clampToArena(p, PLAYER.r);
     }
     if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0);
@@ -206,12 +215,13 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     const wl = p.wall;
     if (wl && w.t >= wl.until) { // 철벽 끝: 반경 안 적 모두에 폭발
       p.wall = undefined;
-      for (const t of [...w.bosses, ...w.adds]) if (Math.hypot(t.x - p.x, t.y - p.y) <= wl.r) hurt(w, t, wl.dmg + wl.taken * wl.per);
+      for (const t of targets(w)) if (Math.hypot(t.x - p.x, t.y - p.y) <= wl.r) hurt(w, t, wl.dmg + wl.taken * wl.per);
     }
   }
 
   for (const b of w.bosses) {
-    if (b.stunUntil !== undefined && w.t < b.stunUntil) continue;
+    if (b.move && w.t >= b.move.at) { b.x = b.move.x; b.y = b.move.y; b.move = undefined; clampToArena(b, b.r); }
+    if (hidden(w, b) || (b.stunUntil !== undefined && w.t < b.stunUntil)) continue;
     think(w, b);
     const c = b.charge;
     if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt; b.y += c.vy * dt; clampToArena(b, b.r); }
@@ -227,11 +237,18 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   }
   for (const b of w.bullets) if (started(w, b)) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const s of w.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
+  for (const h of w.hazards) { // 회오리: 가장 가까운 산 사람 쪽으로
+    if (!h.chase || h.shape.k !== 'circle') continue;
+    const c = h.shape;
+    let near: Player | undefined, nd = Infinity;
+    for (const p of w.players) { const d = Math.hypot(p.x - c.x, p.y - c.y); if (p.alive && d < nd) { nd = d; near = p; } }
+    if (near && nd > 0) { const s = Math.min(h.chase * dt, nd); c.x += (near.x - c.x) / nd * s; c.y += (near.y - c.y) / nd * s; clampToArena(c, c.r); }
+  }
 
   // 내 탄 → 보스·졸개
   w.shots = w.shots.filter(s => {
     if (w.t >= s.until) return false;
-    const hit = [...w.bosses, ...w.adds].find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
+    const hit = targets(w).find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
     if (!hit) return true;
     if (!(w.bossInvulnerable && w.bosses.includes(hit as Boss))) hit.hp -= s.dmg;
     s.hit?.add(hit.id);
@@ -257,7 +274,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   for (const h of w.hazards) {
     if (!h.byPlayer || !isActive(w, h)) continue;
     const s = h.shape;
-    for (const t of [...w.bosses, ...w.adds]) {
+    for (const t of targets(w)) {
       if (s.k === 'circle' ? Math.hypot(t.x - s.x, t.y - s.y) > s.r + t.r : !contains(s, t.x, t.y)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
@@ -268,7 +285,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
 
   w.hazards = w.hazards.filter(h => w.t < h.activeUntil);
   w.bullets = w.bullets.filter(b => w.t < b.until);
-  w.adds = w.adds.filter(a => a.hp > 0);
+  w.adds = w.adds.filter(a => a.hp > 0 && (a.until === undefined || w.t < a.until));
 
   ev.push(...w.pendingEvents.splice(0));
   for (const b of w.bosses) if (b.hp <= 0) ev.push({ type: 'bossDown', bossId: b.id });

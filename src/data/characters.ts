@@ -9,7 +9,7 @@ export interface SkillDef {
 export interface CharDef {
   id: CharId; name: string; main: StatKey; tier: string; base: Stats; growth: Stats;
   q: SkillDef; w: SkillDef; e: SkillDef; r: SkillDef;
-  passive: Passive; passiveText: string; armorBonus: number;
+  passive: Passive; passiveText: string; armorBonus: number; pullImmune?: boolean;
 }
 
 export const CHARS: Record<CharId, CharDef> = {
@@ -20,7 +20,7 @@ export const CHARS: Record<CharId, CharDef> = {
     w: { name: '방패 막기', kind: 'guard', mul: [0.6, 0.55, 0.5, 0.45, 0.4], time: 3, cd: 10, mana: 30 },
     e: { name: '반격 자세', kind: 'counter', base: [60, 90, 120, 150, 180], coef: 1.2, time: 1, range: 400, cd: 8, mana: 25 },
     r: { name: '철벽', kind: 'wall', base: [200, 350, 500], coef: 2.0, time: 5, mul: 0.2, blastR: 300, blastPer: 1.0, cd: 60, mana: 80 },
-    passive: { kind: 'none' }, passiveText: '방어 +5', armorBonus: 5, // 끌어당김 면역은 2c 소용돌이와 같이
+    passive: { kind: 'none' }, passiveText: '방어 +5, 끌어당김 면역', armorBonus: 5, pullImmune: true,
   },
   astro: {
     id: 'astro', name: '별빛 점성술사', main: 'int', tier: '후반',

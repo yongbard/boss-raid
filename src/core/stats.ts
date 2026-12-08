@@ -24,7 +24,7 @@ export function specOf(c: CharDef, s: Stats, lv: SkillLevels): PlayerSpec {
   return {
     maxHp: STAT.hpBase + s.str * STAT.hpPerStr, hpRegen: s.str * STAT.regenPerStr,
     maxMana: STAT.manaBase + s.int * STAT.manaPerInt, manaRegen: STAT.manaRegenBase + s.int * STAT.manaRegenPerInt,
-    armor: s.agi * STAT.armorPerAgi + c.armorBonus, speed: PLAYER.speed, passive: c.passive,
+    armor: s.agi * STAT.armorPerAgi + c.armorBonus, speed: PLAYER.speed, passive: c.passive, pullImmune: c.pullImmune,
     q: skillOf(c, c.q, lv.q, s) as QSpec, w: skillOf(c, c.w, lv.w, s), e: skillOf(c, c.e, lv.e, s), r: skillOf(c, c.r, lv.r, s),
   };
 }

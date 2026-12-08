@@ -53,3 +53,9 @@ test('레벨별 값: 방패 막기 3레벨은 0.5, 대기는 민첩으로 줄어
   expect(w).toMatchObject({ kind: 'guard', mul: 0.5, time: 3, mana: 30 });
   expect(w.cd).toBeCloseTo(10 / 1.12);
 });
+
+test('끌림 면역은 수문장만', () => {
+  const lv = { q: 1, w: 0, e: 0, r: 0 };
+  expect(specOf(CHARS.guard, statsOf(CHARS.guard, 1, zero), lv).pullImmune).toBe(true);
+  expect(specOf(CHARS.archer, statsOf(CHARS.archer, 1, zero), lv).pullImmune).toBeFalsy();
+});

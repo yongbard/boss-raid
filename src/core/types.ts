@@ -8,6 +8,8 @@ export interface Hazard {
   id: number; shape: Shape; warnUntil: number; activeUntil: number; dmg: number;
   tick?: number; slow?: number; hit: Set<number>; lastTick: Map<number, number>;
   byPlayer?: boolean; // 내 스킬 장판: 보스·졸개만 때림 (hit·lastTick 키는 그 id)
+  pull?: number;      // 원 안에 있으면 가운데로 초당 이만큼 끌림 (모래 늪)
+  chase?: number;     // 원이 가장 가까운 산 사람 쪽으로 초당 이만큼 움직임 (회오리)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
@@ -26,9 +28,11 @@ export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
   nextPatternAt: number; lastPattern: number; charge?: { vx: number; vy: number; from: number; until: number };
   stunUntil?: number; // 이때까지 패턴·돌진 멈춤
+  hiddenUntil?: number; // 이때까지 땅속: 안 보이고 표적·피해·생각 없음
+  move?: { x: number; y: number; at: number }; // at 에 그 자리로 순간 이동
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
-export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number }
+export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐
 export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number> } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
@@ -36,6 +40,7 @@ export interface World {
   result: 'playing' | 'win' | 'lose'; bossInvulnerable: boolean;
   pendingEvents: GameEvent[]; // think 가 넣고 step 이 비우며 내보냄
   mods: Mods;
+  fogUntil: number; // 모래 폭풍: 이때까지 내 둘레 밖이 어두움 (보기만)
 }
 // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. q = Q 를 누르고 있음(기본 공격 없음), cast = 이번 조각에 누른 스킬, item = 이번 조각에 쓸 칸 0 ~ 3
 export interface PlayerInput { id: number; mx: number; my: number; q: boolean; cast?: SkillKey; item?: number }
@@ -69,6 +74,7 @@ export type Passive = { kind: 'stack'; per: number; max: number; keep: number } 
 export interface PlayerSpec {
   maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number;
   q: QSpec; w?: SkillSpec; e?: SkillSpec; r?: SkillSpec; passive: Passive; // 배우지 않은 스킬은 없음
+  pullImmune?: boolean; // 끌어당김 면역 (강철 수문장)
 }
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용

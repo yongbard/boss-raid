@@ -380,3 +380,57 @@ test('내 원 장판은 보스 몸에 닿기만 해도 맞음 (중심이 밖이�
   run(w, 0.1);
   expect(b.hp).toBe(950);
 });
+
+test('끌림 장판: 가운데로 끌림, 끌림 면역은 안 끌림', () => {
+  for (const immune of [false, true]) {
+    const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, pullImmune: immune }] });
+    const p = w.players[0];
+    addHazard(w, { k: 'circle', x: p.x + 100, y: p.y, r: 200 }, { warn: 0, active: 5, dmg: 0 }).pull = 90;
+    const x0 = p.x;
+    run(w, 1);
+    expect(p.x - x0).toBeCloseTo(immune ? 0 : 90, 0);
+  }
+});
+
+test('쫓는 장판: 가장 가까운 사람 쪽으로, 투기장 안', () => {
+  const w = createWorld(1, 1, dummy());
+  const p = w.players[0];
+  const h = addHazard(w, { k: 'circle', x: p.x, y: p.y - 300, r: 60 }, { warn: 0, active: 5, dmg: 0 });
+  h.chase = 140;
+  run(w, 1);
+  expect((h.shape as { y: number }).y).toBeCloseTo(p.y - 160, 0);
+  p.x = 590; p.y = 0; h.shape = { k: 'circle', x: 500, y: 0, r: 60 };
+  run(w, 2);
+  expect(Math.hypot((h.shape as { x: number }).x, 0)).toBeLessThanOrEqual(ARENA_R - 60 + 1e-6);
+});
+
+test('숨은 보스: Q 표적이 아니고 탄도 지나감, 생각도 안 함', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  const b = w.bosses[0]; b.hiddenUntil = 5;
+  let n = 0;
+  for (let i = 0; i < 60; i++) step(w, DT, [{ id: 0, mx: 0, my: 0, q: true }], () => { n++; });
+  expect([b.hp, n, w.players[0].nextShotAt]).toEqual([1000, 0, 0]);
+  w.shots.push({ x: b.x, y: b.y + 5, vx: 0, vy: 0, dmg: 50, until: 10 });
+  run(w, DT);
+  expect(b.hp).toBe(1000);
+});
+
+test('보스 순간 이동: at 시각에 그 자리로, 투기장 안', () => {
+  const w = createWorld(1, 1, dummy());
+  const b = w.bosses[0]; b.move = { x: 2000, y: 0, at: 0.5 };
+  run(w, 0.4);
+  expect(b.x).toBe(0);
+  run(w, 0.2);
+  expect([Math.round(b.x), b.move]).toEqual([ARENA_R - b.r, undefined]);
+});
+
+test('가짜 보스(decoy): 한 대에 사라지고 until 지나면 없어짐, 보스만 죽으면 승리', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  w.adds.push({ id: w.nextId++, x: 300, y: 0, r: 70, hp: 1, speed: 0, dmg: 0, decoy: true, until: 0.5 });
+  run(w, 0.6);
+  expect(w.adds.length).toBe(0);
+  w.adds.push({ id: w.nextId++, x: 300, y: 0, r: 70, hp: 1, speed: 0, dmg: 0, decoy: true, until: 99 });
+  w.bosses[0].hp = 0;
+  run(w, DT);
+  expect(w.result).toBe('win');
+});
