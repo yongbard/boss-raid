@@ -1,0 +1,104 @@
+// 한 판(솔로) 상태 바꾸기: 승패, 경험치·레벨, 분배, 상점, 저장 형식 (설계 3·4·5·8.2절)
+import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, StatKey } from './types';
+import { CHARS } from '../data/characters';
+import { DIFFICULTY } from '../data/difficulty';
+import { ITEM, RUN, SHOP } from '../data/items';
+import { STAGES, needExp } from '../data/stages';
+import { specOf, statsOf } from './stats';
+
+export function newRun(char: CharId, diff: Difficulty, seed: number): RunState {
+  return {
+    v: 1, seed, char, diff, stage: 0, attempt: 0, lives: RUN.startLives, gold: RUN.startGold, level: 1, exp: 0,
+    alloc: { str: 0, int: 0, agi: 0 }, free: 0, skills: { q: 1 }, skillPts: 0, items: [], featherStage: -1, state: 'camp',
+  };
+}
+
+export const playerSpec = (r: RunState): PlayerSpec =>
+  specOf(CHARS[r.char], statsOf(CHARS[r.char], r.level, r.alloc), r.skills.q);
+
+export function worldMods(r: RunState): Mods {
+  const d = DIFFICULTY[r.diff];
+  return { bossHp: d.bossHp * STAGES[r.stage].hpMul, bossDmg: d.bossDmg, warn: d.warn, finale: d.finale };
+}
+
+export const stageSeed = (r: RunState) => r.seed + r.stage * 100 + r.attempt;
+const stageGold = (r: RunState) => Math.round(STAGES[r.stage].gold * DIFFICULTY[r.diff].gold);
+
+/** 오른 레벨 수. 최대 레벨이면 남는 경험치는 버린다 */
+export function addExp(r: RunState, n: number): number {
+  const from = r.level;
+  r.exp += n;
+  while (r.level < RUN.maxLevel && r.exp >= needExp(r.level)) {
+    r.exp -= needExp(r.level);
+    r.level++;
+    r.free += RUN.freePerLevel;
+    r.skillPts += RUN.skillPerLevel;
+  }
+  if (r.level >= RUN.maxLevel) r.exp = 0;
+  return r.level - from;
+}
+
+export function spend(r: RunState, k: StatKey): boolean {
+  if (r.free <= 0) return false;
+  r.free--; r.alloc[k]++;
+  return true;
+}
+
+export function spendSkill(r: RunState, k: 'q'): boolean {
+  if (r.skillPts <= 0 || r.skills[k] >= RUN.maxSkill) return false;
+  r.skillPts--; r.skills[k]++;
+  return true;
+}
+
+export function winStage(r: RunState): { gold: number; exp: number } {
+  const gold = stageGold(r), exp = STAGES[r.stage].exp;
+  r.gold += gold;
+  addExp(r, exp);
+  r.stage++; r.attempt = 0;
+  if (r.stage >= STAGES.length) r.state = 'cleared';
+  r.last = { win: true, gold, exp };
+  return { gold, exp };
+}
+
+/** 솔로 전멸: 목숨 1개를 잃고 처치 골드의 절반. 0개면 판 끝 (멀티 규칙은 3단계) */
+export function loseStage(r: RunState): { gold: number } {
+  const gold = Math.round(stageGold(r) * RUN.deathGold);
+  r.gold += gold;
+  r.lives--; r.attempt++;
+  if (r.lives <= 0) r.state = 'over';
+  r.last = { win: false, gold, exp: 0 };
+  return { gold };
+}
+
+const ELIXIR: Partial<Record<ShopId, StatKey>> = { elixirStr: 'str', elixirInt: 'int', elixirAgi: 'agi' };
+const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'shield' || id === 'rage' || id === 'blink';
+
+export function buy(r: RunState, id: ShopId): BuyResult {
+  const price = SHOP[id].price;
+  if (id === 'feather') {
+    if (r.lives >= RUN.maxLives) return 'max';
+    if (r.featherStage === r.stage) return 'once';
+  }
+  const slot = r.items.find(s => s.id === id);
+  if (isSlotItem(id) && (slot ? slot.n >= RUN.stackMax : r.items.length >= RUN.slots)) return 'full';
+  if (r.gold < price) return 'gold';
+  r.gold -= price;
+  const stat = ELIXIR[id];
+  if (id === 'feather') { r.lives++; r.featherStage = r.stage; }
+  else if (id === 'book') addExp(r, ITEM.bookExp);
+  else if (stat) r.alloc[stat] += ITEM.elixir;
+  else if (slot) slot.n++;
+  else if (isSlotItem(id)) r.items.push({ id, n: 1 });
+  return 'ok';
+}
+
+/** 로컬 저장 글 → 판. 망가졌거나 옛 형식이거나 끝난 판이면 null (믿지 않는 입력) */
+export function parseSave(text: string | null): RunState | null {
+  if (!text) return null;
+  let r: RunState;
+  try { r = JSON.parse(text); } catch { return null; }
+  const ok = !!r && r.v === 1 && r.state === 'camp' && r.char in CHARS && r.diff in DIFFICULTY
+    && Number.isInteger(r.stage) && r.stage >= 0 && r.stage < STAGES.length
+    && r.lives >= 1 && Array.isArray(r.items) && r.skills?.q >= 1 && r.skills.q <= RUN.maxSkill;
+  return ok ? r : null;
+}

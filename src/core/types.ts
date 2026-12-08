@@ -52,3 +52,15 @@ export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: b
 export type ItemId = 'hp' | 'shield' | 'rage' | 'blink';
 export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
+export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';
+/** 한 판 상태. 캠프에서 로컬 저장하므로 JSON 으로 그대로 쓸 수 있는 값만 */
+export interface RunState {
+  v: 1; seed: number; char: CharId; diff: Difficulty;
+  stage: number; attempt: number;          // stage 0 부터, attempt = 같은 스테이지 다시 한 횟수
+  lives: number; gold: number; level: number; exp: number;
+  alloc: Stats; free: number;              // alloc = 자유 점수 + 비약으로 더한 값
+  skills: { q: number }; skillPts: number;
+  items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
+  state: 'camp' | 'over' | 'cleared';
+  last?: { win: boolean; gold: number; exp: number }; // 캠프 위쪽에 보일 지난 보스전
+}

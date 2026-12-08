@@ -1,0 +1,76 @@
+import { expect, test } from 'vitest';
+import { addExp, buy, loseStage, newRun, parseSave, spend, spendSkill, winStage, worldMods } from './run';
+
+test('새 판', () => {
+  const r = newRun('archer', 'hard', 1);
+  expect([r.lives, r.gold, r.level, r.stage, r.skills.q, r.skillPts, r.state]).toEqual([2, 300, 1, 0, 1, 0, 'camp']);
+});
+
+test('스테이지 1 승리(hard): 골드 300, 경험치 250 → 3레벨', () => {
+  const r = newRun('archer', 'hard', 1);
+  expect(winStage(r)).toEqual({ gold: 300, exp: 250 });
+  expect([r.gold, r.level, r.exp, r.free, r.skillPts, r.stage]).toEqual([600, 3, 0, 6, 2, 1]);
+});
+
+test('죽음: 목숨 -1, 처치 골드 절반, 같은 스테이지. 두 번째는 판 끝', () => {
+  const r = newRun('archer', 'expert', 1);
+  expect(loseStage(r)).toEqual({ gold: 200 });
+  expect([r.lives, r.stage, r.attempt, r.state]).toEqual([1, 0, 1, 'camp']);
+  loseStage(r);
+  expect([r.lives, r.state]).toEqual([0, 'over']);
+});
+
+test('세 번 이기면 클리어', () => {
+  const r = newRun('guard', 'easy', 1);
+  winStage(r); winStage(r); winStage(r);
+  expect(r.state).toBe('cleared');
+});
+
+test('20레벨 위로 안 오름', () => {
+  const r = newRun('archer', 'hard', 1);
+  addExp(r, 1e9);
+  expect([r.level, r.free, r.skillPts]).toEqual([20, 57, 19]);
+});
+
+test('분배는 남은 점수 안에서, Q 는 5까지', () => {
+  const r = newRun('archer', 'hard', 1); r.free = 1; r.skillPts = 10;
+  expect([spend(r, 'str'), spend(r, 'str')]).toEqual([true, false]);
+  for (let i = 0; i < 4; i++) expect(spendSkill(r, 'q')).toBe(true);
+  expect(spendSkill(r, 'q')).toBe(false);
+  expect([r.skills.q, r.skillPts]).toEqual([5, 6]);
+});
+
+test('상점: 겹치기 5, 칸 4, 골드 딱 맞으면 삼', () => {
+  const r = newRun('archer', 'hard', 1); r.gold = 10000;
+  for (let i = 0; i < 5; i++) expect(buy(r, 'hp')).toBe('ok');
+  expect(buy(r, 'hp')).toBe('full');
+  buy(r, 'shield'); buy(r, 'rage'); buy(r, 'blink');
+  expect(r.items.length).toBe(4);
+  r.gold = 79; expect(buy(r, 'shield')).toBe('gold');
+  r.gold = 80; expect(buy(r, 'shield')).toBe('ok'); expect(r.gold).toBe(0);
+});
+
+test('깃털: 목숨 3이면 max, 같은 스테이지 두 번째는 once', () => {
+  const r = newRun('archer', 'hard', 1); r.gold = 10000;
+  expect(buy(r, 'feather')).toBe('ok'); expect(r.lives).toBe(3);
+  r.lives = 2; expect(buy(r, 'feather')).toBe('once');
+  r.stage = 1; r.lives = 3; expect(buy(r, 'feather')).toBe('max');
+});
+
+test('비약은 alloc, 책은 경험치', () => {
+  const r = newRun('archer', 'hard', 1); r.gold = 10000;
+  buy(r, 'elixirInt'); buy(r, 'book');
+  expect([r.alloc.int, r.level, r.exp]).toEqual([2, 2, 0]);
+});
+
+test('저장 형식', () => {
+  const r = newRun('astro', 'hard', 5); winStage(r);
+  expect(parseSave(JSON.stringify(r))).toEqual(r);
+  for (const bad of [null, '{망가짐', JSON.stringify({ ...r, v: 0 }), JSON.stringify({ ...r, state: 'over' }), JSON.stringify({ ...r, char: 'nobody' })])
+    expect(parseSave(bad)).toBeNull();
+});
+
+test('expert 스테이지 2 보스 체력 1.4 × 1.6', () => {
+  const r = newRun('archer', 'expert', 1); r.stage = 1;
+  expect(worldMods(r).bossHp).toBeCloseTo(2.24);
+});
