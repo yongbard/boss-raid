@@ -43,7 +43,8 @@ function ring(w: World, b: Boss, gap: number, from: number) {
 /** 숲의 분노 안전 원: 반지름 within 안, 서로 apart 이상, 살아 있는 사람마다 reach 안에 하나.
  *  아직 닿는 원이 없는 사람 쪽에 먼저 놓는다. 100번 안에 apart 를 못 맞추면 닿는 것만 지킨 마지막 후보 */
 function safeSpots(w: World): { x: number; y: number; r: number }[] {
-  const { count, r, within, apart, reach, anchorJitter } = M.p8;
+  const { count, r, within, apart, anchorJitter } = M.p8;
+  const reach = (M.p8.reach - r) * Math.min(1, w.mods.warn) + r; // 예고가 짧으면(expert) 갈 수 있는 거리도 짧다
   const ps = alive(w);
   const inside = (x: number, y: number) => { const d = Math.hypot(x, y), k = d > within ? within / d : 1; return { x: x * k, y: y * k, r }; };
   let last: { x: number; y: number; r: number }[] = [];

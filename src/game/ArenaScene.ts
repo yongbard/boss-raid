@@ -10,7 +10,7 @@ import { Controls } from './input';
 import { Drawer } from './draw';
 import { Perf } from './perf';
 import { button } from './ui';
-import { clearRun } from './save';
+import { clearRun, saveRun } from './save';
 import { MUSHROOM } from '../data/mushroom';
 import { STAGES } from '../data/stages';
 
@@ -95,7 +95,10 @@ export class ArenaScene extends Phaser.Scene {
     if (r) {
       r.items = this.w.players[ME].items.map(s => ({ ...s }));
       if (win) winStage(r); else loseStage(r);
-      if (r.state === 'camp') { next = '캠프로'; go = () => this.scene.start('camp', { run: r }); }
+      if (r.state === 'camp') {
+        saveRun(r); // 결과 화면에서 창이 닫혀도 승패가 남게
+        next = '캠프로'; go = () => this.scene.start('camp', { run: r });
+      }
       else {
         clearRun();
         title = r.state === 'cleared' ? '클리어!' : '판 끝';

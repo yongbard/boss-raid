@@ -234,3 +234,18 @@ test('easy: 다음 패턴까지 busy 도 1.5배', () => {
   const n = b.lastPattern, busy = runPattern(createWorld(3, 1, createMushroom), createWorld(3, 1, createMushroom).bosses[0], n);
   expect(b.nextPatternAt - w.t).toBeCloseTo(busy * 1.5 + M.gap);
 });
+
+test('expert: 예고가 0.75배라 안전 원도 그만큼 가까이 (느린 장판 위에서도 닿게)', () => {
+  const reach = (M.p8.reach - M.p8.r) * DIFFICULTY.expert.warn + M.p8.r;
+  for (let seed = 1; seed <= 300; seed++) {
+    const w = createWorld(seed, 3, createMushroom, { mods: DIFFICULTY.expert });
+    w.players.forEach((p, i) => {
+      const a = w.rng() * Math.PI * 2, d = i === 0 ? ARENA_R - PLAYER.r : w.rng() * (ARENA_R - PLAYER.r);
+      p.x = Math.cos(a) * d; p.y = Math.sin(a) * d;
+    });
+    runPattern(w, w.bosses[0], 8);
+    const s = w.hazards[0].shape as { circles: { x: number; y: number }[] };
+    for (const p of w.players)
+      expect(Math.min(...s.circles.map(c => Math.hypot(c.x - p.x, c.y - p.y)))).toBeLessThanOrEqual(reach + 1e-6);
+  }
+});
