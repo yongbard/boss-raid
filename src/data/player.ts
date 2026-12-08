@@ -16,6 +16,6 @@ export const PLAYER = {
 
 // 1단계 값으로 만든 기본 능력 (시험·perf 용, 판 없이 투기장을 열 때)
 export const DEFAULT_SPEC: PlayerSpec = {
-  maxHp: PLAYER.hp, hpRegen: 0, maxMana: 0, manaRegen: 0, armor: 0, speed: PLAYER.speed,
-  q: { kind: 'shot', dmg: PLAYER.shotDmg, cd: PLAYER.shotEvery, range: PLAYER.range, speed: PLAYER.shotSpeed, pierce: false },
+  maxHp: PLAYER.hp, hpRegen: 0, maxMana: 0, manaRegen: 0, armor: 0, speed: PLAYER.speed, passive: { kind: 'none' },
+  q: { kind: 'shot', dmg: PLAYER.shotDmg, cd: PLAYER.shotEvery, mana: 0, range: PLAYER.range, speed: PLAYER.shotSpeed, pierce: false },
 };

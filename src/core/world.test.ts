@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addHazard, createWorld, step } from './world';
-import type { Boss, PlayerInput, World } from './types';
+import type { Boss, PlayerInput, PlayerSpec, SkillSpec, World } from './types';
 import { ARENA_R } from '../data/arena';
 import { DEFAULT_SPEC, PLAYER } from '../data/player';
 import { armorFactor } from './stats';
@@ -14,7 +14,7 @@ function dummy(hp = 100): (w: World) => Boss[] {
 function run(w: World, seconds: number, input: Partial<PlayerInput> = {}) {
   const events = [];
   for (let i = 0; i < Math.round(seconds * 60); i++)
-    events.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, attack: false, ...input }], idle));
+    events.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, q: false, ...input }], idle));
   return events;
 }
 
@@ -34,7 +34,7 @@ test('투기장 밖으로 못 나간다', () => {
 
 test('공격하면 탄 피해만큼 보스 체력이 준다', () => {
   const w = createWorld(1, 1, dummy(1000));
-  run(w, 2, { attack: true });
+  run(w, 2, { q: true });
   const lost = 1000 - w.bosses[0].hp;
   expect(lost).toBeGreaterThan(0);
   expect(lost % PLAYER.shotDmg).toBe(0);
@@ -43,7 +43,7 @@ test('공격하면 탄 피해만큼 보스 체력이 준다', () => {
 test('보스 무적이면 체력이 그대로', () => {
   const w = createWorld(1, 1, dummy(1000));
   w.bossInvulnerable = true;
-  run(w, 2, { attack: true });
+  run(w, 2, { q: true });
   expect(w.bosses[0].hp).toBe(1000);
 });
 
@@ -108,13 +108,13 @@ test('체력 회복은 최대 체력까지', () => {
   expect(w.players[0].hp).toBe(500);
 });
 
-const dashQ = { kind: 'dash', dmg: 94, cd: 1, dist: 220, speed: 900, stun: 0.5 } as const;
+const dashQ = { kind: 'dash', dmg: 94, cd: 1, mana: 0, dist: 220, speed: 900, stun: 0.5 } as const;
 
 test('방패 돌진: 닿으면 한 번 맞히고 기절, 그 자리에서 멈춤', () => {
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
   const p = w.players[0], b = w.bosses[0];
   p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
-  run(w, 0.4, { attack: true });
+  run(w, 0.4, { q: true });
   expect(b.hp).toBe(1000 - 94);
   expect(b.stunUntil).toBeGreaterThan(w.t);
   expect(p.y).toBeGreaterThan(b.y + b.r);
@@ -123,7 +123,7 @@ test('방패 돌진: 닿으면 한 번 맞히고 기절, 그 자리에서 멈춤
 test('돌진이 닿지 않으면 dist 만큼만 감', () => {
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
   const p = w.players[0], y0 = p.y;
-  run(w, 0.4, { attack: true });
+  run(w, 0.4, { q: true });
   expect(y0 - p.y).toBeCloseTo(220, 0);
   expect(w.bosses[0].hp).toBe(1000);
 });
@@ -140,11 +140,11 @@ test('기절한 보스는 생각하지 않음', () => {
 });
 
 test('관통 화살: 줄 선 졸개 둘 다 한 번씩', () => {
-  const pierceQ = { kind: 'shot', dmg: 30, cd: 5, range: 700, speed: 900, pierce: true } as const;
+  const pierceQ = { kind: 'shot', dmg: 30, cd: 5, mana: 0, range: 700, speed: 900, pierce: true } as const;
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: pierceQ }] });
   const p = w.players[0];
   for (const dy of [100, 200]) w.adds.push({ id: w.nextId++, x: p.x, y: p.y - dy, r: 22, hp: 100, speed: 0, dmg: 0 });
-  run(w, 1, { attack: true });
+  run(w, 1, { q: true });
   expect(w.adds.map(a => a.hp)).toEqual([70, 70]);
 });
 
@@ -152,7 +152,7 @@ test('대상이 없으면 Q 를 쓰지 않음 (대기도 안 돎)', () => {
   const w = createWorld(1, 1, () => []);
   w.result = 'playing';
   const p = w.players[0];
-  step(w, DT, [{ id: 0, mx: 0, my: 0, attack: true }], idle);
+  step(w, DT, [{ id: 0, mx: 0, my: 0, q: true }], idle);
   expect(p.nextShotAt).toBe(0);
 });
 
@@ -185,7 +185,7 @@ test('순간이동: 움직인 방향으로 180', () => {
 test('분노: Q 피해 1.25배', () => {
   const w = createWorld(1, 1, dummy(1000), { items: [[{ id: 'rage', n: 1 }]] });
   run(w, DT, { item: 0 });
-  run(w, 1.0, { attack: true }); // 첫 탄만 닿는 시간
+  run(w, 1.0, { q: true }); // 첫 탄만 닿는 시간
   expect(w.bosses[0].hp).toBe(975);
 });
 
@@ -194,4 +194,62 @@ test('죽은 사람·빈 칸은 아무 일 없음', () => {
   const p = w.players[0]; p.alive = false; p.hp = 0;
   run(w, DT, { item: 0 }); run(w, DT, { item: 3 });
   expect(p.items).toEqual([{ id: 'hp', n: 1 }]);
+});
+
+const withSkill = (k: 'w' | 'e' | 'r', s: SkillSpec): PlayerSpec => ({ ...DEFAULT_SPEC, maxMana: 100, manaRegen: 0, [k]: s });
+const guardW = { kind: 'guard', cd: 10, mana: 30, time: 3, mul: 0.5 } as const;
+
+test('W: 마나·대기를 쓰고, 대기 중이거나 마나가 모자라면 아무 일 없음', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [withSkill('w', guardW)] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'w' });
+  expect([p.mana, p.guard?.mul]).toEqual([70, 0.5]);
+  run(w, DT, { cast: 'w' });
+  expect(p.mana).toBe(70);
+  p.mana = 10; p.cds.w = 0; p.guard = undefined;
+  run(w, DT, { cast: 'w' });
+  expect([p.mana, p.guard]).toEqual([10, undefined]);
+});
+
+test('배우지 않은 스킬은 아무 일 없음', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, maxMana: 100 }] });
+  run(w, DT, { cast: 'e' });
+  expect(w.players[0].mana).toBe(100);
+});
+
+test('방패 막기: 받는 피해 × mul, 시간이 지나면 그대로', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [withSkill('w', guardW)] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'w' });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 100 });
+  run(w, 3.2);
+  expect(p.hp).toBe(450);
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 100 });
+  run(w, 0.1);
+  expect(p.hp).toBe(350);
+});
+
+test('별의 장막: 그동안 피해 0', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [withSkill('e', { kind: 'invuln', cd: 12, mana: 30, time: 1 })] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'e' });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 0.1, dmg: 100 });
+  run(w, 0.2);
+  expect(p.hp).toBe(500);
+});
+
+test('바람 걸음: 이동 속도 × mul', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [withSkill('w', { kind: 'haste', cd: 12, mana: 25, time: 4, mul: 1.5 })] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'w' });
+  const x0 = p.x;
+  run(w, 1, { mx: 1 });
+  expect(p.x - x0).toBeCloseTo(PLAYER.speed * 1.5, 0);
+});
+
+test('마나 회복은 최대까지', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, maxMana: 100, manaRegen: 10 }] });
+  w.players[0].mana = 95;
+  run(w, 1);
+  expect(w.players[0].mana).toBe(100);
 });

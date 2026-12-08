@@ -86,3 +86,17 @@ test('보스전 도중에 나갔던 판은 읽을 때 패배로 친다', () => {
   settleQuit(back);
   expect(back.state).toBe('over');
 });
+
+test('R 은 5·10·15레벨에', () => {
+  const r = newRun('guard', 'hard', 1); r.skillPts = 10;
+  r.level = 4; expect(spendSkill(r, 'r')).toBe(false);
+  r.level = 5; expect(spendSkill(r, 'r')).toBe(true); expect(spendSkill(r, 'r')).toBe(false);
+  r.level = 10; expect(spendSkill(r, 'r')).toBe(true);
+  expect(r.skills).toEqual({ q: 1, w: 0, e: 0, r: 2 });
+});
+
+test('옛 저장(스킬이 q 만)은 w·e·r 을 0 으로 채워 읽음', () => {
+  const r = newRun('astro', 'hard', 5) as unknown as { skills: unknown };
+  r.skills = { q: 2 };
+  expect(parseSave(JSON.stringify(r))!.skills).toEqual({ q: 2, w: 0, e: 0, r: 0 });
+});

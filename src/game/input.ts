@@ -65,7 +65,7 @@ export class Controls {
     const ky = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
     const item = this.item;
     this.item = undefined;
-    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, attack: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, item };
+    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, q: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, item };
   }
 
   /** cdLeft: Q 남은 대기 비율 0 ~ 1 (버튼을 그만큼 어둡게 덮음) */

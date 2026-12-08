@@ -1,5 +1,6 @@
 // 한 판(솔로) 상태 바꾸기: 승패, 경험치·레벨, 분배, 상점, 저장 형식 (설계 3·4·5·8.2절)
-import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, StatKey } from './types';
+import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, SkillLevels, StatKey } from './types';
+import { STAT } from '../data/stats';
 import { CHARS } from '../data/characters';
 import { DIFFICULTY } from '../data/difficulty';
 import { ITEM, RUN, SHOP } from '../data/items';
@@ -9,12 +10,12 @@ import { specOf, statsOf } from './stats';
 export function newRun(char: CharId, diff: Difficulty, seed: number): RunState {
   return {
     v: 1, seed, char, diff, stage: 0, attempt: 0, lives: RUN.startLives, gold: RUN.startGold, level: 1, exp: 0,
-    alloc: { str: 0, int: 0, agi: 0 }, free: 0, skills: { q: 1 }, skillPts: 0, items: [], featherStage: -1, state: 'camp',
+    alloc: { str: 0, int: 0, agi: 0 }, free: 0, skills: { q: 1, w: 0, e: 0, r: 0 }, skillPts: 0, items: [], featherStage: -1, state: 'camp',
   };
 }
 
 export const playerSpec = (r: RunState): PlayerSpec =>
-  specOf(CHARS[r.char], statsOf(CHARS[r.char], r.level, r.alloc), r.skills.q);
+  specOf(CHARS[r.char], statsOf(CHARS[r.char], r.level, r.alloc), r.skills);
 
 export function worldMods(r: RunState): Mods {
   const d = DIFFICULTY[r.diff];
@@ -44,8 +45,10 @@ export function spend(r: RunState, k: StatKey): boolean {
   return true;
 }
 
-export function spendSkill(r: RunState, k: 'q'): boolean {
-  if (r.skillPts <= 0 || r.skills[k] >= RUN.maxSkill) return false;
+/** Q·W·E 는 5까지, R 은 캐릭터 레벨이 rUnlock 에 닿은 만큼 */
+export function spendSkill(r: RunState, k: keyof SkillLevels): boolean {
+  const max = k === 'r' ? STAT.rUnlock.filter(l => r.level >= l).length : RUN.maxSkill;
+  if (r.skillPts <= 0 || r.skills[k] >= max) return false;
   r.skillPts--; r.skills[k]++;
   return true;
 }
@@ -105,6 +108,8 @@ export function parseSave(text: string | null): RunState | null {
   if (!text) return null;
   let r: RunState;
   try { r = JSON.parse(text); } catch { return null; }
+  const lv = (n: unknown) => (typeof n === 'number' ? n : 0);
+  if (r?.skills) r.skills = { q: r.skills.q, w: lv(r.skills.w), e: lv(r.skills.e), r: lv(r.skills.r) }; // 2a 저장은 q 만
   const ok = !!r && r.v === 1 && r.state === 'camp' && r.char in CHARS && r.diff in DIFFICULTY
     && Number.isInteger(r.stage) && r.stage >= 0 && r.stage < STAGES.length
     && r.lives >= 1 && Array.isArray(r.items) && r.skills?.q >= 1 && r.skills.q <= RUN.maxSkill;

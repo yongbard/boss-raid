@@ -13,6 +13,10 @@ export interface Player {
   dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
   shieldUntil: number; rageUntil: number; items: Slot[];
   dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number }; // 방패 돌진 중. dx,dy 단위 방향, left 남은 거리
+  mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
+  guard?: { until: number; mul: number };   // 방패 막기: 받는 피해 × mul
+  hasteUntil: number; hasteMul: number;      // 바람 걸음
+  stacks: number; stackUntil: number;        // 점성술사 쌓기
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -29,8 +33,8 @@ export interface World {
   pendingEvents: GameEvent[]; // think 가 넣고 step 이 비우며 내보냄
   mods: Mods;
 }
-// mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. attack = Q 를 누르고 있음 (기본 공격 없음, 2b 에서 w·e·r 과 같이 이름 바꿈)
-export interface PlayerInput { id: number; mx: number; my: number; attack: boolean; item?: number } // item: 이번 조각에 쓸 칸 0 ~ 3
+// mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. q = Q 를 누르고 있음(기본 공격 없음), cast = 이번 조각에 누른 스킬, item = 이번 조각에 쓸 칸 0 ~ 3
+export interface PlayerInput { id: number; mx: number; my: number; q: boolean; cast?: SkillKey; item?: number }
 export type GameEvent =
   | { type: 'hit'; playerId: number; dmg: number }
   | { type: 'pattern'; bossId: number; pattern: number }
@@ -42,11 +46,26 @@ export type GameEvent =
 export type StatKey = 'str' | 'int' | 'agi';
 export type Stats = Record<StatKey, number>;
 export type CharId = 'guard' | 'astro' | 'archer';
-/** 레벨·능력치를 반영한 최종 스킬 값 */
-export type SkillSpec =
-  | { kind: 'shot'; dmg: number; cd: number; range: number; speed: number; pierce: boolean }
-  | { kind: 'dash'; dmg: number; cd: number; dist: number; speed: number; stun: number };
-export interface PlayerSpec { maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number; q: SkillSpec }
+export type SkillKey = 'w' | 'e' | 'r';
+export type SkillLevels = { q: number; w: number; e: number; r: number };
+/** 레벨·능력치를 반영한 최종 스킬 값. dmg 는 이미 레벨·주 능력치 반영, cd 는 민첩 반영 */
+export type SkillSpec = { cd: number; mana: number } & (
+  | { kind: 'shot'; dmg: number; range: number; speed: number; pierce: boolean }        // Q 별똥·관통
+  | { kind: 'dash'; dmg: number; dist: number; speed: number; stun: number }            // Q 방패 돌진
+  | { kind: 'guard'; time: number; mul: number }                                        // 방패 막기: time 동안 받는 피해 × mul
+  | { kind: 'counter'; dmg: number; time: number; range: number }                       // 반격 자세: time 안 첫 피해 0, 가장 가까운 적에 dmg
+  | { kind: 'wall'; dmg: number; time: number; mul: number; blastR: number; blastPer: number } // 철벽: 끝날 때 dmg + 막은 피해 × blastPer
+  | { kind: 'zone'; dmg: number; shape: 'tri' | 'circle'; size: number; time: number; tick: number; range: number } // 성좌·화살비
+  | { kind: 'meteors'; dmg: number; count: number; over: number; spread: number; r: number; range: number } // 유성우
+  | { kind: 'invuln'; time: number }                                                    // 별의 장막
+  | { kind: 'haste'; time: number; mul: number }                                        // 바람 걸음
+  | { kind: 'backshot'; dmg: number; dist: number; speed: number; arrows: number; spread: number; range: number }); // 뒤로 뛰며 쏘기
+export type QSpec = Extract<SkillSpec, { kind: 'shot' | 'dash' }>; // Q 는 쏘기·돌진만
+export type Passive = { kind: 'stack'; per: number; max: number; keep: number } | { kind: 'moveCd'; mul: number } | { kind: 'none' };
+export interface PlayerSpec {
+  maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number;
+  q: QSpec; w?: SkillSpec; e?: SkillSpec; r?: SkillSpec; passive: Passive; // 배우지 않은 스킬은 없음
+}
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용
 export type ItemId = 'hp' | 'shield' | 'rage' | 'blink';
@@ -59,7 +78,7 @@ export interface RunState {
   stage: number; attempt: number;          // stage 0 부터, attempt = 같은 스테이지 다시 한 횟수
   lives: number; gold: number; level: number; exp: number;
   alloc: Stats; free: number;              // alloc = 자유 점수 + 비약으로 더한 값
-  skills: { q: number }; skillPts: number;
+  skills: SkillLevels; skillPts: number;
   items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
   state: 'camp' | 'over' | 'cleared';
   fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배

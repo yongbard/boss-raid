@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, Slot, World } from './types';
+import type { Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
@@ -19,6 +19,7 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
       id: i, x: (i - (playerCount - 1) / 2) * PLAYER.spacing, y: PLAYER.startY,
       hp: spec.maxHp, maxHp: spec.maxHp, alive: true, invulnUntil: 0, nextShotAt: 0, spec,
       dirX: 0, dirY: -1, shieldUntil: 0, rageUntil: 0, items: (opts.items?.[i] ?? []).map(s => ({ ...s })),
+      mana: spec.maxMana, cds: { w: 0, e: 0, r: 0 }, hasteUntil: 0, hasteMul: 1, stacks: 0, stackUntil: 0,
     });
   }
   w.bosses = bossFactory(w);
@@ -47,6 +48,7 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     p.invulnUntil = w.t + PLAYER.invuln;
   }
   dmg *= w.mods.bossDmg * armorFactor(p.spec.armor);
+  if (p.guard && w.t < p.guard.until) dmg *= p.guard.mul;
   p.hp = Math.max(0, p.hp - dmg);
   ev.push({ type: 'hit', playerId: p.id, dmg });
 }
@@ -63,6 +65,24 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   else { p.x += p.dirX * ITEM.blinkDist; p.y += p.dirY * ITEM.blinkDist; clampToArena(p, PLAYER.r); }
   if (--s.n <= 0) p.items.splice(i, 1);
   ev.push({ type: 'item', playerId: p.id, item: s.id });
+}
+
+/** W·E·R: 배웠고, 대기가 끝났고, 마나가 있고, 효과를 냈을 때만 마나·대기를 쓴다 */
+function castSkill(w: World, p: Player, k: SkillKey) {
+  const s = p.spec[k];
+  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s)) return;
+  p.mana -= s.mana;
+  p.cds[k] = w.t + s.cd;
+}
+
+/** 스킬 효과. 대상을 못 찾아 쓰지 못하면 false */
+function applySkill(w: World, p: Player, s: SkillSpec): boolean {
+  switch (s.kind) {
+    case 'guard': p.guard = { until: w.t + s.time, mul: s.mul }; return true;
+    case 'invuln': p.shieldUntil = Math.max(p.shieldUntil, w.t + s.time); return true;
+    case 'haste': p.hasteUntil = w.t + s.time; p.hasteMul = s.mul; return true;
+    default: return false; // shortcut: 나머지 종류는 2b 과제 2~4
+  }
 }
 
 /** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
@@ -105,19 +125,23 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     const inp = inputs.find(i => i.id === p.id);
     if (!p.alive || !inp) continue;
     if (inp.item !== undefined) useItem(w, p, inp.item, ev);
+    if (inp.cast) castSkill(w, p, inp.cast);
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
     if (len > 0) { p.dirX = inp.mx / len; p.dirY = inp.my / len; }
     const slow = Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
     if (p.dash) dashStep(w, p, dt);
     else {
-      const v = p.spec.speed * (1 - slow) * dt * k;
+      const v = p.spec.speed * (w.t < p.hasteUntil ? p.hasteMul : 1) * (1 - slow) * dt * k;
       p.x += inp.mx * v; p.y += inp.my * v;
       clampToArena(p, PLAYER.r);
     }
-    if (inp.attack && w.t >= p.nextShotAt && !p.dash) castQ(w, p);
+    if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p);
   }
-  for (const p of w.players) if (p.alive) p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
+  for (const p of w.players) if (p.alive) {
+    p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
+    p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.manaRegen * dt);
+  }
 
   for (const b of w.bosses) {
     if (b.stunUntil !== undefined && w.t < b.stunUntil) continue;

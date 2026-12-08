@@ -19,7 +19,7 @@ export class Perf {
   inputs(): PlayerInput[] {
     return this.w.players.slice(1).map((p, i) => {
       const a = this.w.t * (0.6 + i * 0.35) + i * 2;
-      return { id: p.id, mx: Math.cos(a), my: Math.sin(a), attack: true };
+      return { id: p.id, mx: Math.cos(a), my: Math.sin(a), q: true };
     });
   }
 
