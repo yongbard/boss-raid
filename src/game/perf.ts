@@ -1,13 +1,14 @@
 // ?perf=1 성능 시험: 봇 3명, 탄 300개 유지, 보스 무적, 왼쪽 위에 초당 프레임
 import Phaser from 'phaser';
 import type { PlayerInput, World } from '../core/types';
+import { newFrameStats, recordFrame } from './frames';
 
 const TARGET_BULLETS = 300;
 
 export class Perf {
   private text: Phaser.GameObjects.Text;
   private spin = 0;
-  private low = Infinity;
+  private stats = newFrameStats();
 
   constructor(private scene: Phaser.Scene, private w: World) {
     w.bossInvulnerable = true;
@@ -30,8 +31,9 @@ export class Perf {
       w.bullets.push({ x: b.x, y: b.y, vx: Math.cos(this.spin) * 160, vy: Math.sin(this.spin) * 160, r: 10, dmg: 0, until: w.t + 4 });
     }
     for (const p of w.players) { p.hp = p.maxHp; p.alive = true; } // 시험이 끝나지 않게
-    const fps = this.scene.game.loop.actualFps;
-    if (w.t > 3) this.low = Math.min(this.low, fps);
-    this.text.setText(`fps ${fps.toFixed(0)}  최저 ${isFinite(this.low) ? this.low.toFixed(0) : '-'}  탄 ${w.bullets.length}`);
+    const loop = this.scene.game.loop;
+    if (w.t > 3) recordFrame(this.stats, loop.rawDelta); // 처음 3초는 읽기·준비라 뺀다
+    const s = this.stats;
+    this.text.setText(`fps ${loop.actualFps.toFixed(0)}  가장 긴 프레임 ${s.worst.toFixed(0)}ms  20ms 넘음 ${s.over20}/${s.frames}  탄 ${w.bullets.length}`);
   }
 }
