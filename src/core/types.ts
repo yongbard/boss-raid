@@ -31,3 +31,12 @@ export type GameEvent =
   | { type: 'bossDown'; bossId: number }
   | { type: 'win' }
   | { type: 'lose' };
+
+export type StatKey = 'str' | 'int' | 'agi';
+export type Stats = Record<StatKey, number>;
+export type CharId = 'guard' | 'astro' | 'archer';
+/** 레벨·능력치를 반영한 최종 스킬 값 */
+export type SkillSpec =
+  | { kind: 'shot'; dmg: number; cd: number; range: number; speed: number; pierce: boolean }
+  | { kind: 'dash'; dmg: number; cd: number; dist: number; speed: number; stun: number };
+export interface PlayerSpec { maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number; q: SkillSpec }
