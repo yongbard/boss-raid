@@ -1,4 +1,5 @@
 html, body { margin: 0; height: 100%; background: #0d1a12; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-#game { width: 100%; height: 100%; }
+/* 폰 브라우저는 주소창·아래 막대가 100% 높이를 가려서, 보이는 높이(dvh)에 맞춘다 */
+#game { width: 100%; height: 100%; height: 100dvh; }
 #rotate { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; color: #e8f0e0; font: 600 20px sans-serif; background: #0d1a12; }
 @media (orientation: portrait) { #rotate { display: flex; } }
