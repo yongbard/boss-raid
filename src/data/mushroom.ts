@@ -11,5 +11,5 @@ export const MUSHROOM = {
   p5: { r: 220, warn: 0.8, active: 6.0, slow: 0.5, busy: 1.0 },                                           // 균사 그물
   p6: { count: 48, gapCount: 5, speed: 260, r: 10, dmg: 40, life: 4, second: 0.8, busy: 1.2 },             // 포자 폭발
   p7: { offset: 150, r: 50, busy: 1.0 },                                                                  // 분열
-  p8: { count: 3, r: 85, within: 350, apart: 200, warn: 2.2, active: 1.0, dmg: 200, busy: 3.4 },          // 숲의 분노
+  p8: { count: 3, r: 85, within: 350, apart: 200, reach: 320, anchorJitter: 80, warn: 2.2, active: 1.0, dmg: 200, busy: 3.4 }, // 숲의 분노. reach = 그물로 느려져도 닿는 거리(220×0.5×2.2 + r)
 };

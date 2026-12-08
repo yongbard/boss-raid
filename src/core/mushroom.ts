@@ -12,7 +12,8 @@ export function availablePatterns(w: World, b: Boss): number[] {
   const ratio = b.hp / b.maxHp;
   const max = ratio > M.phase2 ? 4 : ratio > M.phase3 ? 6 : 8;
   const all = Array.from({ length: max }, (_, i) => i + 1);
-  return all.filter(n => n !== b.lastPattern && !(n === 7 && w.split));
+  const safeUp = w.hazards.some(h => h.shape.k === 'safe'); // 분열 뒤 두 보스의 숲의 분노가 겹치면 피할 곳이 없음
+  return all.filter(n => n !== b.lastPattern && !(n === 7 && w.split) && !(n === 8 && safeUp));
 }
 
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
@@ -38,21 +39,27 @@ function ring(w: World, b: Boss, gap: number, from: number) {
   }
 }
 
-/** 숲의 분노 안전 원: 반지름 within 안, 서로 apart 이상. 100번 안에 못 찾으면 정삼각형 */
+/** 숲의 분노 안전 원: 반지름 within 안, 서로 apart 이상, 살아 있는 사람마다 reach 안에 하나.
+ *  아직 닿는 원이 없는 사람 쪽에 먼저 놓는다. 100번 안에 apart 를 못 맞추면 닿는 것만 지킨 마지막 후보 */
 function safeSpots(w: World): { x: number; y: number; r: number }[] {
-  const { count, r, within, apart } = M.p8;
+  const { count, r, within, apart, reach, anchorJitter } = M.p8;
+  const ps = alive(w);
+  const inside = (x: number, y: number) => { const d = Math.hypot(x, y), k = d > within ? within / d : 1; return { x: x * k, y: y * k, r }; };
+  let last: { x: number; y: number; r: number }[] = [];
   for (let tries = 0; tries < 100; tries++) {
     const cs: { x: number; y: number; r: number }[] = [];
     for (let i = 0; i < count; i++) {
-      const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * within;
-      cs.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r });
+      const open = ps.find(p => cs.every(c => Math.hypot(c.x - p.x, c.y - p.y) > reach));
+      const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng());
+      cs.push(open
+        ? inside(inside(open.x, open.y).x + Math.cos(a) * d * anchorJitter, inside(open.x, open.y).y + Math.sin(a) * d * anchorJitter)
+        : inside(Math.cos(a) * d * within, Math.sin(a) * d * within));
     }
-    if (cs.every((c, i) => cs.every((o, j) => j <= i || Math.hypot(c.x - o.x, c.y - o.y) >= apart))) return cs;
+    const covered = ps.every(p => cs.some(c => Math.hypot(c.x - p.x, c.y - p.y) <= reach));
+    if (covered) last = cs;
+    if (covered && cs.every((c, i) => cs.every((o, j) => j <= i || Math.hypot(c.x - o.x, c.y - o.y) >= apart))) return cs;
   }
-  return Array.from({ length: count }, (_, i) => {
-    const a = (i / count) * Math.PI * 2;
-    return { x: Math.cos(a) * apart, y: Math.sin(a) * apart, r };
-  });
+  return last;
 }
 
 /** 패턴 n 을 시작하고 보스가 묶이는 시간(초)을 돌려준다 */

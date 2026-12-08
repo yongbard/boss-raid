@@ -171,7 +171,7 @@ test('패턴 8 숲의 분노: 안전 원 3개는 반지름 350 안, 서로 200 �
     if (s.k !== 'safe') throw new Error('safe 아님');
     expect(s.circles).toHaveLength(M.p8.count);
     for (const c of s.circles) {
-      expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(M.p8.within);
+      expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(M.p8.within + 1e-6);
       expect(c.r).toBe(M.p8.r);
     }
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++)
@@ -185,4 +185,27 @@ test('패턴 8 숲의 분노: 안전 원 3개는 반지름 350 안, 서로 200 �
   run(w, M.p8.warn + 0.1);
   expect(a.hp).toBe(PLAYER.hp);
   expect(c.hp).toBe(PLAYER.hp - M.p8.dmg);
+});
+
+test('패턴 8: 살아 있는 사람마다 닿을 수 있는 안전 원이 있다 (가장자리·여럿 포함)', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const w = createWorld(seed, 3, createMushroom);
+    w.players.forEach((p, i) => {
+      const a = w.rng() * Math.PI * 2, d = i === 0 ? ARENA_R - PLAYER.r : w.rng() * (ARENA_R - PLAYER.r);
+      p.x = Math.cos(a) * d; p.y = Math.sin(a) * d;
+    });
+    runPattern(w, w.bosses[0], 8);
+    const s = w.hazards[0].shape as { circles: { x: number; y: number }[] };
+    for (const p of w.players)
+      expect(Math.min(...s.circles.map(c => Math.hypot(c.x - p.x, c.y - p.y)))).toBeLessThanOrEqual(M.p8.reach);
+  }
+});
+
+test('안전 원 장판이 남아 있으면 패턴 8 을 다시 고르지 않는다 (분열 뒤 겹침 방지)', () => {
+  const w = world(), b = w.bosses[0];
+  b.hp = b.maxHp * 0.2;
+  runPattern(w, b, 8);
+  expect(availablePatterns(w, b)).not.toContain(8);
+  w.hazards = [];
+  expect(availablePatterns(w, b)).toContain(8);
 });
