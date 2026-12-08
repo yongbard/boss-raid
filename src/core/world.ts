@@ -19,7 +19,7 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
       id: i, x: (i - (playerCount - 1) / 2) * PLAYER.spacing, y: PLAYER.startY,
       hp: spec.maxHp, maxHp: spec.maxHp, alive: true, invulnUntil: 0, nextShotAt: 0, spec,
       dirX: 0, dirY: -1, shieldUntil: 0, rageUntil: 0, items: (opts.items?.[i] ?? []).map(s => ({ ...s })),
-      mana: spec.maxMana, cds: { w: 0, e: 0, r: 0 }, hasteUntil: 0, hasteMul: 1, stacks: 0, stackUntil: 0,
+      mana: spec.maxMana, cds: { w: 0, e: 0, r: 0 }, hasteUntil: 0, hasteMul: 1, stacks: 0, stackUntil: 0, inkUntil: 0, cleanUntil: 0,
     });
   }
   w.bosses = bossFactory(w);
@@ -41,6 +41,12 @@ export function addHazard(w: World, shape: Shape,
 export const started = (w: World, b: Bullet) => b.from === undefined || b.from <= w.t;
 export const isActive = (w: World, h: Hazard) => w.t >= h.warnUntil && w.t < h.activeUntil;
 
+/** 분노 시간(expert): enrage.at 초가 지나면 받는 피해가 초마다 perSec 씩 늘어남 */
+export const enrageMul = (w: World) => {
+  const e = w.mods.enrage;
+  return e && w.t > e.at ? 1 + (w.t - e.at) * e.perSec : 1;
+};
+
 /** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다 */
 export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln: boolean) {
   if (!p.alive || dmg <= 0 || w.t < p.shieldUntil) return;
@@ -48,7 +54,7 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     if (w.t < p.invulnUntil) return;
     p.invulnUntil = w.t + PLAYER.invuln;
   }
-  dmg *= w.mods.bossDmg * armorFactor(p.spec.armor);
+  dmg *= w.mods.bossDmg * enrageMul(w) * armorFactor(p.spec.armor);
   if (p.counter && w.t < p.counter.until) { // 반격 자세: 이 피해는 0, 가까운 적에게 되돌림 (한 번)
     const c = p.counter;
     p.counter = undefined;
@@ -74,6 +80,7 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   if (!s) return;
   if (s.id === 'hp') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * ITEM.hpHeal);
   else if (s.id === 'mana') p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.maxMana * ITEM.manaHeal);
+  else if (s.id === 'cleanse') { p.inkUntil = 0; p.cleanUntil = w.t + ITEM.cleanseTime; w.adds = w.adds.filter(a => a.trap !== p.id); }
   else if (s.id === 'shield') p.shieldUntil = w.t + ITEM.shieldTime;
   else if (s.id === 'rage') p.rageUntil = w.t + ITEM.rageTime;
   else { p.x += p.dirX * ITEM.blinkDist; p.y += p.dirY * ITEM.blinkDist; clampToArena(p, PLAYER.r); }
@@ -194,19 +201,21 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (inp.cast) castSkill(w, p, inp.cast);
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
     if (len > 0) { p.dirX = inp.mx / len; p.dirY = inp.my / len; }
-    const slow = Math.max(0, ...w.hazards
+    const slow = w.t < p.cleanUntil ? 0 : Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
     if (p.dash) dashStep(w, p, dt);
     else {
       const v = p.spec.speed * (w.t < p.hasteUntil ? p.hasteMul : 1) * (1 - slow) * dt * k;
       p.x += inp.mx * v; p.y += inp.my * v;
       for (const h of w.hazards) // 모래 늪: 가운데로 끌림 (끌림 면역 빼고)
-        if (h.pull && !p.spec.pullImmune && h.shape.k === 'circle' && isActive(w, h) && contains(h.shape, p.x, p.y)) {
+        if (h.pull && !p.spec.pullImmune && w.t >= p.cleanUntil && h.shape.k === 'circle' && isActive(w, h) && contains(h.shape, p.x, p.y)) {
           const c = h.shape, d = Math.hypot(c.x - p.x, c.y - p.y), s = Math.min(h.pull * dt, d);
           if (d > 0) { p.x += (c.x - p.x) / d * s; p.y += (c.y - p.y) / d * s; }
         }
       clampToArena(p, PLAYER.r);
     }
+    const bubble = w.adds.find(a => a.trap === p.id); // 물방울 감옥: 가운데에 묶임 (돌진·뒤로 뛰기도)
+    if (bubble) { p.x = bubble.x; p.y = bubble.y; p.dash = undefined; }
     if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0);
   }
   for (const p of w.players) if (p.alive) {
@@ -262,7 +271,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (h.tick) {
         const last = h.lastTick.get(p.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); }
-      } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false); }
+      } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false); if (h.ink && w.t >= p.shieldUntil) p.inkUntil = w.t + h.ink; }
     }
     for (const b of w.bullets)
       if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);

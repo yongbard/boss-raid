@@ -21,7 +21,7 @@ export function availablePatterns(w: World, b: Boss): number[] {
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-export const thinkMushroom = (w: World, b: Boss): void => thinkWith(w, b, availablePatterns, runPattern, M.gap);
+export const thinkMushroom = (w: World, b: Boss): void => thinkWith(w, b, availablePatterns, runPattern, M.gap, { phase3: M.phase3, solo: [7, 8] });
 
 /** 보스 중심 탄 고리, gap 칸부터 gapCount 칸을 비움. from 전에는 탄이 멈춰 있고 맞지 않는다 */
 function ring(w: World, b: Boss, gap: number, from: number) {

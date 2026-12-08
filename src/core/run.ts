@@ -19,7 +19,7 @@ export const playerSpec = (r: RunState): PlayerSpec =>
 
 export function worldMods(r: RunState): Mods {
   const d = DIFFICULTY[r.diff];
-  return { bossHp: d.bossHp * STAGES[r.stage].hpMul, bossDmg: d.bossDmg, warn: d.warn, finale: d.finale };
+  return { bossHp: d.bossHp * STAGES[r.stage].hpMul, bossDmg: d.bossDmg, warn: d.warn, finale: d.finale, overlap: d.overlap, enrage: d.enrage };
 }
 
 export const stageSeed = (r: RunState) => r.seed + r.stage * 100 + r.attempt;
@@ -74,7 +74,7 @@ export function loseStage(r: RunState): { gold: number } {
 }
 
 const ELIXIR: Partial<Record<ShopId, StatKey>> = { elixirStr: 'str', elixirInt: 'int', elixirAgi: 'agi' };
-const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'mana' || id === 'shield' || id === 'rage' || id === 'blink';
+const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'mana' || id === 'cleanse' || id === 'shield' || id === 'rage' || id === 'blink';
 
 export function buy(r: RunState, id: ShopId): BuyResult {
   const price = SHOP[id].price;

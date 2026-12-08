@@ -10,6 +10,7 @@ export interface Hazard {
   byPlayer?: boolean; // 내 스킬 장판: 보스·졸개만 때림 (hit·lastTick 키는 그 id)
   pull?: number;      // 원 안에 있으면 가운데로 초당 이만큼 끌림 (모래 늪)
   chase?: number;     // 원이 가장 가까운 산 사람 쪽으로 초당 이만큼 움직임 (회오리)
+  ink?: number;       // 한 번 맞으면 이 초만큼 내 둘레만 보임 (먹물)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
@@ -23,6 +24,8 @@ export interface Player {
   wall?: { until: number; mul: number; dmg: number; r: number; per: number; taken: number }; // 철벽: taken = 막은 피해
   hasteUntil: number; hasteMul: number;      // 바람 걸음
   stacks: number; stackUntil: number;        // 점성술사 쌓기
+  inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
+  cleanUntil: number;                        // 정화 물약: 이때까지 느림·끌림 안 받음
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -32,7 +35,7 @@ export interface Boss {
   move?: { x: number; y: number; at: number }; // at 에 그 자리로 순간 이동
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
-export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐
+export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
 export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number> } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
@@ -77,8 +80,9 @@ export interface PlayerSpec {
   pullImmune?: boolean; // 끌어당김 면역 (강철 수문장)
 }
 export type Difficulty = 'easy' | 'hard' | 'expert';
-export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용
-export type ItemId = 'hp' | 'mana' | 'shield' | 'rage' | 'blink';
+export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean;
+  overlap?: boolean; enrage?: { at: number; perSec: number } } // 난이도 × 스테이지. finale = 패턴 8 사용, overlap = 3구간 패턴 둘 겹치기, enrage = at 초 뒤 받는 피해 × (1 + 지난 초 × perSec)
+export type ItemId = 'hp' | 'mana' | 'cleanse' | 'shield' | 'rage' | 'blink';
 export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
 export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';

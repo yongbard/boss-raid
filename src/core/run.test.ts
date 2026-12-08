@@ -108,3 +108,15 @@ test('마나 물약은 가방 칸으로 삼', () => {
   expect(buy(r, 'mana')).toBe('ok');
   expect([r.gold, r.items]).toEqual([250, [{ id: 'mana', n: 1 }]]);
 });
+
+test('겹치기·분노는 expert 만', () => {
+  const e = worldMods(newRun('archer', 'expert', 1)), h = worldMods(newRun('archer', 'hard', 1));
+  expect([e.overlap, e.enrage]).toEqual([true, { at: 240, perSec: 0.01 }]);
+  expect([h.overlap, h.enrage]).toEqual([false, undefined]);
+});
+
+test('정화 물약은 60골드, 가방 칸으로 삼', () => {
+  const r = newRun('astro', 'hard', 1);
+  expect(buy(r, 'cleanse')).toBe('ok');
+  expect([r.gold, r.items]).toEqual([240, [{ id: 'cleanse', n: 1 }]]);
+});

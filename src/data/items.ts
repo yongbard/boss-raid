@@ -1,4 +1,4 @@
-// 판 시작 값, 소비 아이템 효과, 상점 (설계 4절, 8.2). 정화 물약은 독·화상이 생기는 2c 에서
+// 판 시작 값, 소비 아이템 효과, 상점 (설계 4절, 8.2). 정화 물약은 먹물·물방울 감옥·느림·끌림 (독·화상 상태가 생기면 같이)
 import type { ShopId } from '../core/types';
 
 export const RUN = {
@@ -9,6 +9,7 @@ export const RUN = {
 export const ITEM = {
   hpHeal: 0.4,     // 최대 체력 비율
   manaHeal: 0.5,   // 최대 마나 비율
+  cleanseTime: 3,  // 초, 정화 물약 뒤 느림·끌림 안 받음
   shieldTime: 3,   // 초, 그동안 모든 피해 막음
   rageTime: 30, rageMul: 1.25,
   blinkDist: 180,
@@ -19,6 +20,7 @@ export const ITEM = {
 export const SHOP: Record<ShopId, { name: string; price: number }> = {
   hp: { name: '체력 물약', price: 50 },
   mana: { name: '마나 물약', price: 50 },
+  cleanse: { name: '정화 물약', price: 60 },
   shield: { name: '보호막 물약', price: 80 },
   rage: { name: '분노 물약', price: 120 },
   blink: { name: '순간이동 두루마리', price: 70 },

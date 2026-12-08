@@ -130,3 +130,28 @@ test('4 풍뎅이 떼: 투기장 밖 멀리서 나와 다가오는 게 보임 (e
     for (const b of w.bullets) expect(Math.hypot(b.x, b.y)).toBeGreaterThanOrEqual(ARENA_R + lead - 1e-6);
   }
 });
+
+const SOLO = [3, 5, 8];
+const firstThink = (seed: number, mods: typeof DIFFICULTY.expert, ratio: number) => {
+  const w = createWorld(seed, 1, createQueen, { mods }), b = w.bosses[0];
+  b.hp = b.maxHp * ratio; b.nextPatternAt = 0;
+  thinkQueen(w, b);
+  return w.pendingEvents.map(e => (e as { pattern: number }).pattern);
+};
+
+test('expert 3구간: 패턴 둘을 같이 쓰고, solo(3·5·8)는 섞이지 않음', () => {
+  let twos = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const ns = firstThink(seed, DIFFICULTY.expert, 0.2);
+    if (ns.length === 2) { twos++; expect(ns.some(n => SOLO.includes(n))).toBe(false); expect(ns[0]).not.toBe(ns[1]); }
+    else expect(SOLO).toContain(ns[0]);
+  }
+  expect(twos).toBeGreaterThan(0);
+});
+
+test('hard 3구간·expert 1구간은 패턴 하나', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    expect(firstThink(seed, DIFFICULTY.hard, 0.2).length).toBe(1);
+    expect(firstThink(seed, DIFFICULTY.expert, 0.9).length).toBe(1);
+  }
+});

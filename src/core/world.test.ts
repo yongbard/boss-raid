@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addHazard, createWorld, step } from './world';
+import { addHazard, createWorld, enrageMul, step } from './world';
 import type { Boss, PlayerInput, PlayerSpec, SkillSpec, World } from './types';
 import { ARENA_R } from '../data/arena';
 import { DEFAULT_SPEC, PLAYER } from '../data/player';
@@ -433,4 +433,62 @@ test('가짜 보스(decoy): 한 대에 사라지고 until 지나면 없어짐, �
   w.bosses[0].hp = 0;
   run(w, DT);
   expect(w.result).toBe('win');
+});
+
+const bubble = (w: World, hp = 50) => {
+  const p = w.players[0];
+  w.adds.push({ id: w.nextId++, x: p.x, y: p.y, r: 40, hp, speed: 0, dmg: 0, trap: 0, until: w.t + 4 });
+};
+
+test('먹물 장판에 맞으면 inkUntil, 보호막 중이면 안 걸림', () => {
+  const w = createWorld(1, 2, dummy()), [a, b] = w.players;
+  b.shieldUntil = 10;
+  for (const p of [a, b]) addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 30 }, { warn: 0, active: 0.2, dmg: 10 }).ink = 5;
+  run(w, 0.1);
+  expect(a.inkUntil).toBeGreaterThan(5);
+  expect(b.inkUntil).toBe(0);
+});
+
+test('물방울에 갇히면 움직이거나 뛰어도 그 자리, 4초 뒤 풀림', () => {
+  const w = createWorld(1, 1, dummy()), p = w.players[0], x0 = p.x;
+  bubble(w, 1e9);
+  run(w, 1, { mx: 1 });
+  p.dash = { dx: 1, dy: 0, left: 200, speed: 900, dmg: 0, stun: 0, noHit: true };
+  run(w, 0.5);
+  expect(p.x).toBe(x0);
+  run(w, 2.6, { mx: 1 });
+  expect(p.x).toBeGreaterThan(x0);
+});
+
+test('물방울은 Q 표적: 때려서 터뜨리면 풀림', () => {
+  const w = createWorld(1, 1, dummy()), p = w.players[0], x0 = p.x;
+  bubble(w, 30);
+  run(w, 1, { q: true });
+  expect(w.adds.length).toBe(0);
+  run(w, 0.5, { mx: 1 });
+  expect(p.x).toBeGreaterThan(x0);
+});
+
+test('정화 물약: 먹물·물방울을 풀고, 잠깐 느림·끌림을 안 받음', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'cleanse', n: 1 }]] }), p = w.players[0];
+  p.inkUntil = 99;
+  bubble(w, 1e9);
+  run(w, DT, { item: 0 });
+  expect([p.inkUntil, w.adds.length, p.items.length]).toEqual([0, 0, 0]);
+  const h = addHazard(w, { k: 'circle', x: p.x + 100, y: p.y, r: 200 }, { warn: 0, active: 5, dmg: 0, slow: 0.5 });
+  h.pull = 90;
+  const x0 = p.x;
+  run(w, 1, { mx: -1 });
+  expect(x0 - p.x).toBeCloseTo(PLAYER.speed, 0);
+});
+
+test('분노: 정한 시각 뒤부터 받는 피해가 초마다 늘고, 분노 없는 난이도는 1', () => {
+  const w = createWorld(1, 1, dummy(), { mods: { ...HARD_MODS, enrage: { at: 240, perSec: 0.01 } } }), p = w.players[0];
+  w.t = 200; expect(enrageMul(w)).toBe(1);
+  w.t = 250; expect(enrageMul(w)).toBeCloseTo(1.1);
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 30 }, { warn: 0, active: 0.2, dmg: 100 });
+  run(w, 0.05);
+  expect(p.hp).toBeCloseTo(PLAYER.hp - 110, 0);
+  const h = createWorld(1, 1, dummy()); h.t = 999;
+  expect(enrageMul(h)).toBe(1);
 });

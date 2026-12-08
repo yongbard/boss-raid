@@ -4,15 +4,23 @@ import type { Boss, World } from './types';
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-/** 쉴 차례가 끝났으면 available 중 하나를 골라 run 하고, busy × 예고 배율 + gap 뒤에 다음 패턴 */
+/** 쉴 차례가 끝났으면 available 중 하나를 골라 run 하고, busy × 예고 배율 + gap 뒤에 다음 패턴.
+ *  expert(mods.overlap) 3구간에서는 solo 가 아닌 패턴 하나를 같이 쓴다 (solo = 보스 자리를 바꾸거나 안전 원이 겹치거나 못 피하게 묶는 것) */
 export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => number[],
-  run: (w: World, b: Boss, n: number) => number, gap: number): void {
+  run: (w: World, b: Boss, n: number) => number, gap: number, overlap?: { phase3: number; solo: number[] }): void {
   if (w.t < b.nextPatternAt || alive(w).length === 0) return;
-  const n = pick(w, available(w, b));
-  const busy = run(w, b, n);
+  const avail = available(w, b);
+  const n = pick(w, avail);
+  let busy = run(w, b, n);
   b.lastPattern = n;
-  b.nextPatternAt = w.t + busy * w.mods.warn + gap; // easy 는 예고가 길어서 쉬는 시간도 같이 늘림
   w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n });
+  const rest = overlap ? avail.filter(m => m !== n && !overlap.solo.includes(m)) : [];
+  if (w.mods.overlap && overlap && b.hp / b.maxHp <= overlap.phase3 && !overlap.solo.includes(n) && rest.length) {
+    const m = pick(w, rest);
+    busy = Math.max(busy, run(w, b, m));
+    w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: m });
+  }
+  b.nextPatternAt = w.t + busy * w.mods.warn + gap; // easy 는 예고가 길어서 쉬는 시간도 같이 늘림
 }
 
 /** 체력 구간별로 쓸 수 있는 패턴 수: 1구간 4, 2구간 6, 3구간 8 */
