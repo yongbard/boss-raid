@@ -13,7 +13,8 @@
 - 2026-12-08: 엔진 검토(docs/2026-12-08-engine-review.md) → Phaser 4 확정. 전체 설계 docs/2026-12-08-boss-raid-design.md 승인(첫 공개판 캐릭터 3 + 보스 3, 솔로 위주). 1단계 구현 계획 docs/2026-12-08-phase1-plan.md (과제 7개).
 - 2026-12-08: 1단계 구현(가지 feat/phase1). 도형 캐릭터 하나(바람 궁수 기본 공격) vs 버섯왕 패턴 8개, 조이스틱·공격 버튼·키보드, 승리·패배·다시 하기, ?perf=1 성능 시험 모드. 시험 30개. 최종 검토 반영 뒤 main 에 합침(로컬). 배포: https://yongbard.github.io/boss-raid/ (공개 레포 https://github.com/yongbard/boss-raid, main push 시 Actions 가 시험·빌드·배포). 폴드 접은 화면 20ms 넘음 0%, 아이폰 사파리 1.8%.
 - 2026-12-08: 2단계를 넷으로 나눔(2a 한 판 뼈대 / 2b 나머지 스킬 / 2c 보스 2·3 / 2d 드랍·장비). 사용자 결정: 기본 공격 없음, 스킬만(저레벨은 Q 하나로). 2a 구현(가지 feat/phase2a, 계획 docs/2026-12-08-phase2a-plan.md): 제목(난이도·캐릭터 3) → 캠프(지난 결과·능력치·Q 레벨·상점 7종·가방) → 투기장(Q 하나, 아이템 4칸) → 3스테이지 클리어 또는 목숨 2개 소진. 캠프에서 로컬 저장·이어 하기. 2·3스테이지 보스는 아직 버섯왕(체력 1.6·2.4배). 시험 61개. 배포됨.
-- 2026-12-08: 2b 나머지 스킬(가지 feat/phase2b, 계획 docs/2026-12-08-phase2b-plan.md): 캐릭터마다 W·E·R·지속 효과, 마나(기본 60 + 지능), 캠프에서 Q·W·E·R 분배(R 은 5·10·15레벨), 마나 물약, 보스전 W·E·R 버튼·마나 막대. 보스전 도중 창을 닫으면 다음에 열 때 패배. 캠프 버튼 키움, 보스전 버튼 진하기 설정. 시험 87개.
+- 2026-12-08: 2b 나머지 스킬(가지 feat/phase2b, 계획 docs/2026-12-08-phase2b-plan.md): 캐릭터마다 W·E·R·지속 효과, 마나(기본 60 + 지능), 캠프에서 Q·W·E·R 분배(R 은 5·10·15레벨), 마나 물약, 보스전 W·E·R 버튼·마나 막대. 보스전 도중 창을 닫으면 다음에 열 때 패배. 캠프 버튼 키움, 보스전 버튼 진하기 설정. 시험 87개. 배포됨.
+- 2026-12-08: 2c-1 보스 2 모래 여왕(가지 feat/phase2c, 계획 docs/2026-12-08-phase2c1-plan.md): 스테이지마다 보스를 고르는 틀(core/bosses.ts), 여왕 패턴 8, 2스테이지 = 여왕. 장판 끌림·쫓기, 보스 숨기·순간 이동, 가짜 보스, 모래 폭풍. 시험 105개.
 
 ## 데이터
 
@@ -43,10 +44,13 @@ warcraft_usemap_1208/
 │   │   ├── stats.ts              능력치 + 스킬 레벨 → 체력·방어·마나·스킬 값 (PlayerSpec)
 │   │   ├── run.ts                한 판 상태: 승패·목숨·골드·경험치·레벨·분배·상점·저장 형식 검사
 │   │   ├── geom.ts               장판 모양 안에 있는지, 투기장 안으로 밀기
+│   │   ├── boss.ts               보스 공통: 패턴 고르기(thinkWith)·구간·안전 원
+│   │   ├── bosses.ts             스테이지 boss 이름 → 보스 (BOSSES)
 │   │   ├── mushroom.ts           버섯왕 패턴 1~8, 체력 구간별 고르기
+│   │   ├── queen.ts              모래 여왕 패턴 1~8
 │   │   ├── clock.ts              실제 프레임 → 조각 수 (한 프레임 최대 0.1초)
 │   │   └── rng.ts                시드 난수 (blade_duel 과 같음)
-│   ├── data/                     수치만: arena, player, mushroom, stats(공통 능력치), characters(캐릭터 3·Q), difficulty, stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
+│   ├── data/                     수치만: arena, player, mushroom, queen, stats(공통 능력치), characters(캐릭터 3·스킬), difficulty, stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
 │   └── game/                     Phaser 장면
 │       ├── TitleScene.ts         제목: 난이도·캐릭터 고르기, 시작, 이어 하기
 │       ├── CampScene.ts          캠프: 지난 결과, 능력치·Q 분배, 상점, 가방, 출발
@@ -72,7 +76,7 @@ npm run typecheck   타입 확인
 npm run build       dist/ 로 빌드
 ```
 
-- 주소 옵션(판 없이 바로 투기장): ?pattern=N (버섯왕 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험: 사람 4, 탄 300, 왼쪽 위에 초당 프레임·가장 긴 프레임·20ms 넘은 프레임 수)
+- 주소 옵션(판 없이 바로 투기장): ?boss=queen (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험: 사람 4, 탄 300, 왼쪽 위에 초당 프레임·가장 긴 프레임·20ms 넘은 프레임 수)
 - PC 조작: 방향키 이동, Q(누르는 동안)·스페이스, W·E·R 스킬, 1 ~ 4 아이템
 - 앞으로: 방 서버 Cloudflare Durable Objects, 계정 Supabase(jamo-word 프로젝트 공유, raid_ 표)
 
