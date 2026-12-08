@@ -134,12 +134,23 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
       }
       return true;
     }
-    default: return false; // shortcut: 나머지 종류는 2b 과제 2~4
+    case 'backshot': { // 가장 가까운 적 반대쪽으로 뛰면서 그 적에게 화살을 부채꼴로
+      const t = nearest(w, p, s.range);
+      if (!t) return false;
+      const a = Math.atan2(t.y - p.y, t.x - p.x);
+      p.dash = { dx: -Math.cos(a), dy: -Math.sin(a), left: s.dist, speed: s.speed, dmg: 0, stun: 0, noHit: true };
+      for (let i = 0; i < s.arrows; i++) {
+        const b = a + (i - (s.arrows - 1) / 2) * s.spread;
+        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * power(w, p), until: w.t + s.range / s.speed });
+      }
+      return true;
+    }
+    default: return false; // 쏘기·돌진은 Q 전용
   }
 }
 
 /** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
-function castQ(w: World, p: Player) {
+function castQ(w: World, p: Player, moving: boolean) {
   const q = p.spec.q;
   const best = nearest(w, p, q.kind === 'shot' ? q.range : Infinity);
   if (!best) return;
@@ -148,7 +159,8 @@ function castQ(w: World, p: Player) {
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
       dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
   else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg * power(w, p), stun: q.stun };
-  p.nextShotAt = w.t + q.cd;
+  const pv = p.spec.passive;
+  p.nextShotAt = w.t + q.cd * (moving && pv.kind === 'moveCd' ? pv.mul : 1); // 궁수: 움직이며 쏘면 빨리
 }
 
 /** 방패 돌진 한 조각: 남은 거리만큼 가다가 보스·졸개에 닿으면 한 번 맞히고 그 자리에서 멈춘다 */
@@ -156,7 +168,7 @@ function dashStep(w: World, p: Player, dt: number) {
   const d = p.dash!, s = Math.min(d.speed * dt, d.left);
   p.x += d.dx * s; p.y += d.dy * s; d.left -= s;
   clampToArena(p, PLAYER.r);
-  const hit = [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
+  const hit = d.noHit ? undefined : [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
   if (hit) {
     const isBoss = w.bosses.includes(hit as Boss);
     if (!(w.bossInvulnerable && isBoss)) hit.hp -= d.dmg;
@@ -185,7 +197,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       p.x += inp.mx * v; p.y += inp.my * v;
       clampToArena(p, PLAYER.r);
     }
-    if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p);
+    if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0);
   }
   for (const p of w.players) if (p.alive) {
     p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);

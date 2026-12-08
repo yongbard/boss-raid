@@ -343,3 +343,25 @@ test('쌓기: W 두 번 뒤 Q 피해 1.2배, keep 지나면 1배', () => {
   run(w, DT, { q: true }); run(w, 1.0);
   expect(w.bosses[0].hp).toBeCloseTo(1000 - 24 - 20);
 });
+
+test('뒤로 뛰며 쏘기: 적 반대로 200, 화살 3발', () => {
+  const back = { kind: 'backshot', dmg: 30, cd: 7, mana: 0, dist: 200, speed: 1000, arrows: 3, spread: 0.25, range: 2000 } as const;
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('e', back)] });
+  const p = w.players[0]; p.x = 0; p.y = 100;
+  run(w, DT, { cast: 'e' });
+  expect(w.shots.length).toBe(3);
+  run(w, 0.3);
+  expect(p.y).toBeCloseTo(300, 0);
+  expect(p.x).toBeCloseTo(0);
+});
+
+test('움직이며 쏘면 Q 대기 0.8배, 서서 쏘면 그대로', () => {
+  const spec: PlayerSpec = { ...DEFAULT_SPEC, passive: { kind: 'moveCd', mul: 0.8 } };
+  const w = createWorld(1, 1, dummy(1000), { specs: [spec] });
+  const p = w.players[0]; p.y = 200; // 옆으로 움직여도 사거리 안
+  run(w, DT, { q: true, mx: 1 });
+  expect(p.nextShotAt - w.t).toBeCloseTo(DEFAULT_SPEC.q.cd * 0.8);
+  run(w, 1);
+  run(w, DT, { q: true });
+  expect(p.nextShotAt - w.t).toBeCloseTo(DEFAULT_SPEC.q.cd);
+});

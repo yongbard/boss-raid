@@ -14,7 +14,7 @@ export interface Player {
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
   dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
   shieldUntil: number; rageUntil: number; items: Slot[];
-  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number }; // 방패 돌진 중. dx,dy 단위 방향, left 남은 거리
+  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean }; // 방패 돌진·뒤로 뛰기 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤
   mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
   guard?: { until: number; mul: number };   // 방패 막기: 받는 피해 × mul
   counter?: { until: number; dmg: number; range: number };  // 반격 자세: 첫 피해 0 + 반격
