@@ -365,3 +365,10 @@ test('움직이며 쏘면 Q 대기 0.8배, 서서 쏘면 그대로', () => {
   run(w, DT, { q: true });
   expect(p.nextShotAt - w.t).toBeCloseTo(DEFAULT_SPEC.q.cd);
 });
+
+test('마나 물약: 최대 마나 50%', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, maxMana: 200 }], items: [[{ id: 'mana', n: 1 }]] });
+  const p = w.players[0]; p.mana = 10;
+  run(w, DT, { item: 0 });
+  expect(p.mana).toBe(110);
+});

@@ -1,16 +1,18 @@
-// 캠프(보스전 사이): 지난 결과, 능력치·Q 분배, 상점, 가방, 출발. 들어올 때와 바꿀 때마다 저장
+// 캠프(보스전 사이): 지난 결과, 능력치·스킬 분배, 상점, 가방, 출발. 들어올 때와 바꿀 때마다 저장
 import Phaser from 'phaser';
-import type { BuyResult, RunState, ShopId, StatKey } from '../core/types';
+import type { BuyResult, RunState, ShopId, SkillLevels, SkillSpec, StatKey } from '../core/types';
 import { buy, playerSpec, spend, spendSkill } from '../core/run';
 import { statsOf } from '../core/stats';
 import { CHARS } from '../data/characters';
 import { RUN, SHOP } from '../data/items';
 import { STAGES, needExp } from '../data/stages';
+import { STAT } from '../data/stats';
 import { button, label } from './ui';
 import { saveRun } from './save';
 import { nextUiAlpha, uiAlpha } from './settings';
 
 const KEYS: StatKey[] = ['str', 'int', 'agi'];
+const SKILLS: (keyof SkillLevels)[] = ['q', 'w', 'e', 'r'];
 const STAT_NAME: Record<StatKey, string> = { str: '힘', int: '지능', agi: '민첩' };
 const WHY: Record<Exclude<BuyResult, 'ok'>, string> = {
   gold: '골드가 모자랍니다',
@@ -19,12 +21,21 @@ const WHY: Record<Exclude<BuyResult, 'ok'>, string> = {
   once: '생명의 깃털은 스테이지마다 1개',
 };
 
-type TextKey = 'head' | 'last' | 'pts' | 'derived' | 'q' | 'bag' | 'msg';
+/** 스킬 한 줄: 피해·대기·마나 중 있는 것만 */
+function skillLine(s: SkillSpec): string {
+  const parts = 'dmg' in s ? [`피해 ${Math.round(s.dmg)}`] : [];
+  parts.push(`대기 ${s.cd.toFixed(1)}초`);
+  if (s.mana > 0) parts.push(`마나 ${s.mana}`);
+  return parts.join(' · ');
+}
+
+type TextKey = 'head' | 'last' | 'pts' | 'derived' | 'skillHead' | 'bag' | 'msg';
 
 export class CampScene extends Phaser.Scene {
   private run!: RunState;
   private t!: Record<TextKey, Phaser.GameObjects.Text>;
   private stat!: Record<StatKey, Phaser.GameObjects.Text>;
+  private skill!: Record<keyof SkillLevels, Phaser.GameObjects.Text>;
 
   constructor() { super('camp'); }
 
@@ -32,30 +43,34 @@ export class CampScene extends Phaser.Scene {
     this.run = data.run;
     saveRun(this.run);
     this.t = {
-      head: label(this, 40, 24, '', 26, '#ffe066'), last: label(this, 40, 66, ''),
-      pts: label(this, 40, 130, '', 26), derived: label(this, 40, 360, ''), q: label(this, 40, 420, ''),
-      bag: label(this, 660, 598, '', 22), msg: label(this, 660, 634, '', 22, '#ff9a8a'),
+      head: label(this, 40, 20, '', 26, '#ffe066'), last: label(this, 40, 58, ''), msg: label(this, 660, 58, '', 22, '#ff9a8a'),
+      pts: label(this, 40, 100, '', 24), derived: label(this, 40, 290, '', 22),
+      skillHead: label(this, 40, 330, '', 22, '#ffe066'), bag: label(this, 660, 618, '', 22),
     };
     this.stat = {} as Record<StatKey, Phaser.GameObjects.Text>;
     KEYS.forEach((k, i) => {
-      this.stat[k] = label(this, 60, 178 + i * 58, '', 26);
-      button(this, 320, 194 + i * 58, '+', () => { spend(this.run, k); this.changed(); }, 28);
+      this.stat[k] = label(this, 60, 140 + i * 50, '', 24);
+      button(this, 320, 154 + i * 50, '+', () => { spend(this.run, k); this.changed(); }, 26);
     });
-    button(this, 560, 444, 'Q +', () => { spendSkill(this.run, 'q'); this.changed(); }, 28);
-    const pct = (a: number) => `보스전 버튼 진하기 ${Math.round(a * 100)}%`;
-    const alphaBtn = button(this, 200, 670, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);
-    label(this, 660, 110, '상점', 26, '#ffe066');
+    this.skill = {} as Record<keyof SkillLevels, Phaser.GameObjects.Text>;
+    SKILLS.forEach((k, i) => {
+      this.skill[k] = label(this, 40, 368 + i * 58, '', 20);
+      button(this, 600, 388 + i * 58, '+', () => { spendSkill(this.run, k); this.changed(); }, 26);
+    });
+    label(this, 660, 100, '상점', 24, '#ffe066');
     (Object.keys(SHOP) as ShopId[]).forEach((id, i) => {
-      const y = 156 + i * 50;
+      const y = 148 + i * 47;
       label(this, 680, y - 14, SHOP[id].name);
       label(this, 1000, y - 14, `${SHOP[id].price}`, 24, '#ffe066');
       button(this, 1150, y, '사기', () => {
         const r = buy(this.run, id);
         this.t.msg.setText(r === 'ok' ? '' : WHY[r]);
         this.changed();
-      }, 24);
+      }, 22);
     });
-    button(this, 1140, 670, '출발', () => this.scene.start('arena', { run: this.run }), 34);
+    const pct = (a: number) => `보스전 버튼 진하기 ${Math.round(a * 100)}%`;
+    const alphaBtn = button(this, 200, 680, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);
+    button(this, 1150, 680, '출발', () => this.scene.start('arena', { run: this.run }), 32);
     this.refresh();
   }
 
@@ -70,8 +85,13 @@ export class CampScene extends Phaser.Scene {
       : `지난 보스전: 패배  목숨 -1  +${r.last.gold} 골드`);
     this.t.pts.setText(`능력치 (남은 점수 ${r.free})`);
     for (const k of KEYS) this.stat[k].setText(`${STAT_NAME[k]}  ${Math.floor(s[k])}${k === c.main ? '  (주)' : ''}`);
-    this.t.derived.setText(`체력 ${Math.round(p.maxHp)} · 방어 ${p.armor.toFixed(1)} · 마나 ${Math.round(p.maxMana)}`);
-    this.t.q.setText(`Q ${c.q.name}  Lv ${r.skills.q}  (스킬 포인트 ${r.skillPts})\n피해 ${Math.round(p.q.dmg)} · 대기 ${p.q.cd.toFixed(2)}초`);
+    this.t.derived.setText(`체력 ${Math.round(p.maxHp)} · 방어 ${p.armor.toFixed(1)} · 마나 ${Math.round(p.maxMana)} (초당 ${p.manaRegen.toFixed(1)})`);
+    this.t.skillHead.setText(`스킬 (포인트 ${r.skillPts})   지속: ${c.passiveText}`);
+    for (const k of SKILLS) {
+      const spec = p[k], lv = r.skills[k], next = STAT.rUnlock[lv];
+      const lock = k === 'r' && next !== undefined && r.level < next ? `  (${next}레벨부터)` : '';
+      this.skill[k].setText(`${k.toUpperCase()} ${c[k].name}  Lv ${lv}${lock}\n${spec ? skillLine(spec) : '아직 안 배움'}`);
+    }
     const bag = r.items.map(i => `[${SHOP[i.id].name} ×${i.n}]`);
     while (bag.length < RUN.slots) bag.push('[ ]');
     this.t.bag.setText(`가방 ${bag.join(' ')}`);

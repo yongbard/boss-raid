@@ -74,7 +74,7 @@ export function loseStage(r: RunState): { gold: number } {
 }
 
 const ELIXIR: Partial<Record<ShopId, StatKey>> = { elixirStr: 'str', elixirInt: 'int', elixirAgi: 'agi' };
-const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'shield' || id === 'rage' || id === 'blink';
+const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'mana' || id === 'shield' || id === 'rage' || id === 'blink';
 
 export function buy(r: RunState, id: ShopId): BuyResult {
   const price = SHOP[id].price;

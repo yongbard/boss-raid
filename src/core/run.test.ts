@@ -100,3 +100,9 @@ test('옛 저장(스킬이 q 만)은 w·e·r 을 0 으로 채워 읽음', () => 
   r.skills = { q: 2 };
   expect(parseSave(JSON.stringify(r))!.skills).toEqual({ q: 2, w: 0, e: 0, r: 0 });
 });
+
+test('마나 물약은 가방 칸으로 삼', () => {
+  const r = newRun('astro', 'hard', 1);
+  expect(buy(r, 'mana')).toBe('ok');
+  expect([r.gold, r.items]).toEqual([250, [{ id: 'mana', n: 1 }]]);
+});

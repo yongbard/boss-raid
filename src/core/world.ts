@@ -73,6 +73,7 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   const s = p.items[i];
   if (!s) return;
   if (s.id === 'hp') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * ITEM.hpHeal);
+  else if (s.id === 'mana') p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.maxMana * ITEM.manaHeal);
   else if (s.id === 'shield') p.shieldUntil = w.t + ITEM.shieldTime;
   else if (s.id === 'rage') p.rageUntil = w.t + ITEM.rageTime;
   else { p.x += p.dirX * ITEM.blinkDist; p.y += p.dirY * ITEM.blinkDist; clampToArena(p, PLAYER.r); }

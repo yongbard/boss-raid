@@ -72,7 +72,7 @@ export interface PlayerSpec {
 }
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean } // 난이도 × 스테이지. finale = 패턴 8 사용
-export type ItemId = 'hp' | 'shield' | 'rage' | 'blink';
+export type ItemId = 'hp' | 'mana' | 'shield' | 'rage' | 'blink';
 export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
 export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';
