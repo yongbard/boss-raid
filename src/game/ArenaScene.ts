@@ -36,6 +36,7 @@ export class ArenaScene extends Phaser.Scene {
     const isPerf = params.get('perf') === '1';
     this.run = data?.run;
     const r = this.run;
+    if (r) { r.fighting = true; saveRun(r); } // 이 채로 창이 닫히면 다음에 열 때 패배
     this.w = r
       ? createWorld(stageSeed(r), 1, createMushroom, { specs: [playerSpec(r)], items: [r.items], mods: worldMods(r) })
       : createWorld(Date.now() % 1e9, isPerf ? 4 : 1, createMushroom);
@@ -93,6 +94,7 @@ export class ArenaScene extends Phaser.Scene {
     const win = this.w.result === 'win', r = this.run;
     let title = win ? '승리' : '패배', next = '다시 하기', go = () => this.scene.restart();
     if (r) {
+      r.fighting = false;
       r.items = this.w.players[ME].items.map(s => ({ ...s }));
       if (win) winStage(r); else loseStage(r);
       if (r.state === 'camp') {

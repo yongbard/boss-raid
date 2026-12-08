@@ -92,6 +92,14 @@ export function buy(r: RunState, id: ShopId): BuyResult {
   return 'ok';
 }
 
+/** 보스전 도중 창을 닫았던 판을 패배로 정리한다 (사용자 결정). 정리했으면 true */
+export function settleQuit(r: RunState): boolean {
+  if (!r.fighting) return false;
+  r.fighting = false;
+  loseStage(r);
+  return true;
+}
+
 /** 로컬 저장 글 → 판. 망가졌거나 옛 형식이거나 끝난 판이면 null (믿지 않는 입력) */
 export function parseSave(text: string | null): RunState | null {
   if (!text) return null;

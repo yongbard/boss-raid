@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addExp, buy, loseStage, newRun, parseSave, spend, spendSkill, winStage, worldMods } from './run';
+import { addExp, buy, loseStage, newRun, parseSave, settleQuit, spend, spendSkill, winStage, worldMods } from './run';
 
 test('새 판', () => {
   const r = newRun('archer', 'hard', 1);
@@ -73,4 +73,16 @@ test('저장 형식', () => {
 test('expert 스테이지 2 보스 체력 1.4 × 1.6', () => {
   const r = newRun('archer', 'expert', 1); r.stage = 1;
   expect(worldMods(r).bossHp).toBeCloseTo(2.24);
+});
+
+test('보스전 도중에 나갔던 판은 읽을 때 패배로 친다', () => {
+  const r = newRun('archer', 'hard', 1);
+  r.fighting = true;
+  const back = parseSave(JSON.stringify(r))!;
+  expect(settleQuit(back)).toBe(true);
+  expect([back.lives, back.attempt, back.gold, back.fighting, back.state]).toEqual([1, 1, 300 + 150, false, 'camp']);
+  expect(settleQuit(back)).toBe(false);          // 이미 정리한 판은 그대로
+  back.fighting = true;
+  settleQuit(back);
+  expect(back.state).toBe('over');
 });

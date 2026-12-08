@@ -62,5 +62,6 @@ export interface RunState {
   skills: { q: number }; skillPts: number;
   items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
   state: 'camp' | 'over' | 'cleared';
+  fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배
   last?: { win: boolean; gold: number; exp: number }; // 캠프 위쪽에 보일 지난 보스전
 }
