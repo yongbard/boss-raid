@@ -1,9 +1,9 @@
 // 보스전 장면: 실제 프레임마다 규칙 조각을 돌리고 그린다. 판(run)을 받아 끝나면 캠프로, 판이 끝나면 제목으로
-// 주소 옵션: ?pattern=N (버섯왕 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험). 이 둘은 판 없이 1단계처럼 돈다
+// 주소 옵션(판 없이 확인용): ?boss=queen (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복), ?perf=1 (성능 시험)
 import Phaser from 'phaser';
 import type { Boss, PlayerInput, RunState, SkillKey, World } from '../core/types';
 import { createWorld, step } from '../core/world';
-import { createMushroom, runPattern, thinkMushroom } from '../core/mushroom';
+import { BOSSES, type BossId } from '../core/bosses';
 import { advanceFrame, STEP } from '../core/clock';
 import { loseStage, playerSpec, stageSeed, winStage, worldMods } from '../core/run';
 import { Controls, type SkillView } from './input';
@@ -11,7 +11,6 @@ import { Drawer } from './draw';
 import { Perf } from './perf';
 import { button } from './ui';
 import { clearRun, saveRun } from './save';
-import { MUSHROOM } from '../data/mushroom';
 import { STAGES } from '../data/stages';
 
 const ME = 0;
@@ -36,23 +35,23 @@ export class ArenaScene extends Phaser.Scene {
     const isPerf = params.get('perf') === '1';
     this.run = data?.run;
     const r = this.run;
+    const boss = BOSSES[r ? STAGES[r.stage].boss : ((params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom')];
     if (r) { r.fighting = true; saveRun(r); } // 이 채로 창이 닫히면 다음에 열 때 패배
     this.w = r
-      ? createWorld(stageSeed(r), 1, createMushroom, { specs: [playerSpec(r)], items: [r.items], mods: worldMods(r) })
-      : createWorld(Date.now() % 1e9, isPerf ? 4 : 1, createMushroom);
+      ? createWorld(stageSeed(r), 1, boss.create, { specs: [playerSpec(r)], items: [r.items], mods: worldMods(r) })
+      : createWorld(Date.now() % 1e9, isPerf ? 4 : 1, boss.create);
     this.bossFull = this.w.bosses.reduce((s, b) => s + b.maxHp, 0);
     this.acc = 0;
     this.ended = false;
     const only = Number(params.get('pattern'));
     this.think = only >= 1 && only <= 8
-      ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + runPattern(w, b, only) + MUSHROOM.gap; } }
-      : thinkMushroom;
+      ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
+      : boss.think;
     this.drawer = new Drawer(this);
     this.controls = new Controls(this);
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
     this.hudText = this.add.text(276, 18, '', { fontSize: '22px', color: '#ffffff' }).setScrollFactor(0).setDepth(91);
-    const name = r ? STAGES[r.stage].name : '버섯왕';
-    this.add.text(640, 14, name, { fontSize: '22px', color: '#ffffff' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
+    this.add.text(640, 14, boss.name, { fontSize: '22px', color: '#ffffff' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
   }
 

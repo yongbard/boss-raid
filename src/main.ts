@@ -5,7 +5,7 @@ import { CampScene } from './game/CampScene';
 
 // ?perf=1, ?pattern=N 은 판 없이 바로 투기장 (1단계 확인용)
 const q = new URLSearchParams(location.search);
-const direct = q.has('perf') || q.has('pattern');
+const direct = q.has('perf') || q.has('pattern') || q.has('boss');
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
