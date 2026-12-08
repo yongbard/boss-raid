@@ -1,0 +1,77 @@
+// 세계 상태 → 도형. 1단계는 그림 없이 도형만. 탄은 많아서 미리 만든 이미지를 돌려 쓴다
+import Phaser from 'phaser';
+import type { Hazard, World } from '../core/types';
+import { isActive, started } from '../core/world';
+import { ARENA_R } from '../data/arena';
+import { PLAYER } from '../data/player';
+
+const POOL = 400;
+const C = {
+  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a,
+  me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
+};
+
+export class Drawer {
+  private g: Phaser.GameObjects.Graphics;
+  private bullets: Phaser.GameObjects.Image[] = [];
+
+  constructor(scene: Phaser.Scene) {
+    scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
+    if (!scene.textures.exists('bullet')) { // 다시 하기로 장면을 다시 열 때는 이미 있음
+      const t = scene.make.graphics({}, false);
+      t.fillStyle(C.bullet, 1).fillCircle(16, 16, 14).lineStyle(3, 0x6a3fb0, 1).strokeCircle(16, 16, 14);
+      t.generateTexture('bullet', 32, 32);
+      t.destroy();
+    }
+    this.g = scene.add.graphics();
+    for (let i = 0; i < POOL; i++) this.bullets.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
+  }
+
+  draw(w: World, me: number) {
+    const g = this.g.clear();
+    for (const h of w.hazards) this.hazard(g, w, h);
+
+    for (const a of w.adds) g.fillStyle(C.add, 1).fillCircle(a.x, a.y, a.r);
+    for (const b of w.bosses) {
+      g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
+      g.fillStyle(0x000000, 0.6).fillRect(b.x - b.r, b.y - b.r - 18, b.r * 2, 8);
+      g.fillStyle(0xd04a3a, 1).fillRect(b.x - b.r, b.y - b.r - 18, (b.r * 2 * b.hp) / b.maxHp, 8);
+    }
+    for (const p of w.players) {
+      g.fillStyle(!p.alive ? C.dead : p.id === me ? C.me : C.ally, 1).fillCircle(p.x, p.y, PLAYER.r);
+      if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
+    }
+    g.fillStyle(C.shot, 1);
+    for (const s of w.shots) g.fillCircle(s.x, s.y, 5);
+
+    let i = 0;
+    for (const b of w.bullets) {
+      if (!started(w, b) || i >= POOL) continue;
+      this.bullets[i++].setPosition(b.x, b.y).setScale(b.r / 14).setVisible(true);
+    }
+    for (; i < POOL; i++) this.bullets[i].setVisible(false);
+  }
+
+  private hazard(g: Phaser.GameObjects.Graphics, w: World, h: Hazard) {
+    const active = isActive(w, h);
+    // 예고는 끝나 갈수록 진해진다 (마지막 1초 동안)
+    const alpha = active ? 0.55 : 0.12 + 0.3 * (1 - Math.min(1, h.warnUntil - w.t));
+    const color = h.slow ? C.slow : C.danger;
+    const s = h.shape;
+    if (s.k === 'circle') {
+      g.fillStyle(color, alpha).fillCircle(s.x, s.y, s.r);
+      if (!active) g.lineStyle(2, color, 0.9).strokeCircle(s.x, s.y, s.r);
+    } else if (s.k === 'rect') {
+      const c = Math.cos(s.angle), n = Math.sin(s.angle), hw = s.w / 2;
+      const pts = [
+        new Phaser.Math.Vector2(s.x - n * hw, s.y + c * hw), new Phaser.Math.Vector2(s.x + n * hw, s.y - c * hw),
+        new Phaser.Math.Vector2(s.x + c * s.len + n * hw, s.y + n * s.len - c * hw), new Phaser.Math.Vector2(s.x + c * s.len - n * hw, s.y + n * s.len + c * hw),
+      ];
+      g.fillStyle(color, alpha).fillPoints(pts, true);
+      if (!active) g.lineStyle(2, color, 0.9).strokePoints(pts, true);
+    } else {
+      g.fillStyle(color, alpha).fillCircle(0, 0, ARENA_R);
+      for (const c of s.circles) g.fillStyle(C.safe, 0.6).fillCircle(c.x, c.y, c.r).lineStyle(3, 0xffffff, 0.9).strokeCircle(c.x, c.y, c.r);
+    }
+  }
+}

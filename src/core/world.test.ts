@@ -1,0 +1,92 @@
+import { expect, test } from 'vitest';
+import { addHazard, createWorld, step } from './world';
+import type { Boss, PlayerInput, World } from './types';
+import { ARENA_R } from '../data/arena';
+import { PLAYER } from '../data/player';
+
+const DT = 1 / 60;
+const idle = () => {};
+function dummy(hp = 100): (w: World) => Boss[] {
+  return w => [{ id: w.nextId++, x: 0, y: -200, r: 70, hp, maxHp: hp, nextPatternAt: Infinity, lastPattern: 0 }];
+}
+function run(w: World, seconds: number, input: Partial<PlayerInput> = {}) {
+  const events = [];
+  for (let i = 0; i < Math.round(seconds * 60); i++)
+    events.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, attack: false, ...input }], idle));
+  return events;
+}
+
+test('오른쪽 입력 1초면 speed 만큼 간다', () => {
+  const w = createWorld(1, 1, dummy());
+  const x0 = w.players[0].x;
+  run(w, 1, { mx: 1 });
+  expect(w.players[0].x - x0).toBeCloseTo(PLAYER.speed, 0);
+});
+
+test('투기장 밖으로 못 나간다', () => {
+  const w = createWorld(1, 1, dummy());
+  run(w, 10, { mx: 1, my: 1 });
+  const p = w.players[0];
+  expect(Math.hypot(p.x, p.y)).toBeLessThanOrEqual(ARENA_R - PLAYER.r + 1e-6);
+});
+
+test('공격하면 탄 피해만큼 보스 체력이 준다', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  run(w, 2, { attack: true });
+  const lost = 1000 - w.bosses[0].hp;
+  expect(lost).toBeGreaterThan(0);
+  expect(lost % PLAYER.shotDmg).toBe(0);
+});
+
+test('보스 무적이면 체력이 그대로', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  w.bossInvulnerable = true;
+  run(w, 2, { attack: true });
+  expect(w.bosses[0].hp).toBe(1000);
+});
+
+test('한 번 맞는 장판은 한 번만, 예고 중에는 0', () => {
+  const w = createWorld(1, 1, dummy());
+  const p = w.players[0];
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0.5, active: 2, dmg: 60 });
+  run(w, 0.4);
+  expect(p.hp).toBe(PLAYER.hp);
+  run(w, 2.1);
+  expect(p.hp).toBe(PLAYER.hp - 60);
+});
+
+test('tick 장판은 tick 마다', () => {
+  const w = createWorld(1, 1, dummy());
+  const p = w.players[0];
+  addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 50 }, { warn: 0, active: 2, dmg: 12, tick: 0.5 });
+  run(w, 1.9);
+  expect(p.hp).toBe(PLAYER.hp - 48);
+});
+
+test('탄에 맞은 뒤 무적 동안은 피해 없음', () => {
+  const w = createWorld(1, 1, dummy());
+  const p = w.players[0];
+  w.bullets.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 10, dmg: 40, until: 99 });
+  run(w, 0.2);
+  w.bullets.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 10, dmg: 40, until: 99 });
+  run(w, 0.2);
+  expect(p.hp).toBe(PLAYER.hp - 40);
+});
+
+test('보스가 모두 죽으면 win, 그 뒤 step 은 멈춤', () => {
+  const w = createWorld(1, 1, dummy());
+  w.bosses[0].hp = 0;
+  const ev = run(w, DT);
+  expect(ev.map(e => e.type)).toEqual(['bossDown', 'win']);
+  expect(w.result).toBe('win');
+  const t = w.t;
+  expect(run(w, 1)).toEqual([]);
+  expect(w.t).toBe(t);
+});
+
+test('사람이 모두 죽으면 lose', () => {
+  const w = createWorld(1, 2, dummy());
+  w.players.forEach(p => (p.hp = 0));
+  expect(run(w, DT).map(e => e.type)).toContain('lose');
+  expect(w.result).toBe('lose');
+});

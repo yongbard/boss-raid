@@ -1,0 +1,128 @@
+// 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
+import type { Boss, Bullet, GameEvent, Hazard, Player, PlayerInput, Shape, World } from './types';
+import { makeRng } from './rng';
+import { clampToArena, contains } from './geom';
+import { PLAYER } from '../data/player';
+
+export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[]): World {
+  const w: World = {
+    t: 0, rng: makeRng(seed), nextId: playerCount, players: [], bosses: [], hazards: [], bullets: [], adds: [], shots: [],
+    split: false, result: 'playing', bossInvulnerable: false, pendingEvents: [],
+  };
+  for (let i = 0; i < playerCount; i++)
+    w.players.push({
+      id: i, x: (i - (playerCount - 1) / 2) * PLAYER.spacing, y: PLAYER.startY,
+      hp: PLAYER.hp, maxHp: PLAYER.hp, alive: true, invulnUntil: 0, nextShotAt: 0,
+    });
+  w.bosses = bossFactory(w);
+  return w;
+}
+
+export function addHazard(w: World, shape: Shape,
+  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number }): Hazard {
+  const h: Hazard = {
+    id: w.nextId++, shape, warnUntil: w.t + o.warn, activeUntil: w.t + o.warn + o.active, dmg: o.dmg,
+    tick: o.tick, slow: o.slow, hit: new Set(), lastTick: new Map(),
+  };
+  w.hazards.push(h);
+  return h;
+}
+
+/** 늦게 시작하는 탄(from)은 그 전에는 멈춰 있고 맞지 않는다 */
+export const started = (w: World, b: Bullet) => b.from === undefined || b.from <= w.t;
+export const isActive = (w: World, h: Hazard) => w.t >= h.warnUntil && w.t < h.activeUntil;
+
+/** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다 */
+export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln: boolean) {
+  if (!p.alive || dmg <= 0) return;
+  if (invuln) {
+    if (w.t < p.invulnUntil) return;
+    p.invulnUntil = w.t + PLAYER.invuln;
+  }
+  p.hp = Math.max(0, p.hp - dmg);
+  ev.push({ type: 'hit', playerId: p.id, dmg });
+}
+
+function shoot(w: World, p: Player) {
+  let best: { x: number; y: number } | undefined, bd = PLAYER.range;
+  for (const t of [...w.bosses, ...w.adds]) {
+    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    if (d <= bd) { bd = d; best = t; }
+  }
+  if (!best) return;
+  const a = Math.atan2(best.y - p.y, best.x - p.x);
+  w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * PLAYER.shotSpeed, vy: Math.sin(a) * PLAYER.shotSpeed,
+    dmg: PLAYER.shotDmg, until: w.t + PLAYER.range / PLAYER.shotSpeed });
+  p.nextShotAt = w.t + PLAYER.shotEvery;
+}
+
+export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: World, b: Boss) => void): GameEvent[] {
+  if (w.result !== 'playing') return [];
+  const ev: GameEvent[] = [];
+  w.t += dt;
+
+  for (const p of w.players) {
+    const inp = inputs.find(i => i.id === p.id);
+    if (!p.alive || !inp) continue;
+    const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
+    const slow = Math.max(0, ...w.hazards
+      .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
+    const v = PLAYER.speed * (1 - slow) * dt * k;
+    p.x += inp.mx * v; p.y += inp.my * v;
+    clampToArena(p, PLAYER.r);
+    if (inp.attack && w.t >= p.nextShotAt) shoot(w, p);
+  }
+
+  for (const b of w.bosses) {
+    think(w, b);
+    const c = b.charge;
+    if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt; b.y += c.vy * dt; clampToArena(b, b.r); }
+  }
+
+  for (const a of w.adds) {
+    let near: Player | undefined, nd = Infinity;
+    for (const p of w.players) {
+      const d = Math.hypot(p.x - a.x, p.y - a.y);
+      if (p.alive && d < nd) { nd = d; near = p; }
+    }
+    if (near && nd > 0) { const s = Math.min(a.speed * dt, nd); a.x += (near.x - a.x) / nd * s; a.y += (near.y - a.y) / nd * s; }
+  }
+  for (const b of w.bullets) if (started(w, b)) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const s of w.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
+
+  // 내 탄 → 보스·졸개
+  w.shots = w.shots.filter(s => {
+    if (w.t >= s.until) return false;
+    const hit = [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
+    if (!hit) return true;
+    if (!(w.bossInvulnerable && w.bosses.includes(hit as Boss))) hit.hp -= s.dmg;
+    return false;
+  });
+
+  // 장판·탄 → 사람
+  for (const p of w.players) {
+    for (const h of w.hazards) {
+      if (!isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
+      if (h.tick) {
+        const last = h.lastTick.get(p.id);
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); }
+      } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false); }
+    }
+    for (const b of w.bullets)
+      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
+    for (const a of w.adds)
+      if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
+  }
+
+  w.hazards = w.hazards.filter(h => w.t < h.activeUntil);
+  w.bullets = w.bullets.filter(b => w.t < b.until);
+  w.adds = w.adds.filter(a => a.hp > 0);
+
+  ev.push(...w.pendingEvents.splice(0));
+  for (const b of w.bosses) if (b.hp <= 0) ev.push({ type: 'bossDown', bossId: b.id });
+  w.bosses = w.bosses.filter(b => b.hp > 0);
+  for (const p of w.players) if (p.hp <= 0) p.alive = false;
+  if (w.bosses.length === 0) { w.result = 'win'; ev.push({ type: 'win' }); }
+  else if (w.players.every(p => !p.alive)) { w.result = 'lose'; ev.push({ type: 'lose' }); }
+  return ev;
+}
