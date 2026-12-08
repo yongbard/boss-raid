@@ -49,19 +49,35 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
   ev.push({ type: 'hit', playerId: p.id, dmg });
 }
 
-function shoot(w: World, p: Player) {
+/** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
+function castQ(w: World, p: Player) {
   const q = p.spec.q;
-  if (q.kind !== 'shot') return; // shortcut: 돌진은 과제 3
-  let best: { x: number; y: number } | undefined, bd = q.range;
+  let best: { x: number; y: number } | undefined, bd = q.kind === 'shot' ? q.range : Infinity;
   for (const t of [...w.bosses, ...w.adds]) {
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d <= bd) { bd = d; best = t; }
   }
   if (!best) return;
   const a = Math.atan2(best.y - p.y, best.x - p.x);
-  w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
-    dmg: q.dmg, until: w.t + q.range / q.speed });
+  if (q.kind === 'shot')
+    w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
+      dmg: q.dmg, until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
+  else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg, stun: q.stun };
   p.nextShotAt = w.t + q.cd;
+}
+
+/** 방패 돌진 한 조각: 남은 거리만큼 가다가 보스·졸개에 닿으면 한 번 맞히고 그 자리에서 멈춘다 */
+function dashStep(w: World, p: Player, dt: number) {
+  const d = p.dash!, s = Math.min(d.speed * dt, d.left);
+  p.x += d.dx * s; p.y += d.dy * s; d.left -= s;
+  clampToArena(p, PLAYER.r);
+  const hit = [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
+  if (hit) {
+    const isBoss = w.bosses.includes(hit as Boss);
+    if (!(w.bossInvulnerable && isBoss)) hit.hp -= d.dmg;
+    if (isBoss) (hit as Boss).stunUntil = w.t + d.stun;
+  }
+  if (hit || d.left <= 1e-9) p.dash = undefined;
 }
 
 export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: World, b: Boss) => void): GameEvent[] {
@@ -75,14 +91,18 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
     const slow = Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
-    const v = p.spec.speed * (1 - slow) * dt * k;
-    p.x += inp.mx * v; p.y += inp.my * v;
-    clampToArena(p, PLAYER.r);
-    if (inp.attack && w.t >= p.nextShotAt) shoot(w, p);
+    if (p.dash) dashStep(w, p, dt);
+    else {
+      const v = p.spec.speed * (1 - slow) * dt * k;
+      p.x += inp.mx * v; p.y += inp.my * v;
+      clampToArena(p, PLAYER.r);
+    }
+    if (inp.attack && w.t >= p.nextShotAt && !p.dash) castQ(w, p);
   }
   for (const p of w.players) if (p.alive) p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
 
   for (const b of w.bosses) {
+    if (b.stunUntil !== undefined && w.t < b.stunUntil) continue;
     think(w, b);
     const c = b.charge;
     if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt; b.y += c.vy * dt; clampToArena(b, b.r); }
@@ -102,10 +122,11 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   // 내 탄 → 보스·졸개
   w.shots = w.shots.filter(s => {
     if (w.t >= s.until) return false;
-    const hit = [...w.bosses, ...w.adds].find(t => Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
+    const hit = [...w.bosses, ...w.adds].find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
     if (!hit) return true;
     if (!(w.bossInvulnerable && w.bosses.includes(hit as Boss))) hit.hp -= s.dmg;
-    return false;
+    s.hit?.add(hit.id);
+    return !!s.pierce;
   });
 
   // 장판·탄 → 사람

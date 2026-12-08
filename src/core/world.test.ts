@@ -107,3 +107,51 @@ test('체력 회복은 최대 체력까지', () => {
   run(w, 1);
   expect(w.players[0].hp).toBe(500);
 });
+
+const dashQ = { kind: 'dash', dmg: 94, cd: 1, dist: 220, speed: 900, stun: 0.5 } as const;
+
+test('방패 돌진: 닿으면 한 번 맞히고 기절, 그 자리에서 멈춤', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
+  const p = w.players[0], b = w.bosses[0];
+  p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
+  run(w, 0.4, { attack: true });
+  expect(b.hp).toBe(1000 - 94);
+  expect(b.stunUntil).toBeGreaterThan(w.t);
+  expect(p.y).toBeGreaterThan(b.y + b.r);
+});
+
+test('돌진이 닿지 않으면 dist 만큼만 감', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
+  const p = w.players[0], y0 = p.y;
+  run(w, 0.4, { attack: true });
+  expect(y0 - p.y).toBeCloseTo(220, 0);
+  expect(w.bosses[0].hp).toBe(1000);
+});
+
+test('기절한 보스는 생각하지 않음', () => {
+  const w = createWorld(1, 1, dummy());
+  w.bosses[0].stunUntil = 10;
+  let n = 0;
+  for (let i = 0; i < 60; i++) step(w, DT, [], () => { n++; });
+  expect(n).toBe(0);
+  w.bosses[0].stunUntil = 0;
+  step(w, DT, [], () => { n++; });
+  expect(n).toBe(1);
+});
+
+test('관통 화살: 줄 선 졸개 둘 다 한 번씩', () => {
+  const pierceQ = { kind: 'shot', dmg: 30, cd: 5, range: 700, speed: 900, pierce: true } as const;
+  const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: pierceQ }] });
+  const p = w.players[0];
+  for (const dy of [100, 200]) w.adds.push({ id: w.nextId++, x: p.x, y: p.y - dy, r: 22, hp: 100, speed: 0, dmg: 0 });
+  run(w, 1, { attack: true });
+  expect(w.adds.map(a => a.hp)).toEqual([70, 70]);
+});
+
+test('대상이 없으면 Q 를 쓰지 않음 (대기도 안 돎)', () => {
+  const w = createWorld(1, 1, () => []);
+  w.result = 'playing';
+  const p = w.players[0];
+  step(w, DT, [{ id: 0, mx: 0, my: 0, attack: true }], idle);
+  expect(p.nextShotAt).toBe(0);
+});

@@ -10,14 +10,16 @@ export interface Hazard {
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
+  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number }; // 방패 돌진 중. dx,dy 단위 방향, left 남은 거리
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
   nextPatternAt: number; lastPattern: number; charge?: { vx: number; vy: number; from: number; until: number };
+  stunUntil?: number; // 이때까지 패턴·돌진 멈춤
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number }
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number }
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number> } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
