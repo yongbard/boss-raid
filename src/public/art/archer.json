@@ -1,1 +1,1 @@
-{"frameWidth": 56, "frameHeight": 96, "cols": 8, "dirs": 8, "anims": {}}
+{"frameWidth": 71, "frameHeight": 96, "cols": 8, "dirs": 8, "anims": {"idle": {"row": 0, "frames": 4}, "walk": {"row": 8, "frames": 8}, "attack": {"row": 16, "frames": 4}}}

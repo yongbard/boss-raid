@@ -95,8 +95,15 @@ export class Drawer {
       const boss = w.bosses[0], aim = w.t < l.attackUntil && boss;
       const ang = aim ? Math.atan2(boss.y - p.y, boss.x - p.x) : Math.atan2(p.dirY, p.dirX);
       const d = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
-      const bob = moving ? Math.abs(Math.sin(w.t * 12)) * 4 : 0;
-      l.sprite.setFrame(d).setPosition(p.x, p.y + PLAYER.r - bob).setTint(p.alive ? 0xffffff : 0x555555);
+      const name = w.t < l.attackUntil ? 'attack' : moving ? 'walk' : 'idle', an = meta.anims[name];
+      if (!an) { // 동작 없이 8방향만: 걸을 때 통통
+        const bob = moving ? Math.abs(Math.sin(w.t * 12)) * 4 : 0;
+        l.sprite.setFrame(d).setPosition(p.x, p.y + PLAYER.r - bob).setTint(p.alive ? 0xffffff : 0x555555);
+        return true;
+      }
+      const fps = name === 'attack' ? an.frames / 0.32 : name === 'walk' ? 10 : 3;
+      const f = name === 'attack' ? Math.min(an.frames - 1, Math.floor((0.32 - (l.attackUntil - w.t)) * fps)) : Math.floor(w.t * fps) % an.frames;
+      l.sprite.setFrame((an.row + d) * meta.cols + f).setPosition(p.x, p.y + PLAYER.r).setTint(p.alive ? 0xffffff : 0x555555);
       return true;
     }
     const name = w.t < l.attackUntil ? 'attack' : moving ? 'walk' : 'idle';

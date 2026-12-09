@@ -88,3 +88,11 @@
 - 미룬 작은 것: 다른 사람이 보낸 이상한 메시지를 믿음(친구끼리 게임), 장면을 바꾸는 한 프레임 사이에 온 closed·leave 를 놓침, 방장 아닌 폰에서 정화 직후 감옥이 잠깐 돌아옴, 서버 첨부 null 방어, 구경하는 손님의 빈 tick, 클리어 때 구경하던 사람에게 "방장이 나갔습니다".
 - 서버 배포(사용자 "ok deploy"): npx wrangler deploy → https://boss-raid.dydqkem.workers.dev (버전 1e68633d), /health ok, npm run smoke -- wss://boss-raid.dydqkem.workers.dev 9가지 모두 ok.
 - push 승인(사용자 "너가 알아서 다해 push"): 레포 변수 VITE_SERVER_URL = wss://boss-raid.dydqkem.workers.dev, 3a 를 main 에 합쳐 push(7d67f6e..ca527d6), Actions 성공. 배포된 번들에 서버 주소와 "같이 하기" 확인, 배포된 사이트에서 방 만들기 → 방 코드가 나옴(크롬).
+
+## 2026-12-09 5단계 그림 시험 (가지 spike/art-archer, main 에 안 넣음)
+- 사용자 결정: 그림부터(5단계). "워크처럼" = 비스듬히 위 시점에서 영웅이 돌면 앞·옆·뒤가 보이는 반 3D 느낌. 방식 나(원화 → AI 3D → 뼈대·동작 → 8방향 찍기)로 궁수 하나 시험.
+- 도구 확인(GitHub 직접): TripoSR(MIT, 그래픽 메모리 6GB) 사용. Hunyuan3D 는 라이선스가 한국 제외, TRELLIS 는 16GB 이상이라 제외. Mesh2Motion 은 손으로 맞추는 브라우저 도구라 대신 Blender 스크립트로 뼈대·동작.
+- 시험 1(픽셀 시트): Gemini 3×4 시트(data/art/archer/sheet.png) → src/tools/sheet.py(자홍 배경·번짐 지우기, 행·열 나누기, 발 맞추기, 칸마다 가장 많은 색으로 줄이기). Gemini 그림은 격자 없는 가짜 픽셀아트라 키 80px 이 가장 나음.
+- 시험 2(3D): Gemini 정면 A자 원화(data/art/archer/front.png) → TripoSR(conda env triposr, PyTorch 2.11 cu128, torchmcubes 대신 PyMCubes 로 고침, repos/TripoSR, 가중치 models/hf) 3분 반(처음) → src/tools/rig_anim.py(Blender 5.3.1 휴대용 C:\Users\USER\blender: 면 3만으로 줄임, 손·발 위치를 모양에서 찾아 뼈 13개, 자동 무게, 대기 4·걷기 8·활쏘기 4 프레임, 35도 위 정사영 카메라로 8방향, 20초) → src/tools/dirs.py(시트 24줄 × 8칸, 프레임 71 × 96) → 게임 ?art=1.
+- 게임(시험 코드 draw.ts·ArenaScene.preload): 걷는 방향의 그림, Q 로 쏠 때는 보스 쪽으로 돌아 활쏘기. 크롬에서 방향·동작별 줄 확인, 정면·뒷모습·쏘기 화면 확인.
+- 결과 파일: data/art/archer/(원화, r8_strip.png, idle·walk·attack_8dir.gif, anim/ 프레임 128장), src/public/art/archer.png·json.
