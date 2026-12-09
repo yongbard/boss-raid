@@ -14,5 +14,5 @@
     "types": ["node", "vite/client"]
   },
   "include": ["src", "vite.config.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "src/server/room.ts", "src/server/worker.ts", "src/server/worker-configuration.d.ts"]
 }

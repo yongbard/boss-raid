@@ -4,3 +4,6 @@ dist/
 .superpowers/
 conversations/raw/
 repos/
+.wrangler/
+.dev.vars
+logs/

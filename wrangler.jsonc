@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "boss-raid",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // 방 하나 = Durable Object 하나 (무료는 SQLite 방식만)
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "observability": { "enabled": true }
+}
