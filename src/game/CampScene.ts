@@ -1,4 +1,5 @@
 // 캠프(보스전 사이): 지난 결과, 능력치·스킬 분배, 상점·장비(오른쪽 칸 바꾸기), 가방, 출발. 들어올 때와 바꿀 때마다 저장
+// 멀티(session): 저장 없음, 출발 대신 준비. 방장이 모두 준비하면 다음 보스전, 모두 구경이면 판 끝. 목숨 0개면 구경 화면만
 import Phaser from 'phaser';
 import type { BuyResult, RunState, ShopId, SkillLevels, SkillSpec, StatKey } from '../core/types';
 import { buy, playerSpec, runStats, spend, spendSkill } from '../core/run';
@@ -11,6 +12,8 @@ import { STAT } from '../data/stats';
 import { BTN_COLOR, BTN_ON, button, label } from './ui';
 import { saveRun } from './save';
 import { nextUiAlpha, uiAlpha } from './settings';
+import { campDecision, type Session } from '../net/session';
+import type { InMsg } from '../net/protocol';
 
 const KEYS: StatKey[] = ['str', 'int', 'agi'];
 const SKILLS: (keyof SkillLevels)[] = ['q', 'w', 'e', 'r'];
@@ -34,6 +37,7 @@ type TextKey = 'head' | 'last' | 'pts' | 'derived' | 'skillHead' | 'passive' | '
 
 export class CampScene extends Phaser.Scene {
   private run!: RunState;
+  private session?: Session;
   private t!: Record<TextKey, Phaser.GameObjects.Text>;
   private stat!: Record<StatKey, Phaser.GameObjects.Text>;
   private skill!: Record<keyof SkillLevels, Phaser.GameObjects.Text>;
@@ -45,9 +49,17 @@ export class CampScene extends Phaser.Scene {
 
   constructor() { super('camp'); }
 
-  create(data: { run: RunState }) {
+  create(data: { run: RunState; session?: Session }) {
     this.run = data.run;
-    saveRun(this.run);
+    const s = this.session = data.session;
+    if (s) {
+      s.net.onMsg = m => this.onNet(m);
+      if (this.run.state === 'over') { // 목숨 0개: 판이 끝날 때까지 구경
+        label(this, 640, 300, '구경 중 — 다른 사람을 기다립니다', 34).setOrigin(0.5);
+        this.ready(true);
+        return;
+      }
+    } else saveRun(this.run);
     this.t = {
       head: label(this, 40, 20, '', 26, '#ffe066'), last: label(this, 40, 58, ''), msg: label(this, 660, 58, '', 22, '#ff9a8a'),
       pts: label(this, 40, 100, '', 24), derived: label(this, 40, 290, '', 22),
@@ -96,11 +108,54 @@ export class CampScene extends Phaser.Scene {
     if (last?.dropGold) this.t.msg.setText(`겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드`);
     const pct = (a: number) => `보스전 버튼 진하기 ${Math.round(a * 100)}%`;
     const alphaBtn = button(this, 200, 680, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);
-    button(this, 1150, 680, '출발', () => this.scene.start('arena', { run: this.run }), 32);
+    if (s) {
+      const b = button(this, 1150, 680, '준비', () => {
+        b.disableInteractive().setText('준비함').setBackgroundColor(BTN_ON);
+        this.ready(false);
+      }, 32);
+    } else button(this, 1150, 680, '출발', () => this.scene.start('arena', { run: this.run }), 32);
     this.refresh();
   }
 
-  private changed() { saveRun(this.run); this.refresh(); }
+  private changed() { if (!this.session) saveRun(this.run); this.refresh(); }
+
+  private ready(out: boolean) {
+    const s = this.session!, m = { t: 'ready', stage: this.run.stage, out } as const;
+    if (s.net.host) { s.ready.set(s.net.seat, m); this.decide(); }
+    else s.net.send(m);
+  }
+
+  /** 방장: 지금 있는 사람이 모두 준비했으면 다음 보스전(구경 빼고) 또는 판 끝 */
+  private decide() {
+    const s = this.session!, net = s.net, d = campDecision([...net.seats], s.ready);
+    if (d === 'wait') return;
+    const fighters = [...net.seats].filter(seat => !s.ready.get(seat)!.out).sort((a, b) => a - b);
+    s.ready.clear();
+    if (d === 'over') { net.send({ t: 'over' }); return this.end('판 끝'); }
+    const f = { t: 'fight', stage: d.fight, seed: Date.now() % 1e9, fighters } as const;
+    net.send(f);
+    this.scene.start('arena', { run: this.run, session: s, fight: f });
+  }
+
+  private onNet(m: InMsg) {
+    const s = this.session!;
+    if (m.t === 'fight') this.scene.start('arena', { run: this.run, session: s, fight: m });
+    else if (m.t === 'over') this.end('판 끝');
+    else if (m.t === 'closed' || m.t === 'lost') this.end(m.t === 'closed' ? '방장이 나갔습니다' : '연결이 끊겼습니다');
+    else if (s.net.host && (m.t === 'ready' || m.t === 'leave' || m.t === 'join')) {
+      if (m.t === 'ready') s.ready.set(m.from, { stage: m.stage, out: m.out });
+      if (m.t === 'leave') s.ready.delete(m.seat);
+      if (s.ready.has(s.net.seat)) this.decide(); // 방장이 아직 준비 안 했으면 기다림
+    }
+  }
+
+  /** 멀티 판 끝: 연결을 닫고 처음으로 */
+  private end(text: string) {
+    this.session!.net.close();
+    this.children.removeAll(true);
+    label(this, 640, 300, text, 48, '#ffe066').setOrigin(0.5);
+    button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30);
+  }
 
   private refresh() {
     const r = this.run, c = CHARS[r.char], s = runStats(r), p = playerSpec(r);
