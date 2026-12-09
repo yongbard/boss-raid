@@ -87,3 +87,4 @@
 - 최종 검토(다른 에이전트, 심각 0 / 중요 2 / 작은 것 7). 고침: 보스전 중 앱을 바꾼 폰이 살아 있는 것으로 남아 다른 사람의 보스전이 끝나지 않던 것(화면이 10초 가려지면 연결을 끊음 → 그 사람은 죽은 것으로, 그 폰은 "연결이 끊겼습니다", 크롬 확인), 정화 물약을 쓴 조각에 풀린 감옥이 닿기 피해를 주던 것(솔로에도 있던 문제, 시험 추가), world.ts 줄 끝 CRLF 되돌림. 시험 167개.
 - 미룬 작은 것: 다른 사람이 보낸 이상한 메시지를 믿음(친구끼리 게임), 장면을 바꾸는 한 프레임 사이에 온 closed·leave 를 놓침, 방장 아닌 폰에서 정화 직후 감옥이 잠깐 돌아옴, 서버 첨부 null 방어, 구경하는 손님의 빈 tick, 클리어 때 구경하던 사람에게 "방장이 나갔습니다".
 - 서버 배포(사용자 "ok deploy"): npx wrangler deploy → https://boss-raid.dydqkem.workers.dev (버전 1e68633d), /health ok, npm run smoke -- wss://boss-raid.dydqkem.workers.dev 9가지 모두 ok.
+- push 승인(사용자 "너가 알아서 다해 push"): 레포 변수 VITE_SERVER_URL = wss://boss-raid.dydqkem.workers.dev, 3a 를 main 에 합쳐 push(7d67f6e..ca527d6), Actions 성공. 배포된 번들에 서버 주소와 "같이 하기" 확인, 배포된 사이트에서 방 만들기 → 방 코드가 나옴(크롬).
