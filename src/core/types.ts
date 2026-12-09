@@ -1,3 +1,5 @@
+import type { EquipId } from '../data/equip';
+
 export type Shape =
   | { k: 'circle'; x: number; y: number; r: number }
   | { k: 'rect'; x: number; y: number; angle: number; len: number; w: number } // (x,y) 에서 angle 방향으로 len, 폭 w
@@ -78,7 +80,10 @@ export interface PlayerSpec {
   maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number;
   q: QSpec; w?: SkillSpec; e?: SkillSpec; r?: SkillSpec; passive: Passive; // 배우지 않은 스킬은 없음
   pullImmune?: boolean; // 끌어당김 면역 (강철 수문장)
+  dodge?: number;       // 피해를 이 확률로 피함 (장비)
 }
+/** 장비 효과 합. hp·armor·regen·manaRegen 은 더함, speed·dmg 는 배율 +, cd 는 대기 -비율, dodge 는 피할 확률 */
+export interface EquipMods { str?: number; int?: number; agi?: number; hp?: number; armor?: number; speed?: number; regen?: number; manaRegen?: number; dmg?: number; cd?: number; dodge?: number }
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean;
   overlap?: boolean; enrage?: { at: number; perSec: number } } // 난이도 × 스테이지. finale = 패턴 8 사용, overlap = 3구간 패턴 둘 겹치기, enrage = at 초 뒤 받는 피해 × (1 + 지난 초 × perSec)
@@ -94,7 +99,8 @@ export interface RunState {
   alloc: Stats; free: number;              // alloc = 자유 점수 + 비약으로 더한 값
   skills: SkillLevels; skillPts: number;
   items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
+  equip: EquipId[];                        // 가진 장비 = 낀 장비 (6칸)
   state: 'camp' | 'over' | 'cleared';
   fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배
-  last?: { win: boolean; gold: number; exp: number }; // 캠프 위쪽에 보일 지난 보스전
+  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것
 }

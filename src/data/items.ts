@@ -3,7 +3,7 @@ import type { ShopId } from '../core/types';
 
 export const RUN = {
   startGold: 300, startLives: 2, maxLives: 3, deathGold: 0.5, // 죽으면 그 스테이지 처치 골드의 이 비율
-  slots: 4, stackMax: 5, freePerLevel: 3, skillPerLevel: 1, maxLevel: 20, maxSkill: 5,
+  slots: 4, stackMax: 5, equipSlots: 6, freePerLevel: 3, skillPerLevel: 1, maxLevel: 20, maxSkill: 5,
 };
 
 export const ITEM = {

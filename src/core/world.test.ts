@@ -492,3 +492,15 @@ test('분노: 정한 시각 뒤부터 받는 피해가 초마다 늘고, 분노 
   const h = createWorld(1, 1, dummy()); h.t = 999;
   expect(enrageMul(h)).toBe(1);
 });
+
+test('회피: 무적 검사 뒤에 굴리고 피해도 무적이 걸림, 회피 없으면 난수를 안 씀', () => {
+  const w = createWorld(1, 1, dummy(), { specs: [{ ...DEFAULT_SPEC, dodge: 1 }] }), p = w.players[0];
+  w.bullets.push({ x: p.x, y: p.y, vx: 0, vy: 0, r: 10, dmg: 50, until: 5 });
+  run(w, 0.1);
+  expect(p.hp).toBe(PLAYER.hp);
+  expect(p.invulnUntil).toBeGreaterThan(0);
+  const a = createWorld(1, 1, dummy()), b = createWorld(1, 1, dummy());
+  a.bullets.push({ x: a.players[0].x, y: a.players[0].y, vx: 0, vy: 0, r: 10, dmg: 50, until: 5 });
+  run(a, 0.1); run(b, 0.1);
+  expect(a.rng()).toBe(b.rng());
+});

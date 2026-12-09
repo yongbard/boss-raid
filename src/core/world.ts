@@ -54,6 +54,7 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     if (w.t < p.invulnUntil) return;
     p.invulnUntil = w.t + PLAYER.invuln;
   }
+  if (p.spec.dodge && w.rng() < p.spec.dodge) return; // 장비 회피: 무적 검사 뒤라 피해도 무적은 걸림
   dmg *= w.mods.bossDmg * enrageMul(w) * armorFactor(p.spec.armor);
   if (p.counter && w.t < p.counter.until) { // 반격 자세: 이 피해는 0, 가까운 적에게 되돌림 (한 번)
     const c = p.counter;

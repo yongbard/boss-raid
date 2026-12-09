@@ -1,21 +1,28 @@
 // 한 판(솔로) 상태 바꾸기: 승패, 경험치·레벨, 분배, 상점, 저장 형식 (설계 3·4·5·8.2절)
-import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, SkillLevels, StatKey } from './types';
+import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, SkillLevels, StatKey, Stats } from './types';
 import { STAT } from '../data/stats';
 import { CHARS } from '../data/characters';
 import { DIFFICULTY } from '../data/difficulty';
 import { ITEM, RUN, SHOP } from '../data/items';
 import { STAGES, needExp } from '../data/stages';
 import { specOf, statsOf } from './stats';
+import { addDrops, equipMods, rollDrops } from './equip';
+import { EQUIP, type EquipId } from '../data/equip';
 
 export function newRun(char: CharId, diff: Difficulty, seed: number): RunState {
   return {
     v: 1, seed, char, diff, stage: 0, attempt: 0, lives: RUN.startLives, gold: RUN.startGold, level: 1, exp: 0,
-    alloc: { str: 0, int: 0, agi: 0 }, free: 0, skills: { q: 1, w: 0, e: 0, r: 0 }, skillPts: 0, items: [], featherStage: -1, state: 'camp',
+    alloc: { str: 0, int: 0, agi: 0 }, free: 0, skills: { q: 1, w: 0, e: 0, r: 0 }, skillPts: 0, items: [], featherStage: -1, equip: [], state: 'camp',
   };
 }
 
-export const playerSpec = (r: RunState): PlayerSpec =>
-  specOf(CHARS[r.char], statsOf(CHARS[r.char], r.level, r.alloc), r.skills);
+/** 레벨·분배·비약 + 장비 능력치 (캠프 숫자와 보스전이 같은 값을 쓰게) */
+export function runStats(r: RunState): Stats {
+  const s = statsOf(CHARS[r.char], r.level, r.alloc), m = equipMods(r.equip);
+  return { str: s.str + m.str, int: s.int + m.int, agi: s.agi + m.agi };
+}
+
+export const playerSpec = (r: RunState): PlayerSpec => specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip));
 
 export function worldMods(r: RunState): Mods {
   const d = DIFFICULTY[r.diff];
@@ -57,9 +64,11 @@ export function winStage(r: RunState): { gold: number; exp: number } {
   const gold = stageGold(r), exp = STAGES[r.stage].exp;
   r.gold += gold;
   addExp(r, exp);
+  const drops = rollDrops(STAGES[r.stage].boss, r.diff, stageSeed(r) * 31 + 7); // 같은 판·같은 시도면 같은 드랍
+  const dropGold = addDrops(r, drops);
   r.stage++; r.attempt = 0;
   if (r.stage >= STAGES.length) r.state = 'cleared';
-  r.last = { win: true, gold, exp };
+  r.last = { win: true, gold, exp, drops, dropGold };
   return { gold, exp };
 }
 
@@ -113,5 +122,8 @@ export function parseSave(text: string | null): RunState | null {
   const ok = !!r && r.v === 1 && r.state === 'camp' && r.char in CHARS && r.diff in DIFFICULTY
     && Number.isInteger(r.stage) && r.stage >= 0 && r.stage < STAGES.length
     && r.lives >= 1 && Array.isArray(r.items) && r.skills?.q >= 1 && r.skills.q <= RUN.maxSkill;
-  return ok ? r : null;
+  if (!ok) return null;
+  const eq: unknown[] = Array.isArray(r.equip) ? r.equip : []; // 2c 까지 저장은 equip 없음
+  r.equip = [...new Set(eq.filter((i): i is EquipId => typeof i === 'string' && Object.hasOwn(EQUIP, i)))].slice(0, RUN.equipSlots);
+  return r;
 }
