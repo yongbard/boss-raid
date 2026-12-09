@@ -16,7 +16,8 @@
 - 2026-12-08: 2b 나머지 스킬(가지 feat/phase2b, 계획 docs/2026-12-08-phase2b-plan.md): 캐릭터마다 W·E·R·지속 효과, 마나(기본 60 + 지능), 캠프에서 Q·W·E·R 분배(R 은 5·10·15레벨), 마나 물약, 보스전 W·E·R 버튼·마나 막대. 보스전 도중 창을 닫으면 다음에 열 때 패배. 캠프 버튼 키움, 보스전 버튼 진하기 설정. 시험 87개. 배포됨.
 - 2026-12-08: 2c-1 보스 2 모래 여왕(가지 feat/phase2c, 계획 docs/2026-12-08-phase2c1-plan.md): 스테이지마다 보스를 고르는 틀(core/bosses.ts), 여왕 패턴 8, 2스테이지 = 여왕. 장판 끌림·쫓기, 보스 숨기·순간 이동, 가짜 보스, 모래 폭풍. 시험 105개.
 - 2026-12-09: 2c-2 보스 3 심해 군주(가지 feat/phase2c2, 계획 docs/2026-12-08-phase2c2-plan.md): 3스테이지 = 심해 군주(패턴 8: 촉수·먹물·소용돌이·물방울 감옥·전기 뱀장어·해일·밀물·대소용돌이). expert 3구간 패턴 겹치기, expert 분노 시간(240초 뒤 받는 피해 증가), 상점 정화 물약. 첫 공개판 보스 3 완성. 시험 128개. 배포됨.
-- 2026-12-09: 2d 드랍·장비(가지 feat/phase2d, 계획 docs/2026-12-09-phase2d-plan.md): 보스를 잡으면 그 보스의 드랍표에서 장비 1개(30% 로 1개 더). 보스 3 × 장비 4 ~ 5(전설은 expert 만), 장비 6칸(가지면 낌), 겹치거나 가득 차면 골드, 캠프 "장비" 칸에서 팔기. 효과는 능력치형 + 신기루 망토 회피. 결과 화면에 얻은 장비. 2단계(한 판 돌기 솔로) 끝. 시험 141개.
+- 2026-12-09: 2d 드랍·장비(가지 feat/phase2d, 계획 docs/2026-12-09-phase2d-plan.md): 보스를 잡으면 그 보스의 드랍표에서 장비 1개(30% 로 1개 더). 보스 3 × 장비 4 ~ 5(전설은 expert 만), 장비 6칸(가지면 낌), 겹치거나 가득 차면 골드, 캠프 "장비" 칸에서 팔기. 효과는 능력치형 + 신기루 망토 회피. 결과 화면에 얻은 장비. 2단계(한 판 돌기 솔로) 끝. 시험 141개. 배포됨.
+- 2026-12-09: 3a 멀티 한 판(가지 feat/phase3a, 계획 docs/2026-12-09-phase3a-plan.md): 제목 "같이 하기" → 방 만들기(코드 5자리, 링크 보내기) / 코드로 들어가기, 최대 4명, 각자 캐릭터, 방장 난이도. 1스테이지부터 같이, 이기면 각자 캠프 → 모두 준비하면 다음 스테이지. 방장 폰이 보스를 돌리고 각자 자기 캐릭터만 계산(초당 15번 주고받음), 다른 사람 공격은 보이기만. 목숨은 사람마다(팀이 이기면 죽은 사람도 다음 스테이지, 전멸 때 목숨 0 이면 구경). 방 서버 Cloudflare Durable Object(boss-raid). 보스전 중 화면이 10초 가려지면 연결을 끊음(죽은 것으로). 멀티는 저장 안 함. 시험 167개.
 
 ## 데이터
 
@@ -31,6 +32,7 @@
 ```
 warcraft_usemap_1208/
 ├── README.md, HISTORY.md, package.json, tsconfig.json, vite.config.ts, .gitignore
+├── wrangler.jsonc                Cloudflare Worker·Durable Object 설정 (이름 boss-raid)
 ├── .github/workflows/pages.yml   main push → 시험·빌드 → GitHub Pages
 ├── docs/
 │   ├── 2026-12-08-engine-review.md     엔진·멀티 서버 검토
@@ -40,12 +42,13 @@ warcraft_usemap_1208/
 │   ├── 2026-12-08-phase2b-plan.md      2b단계(나머지 스킬) 구현 계획
 │   ├── 2026-12-08-phase2c1-plan.md     2c-1단계(보스 2 모래 여왕) 구현 계획
 │   ├── 2026-12-08-phase2c2-plan.md     2c-2단계(보스 3 심해 군주, expert 겹치기·분노, 정화 물약) 구현 계획
-│   └── 2026-12-09-phase2d-plan.md      2d단계(드랍·장비) 구현 계획
+│   ├── 2026-12-09-phase2d-plan.md      2d단계(드랍·장비) 구현 계획
+│   └── 2026-12-09-phase3a-plan.md      3a단계(멀티 한 판) 구현 계획
 ├── src/                          Vite 루트
 │   ├── index.html, main.ts, style.css   화면 시작점, 세로 화면 안내
 │   ├── core/                     규칙 (순수 TypeScript, Phaser 모름, *.test.ts 는 vitest 시험)
 │   │   ├── types.ts              World·Player·Boss·Hazard·Bullet·Add·Shot·입력·사건, 능력치·RunState
-│   │   ├── world.ts              createWorld, step(1/60초 조각): 이동·Q·W·E·R(막기·반격·철벽·내 장판·유성우·장막·가속·뒤로 뛰기)·마나·기절·아이템·장판·탄·졸개(물방울 감옥)·먹물·분노·승패
+│   │   ├── world.ts              createWorld, step(1/60초 조각, 멀티 표시: 인형 remote·따라 하는 폰 follower·보이기만 ghost, 준 피해 dmg 사건): 이동·Q·W·E·R(막기·반격·철벽·내 장판·유성우·장막·가속·뒤로 뛰기)·마나·기절·아이템·장판·탄·졸개(물방울 감옥)·먹물·분노·승패
 │   │   ├── stats.ts              능력치 + 스킬 레벨 → 체력·방어·마나·스킬 값 (PlayerSpec)
 │   │   ├── run.ts                한 판 상태: 승패·목숨·골드·경험치·레벨·분배·상점·드랍·장비 능력치(runStats)·저장 형식 검사
 │   │   ├── geom.ts               장판 모양 안에 있는지, 투기장 안으로 밀기
@@ -55,20 +58,33 @@ warcraft_usemap_1208/
 │   │   ├── queen.ts              모래 여왕 패턴 1~8
 │   │   ├── deep.ts               심해 군주 패턴 1~8
 │   │   ├── equip.ts              장비: 드랍 굴리기(시드), 얻기(겹침·가득은 골드), 팔기, 효과 합
+│   │   ├── sync.ts               멀티 주고받기: 방장 보스 상태(hostSnap·applySnap), 내 상태(peerState·applyPeer), 받은 피해(applyDmg), 인형 따라가기
 │   │   ├── clock.ts              실제 프레임 → 조각 수 (한 프레임 최대 0.1초)
 │   │   └── rng.ts                시드 난수 (blade_duel 과 같음)
-│   ├── data/                     수치만: arena, player, mushroom, queen, deep, equip(장비 14·등급·드랍 무게), stats(공통 능력치), characters(캐릭터 3·스킬), difficulty(expert 겹치기·분노), stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
-│   └── game/                     Phaser 장면
-│       ├── TitleScene.ts         제목: 난이도·캐릭터 고르기, 시작, 이어 하기
-│       ├── CampScene.ts          캠프: 지난 결과, 능력치·스킬 분배, 상점 / 장비(팔기) 칸, 가방, 출발
-│       ├── ArenaScene.ts         보스전 장면, 카메라, 위쪽 막대, 승리·패배 → 캠프 / 판 끝·클리어 → 제목
-│       ├── ui.ts                 글자 버튼
-│       ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
-│       ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
-│       ├── draw.ts               상태 → 도형 (탄은 이미지 400개 돌려 씀)
-│       ├── input.ts              조이스틱(왼쪽 절반)·Q·W·E·R 버튼·아이템 4칸(스킬 위)·키보드
-│       ├── perf.ts               ?perf=1 성능 시험 (봇 3, 탄 300, 초당 프레임·가장 긴 프레임)
-│       └── frames.ts             프레임 기록 (가장 긴 프레임, 20ms 넘은 수)
+│   ├── data/                     수치만: net(주고받기 횟수·인형), arena, player, mushroom, queen, deep, equip(장비 14·등급·드랍 무게), stats(공통 능력치), characters(캐릭터 3·스킬), difficulty(expert 겹치기·분노), stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
+│   ├── game/                     Phaser 장면
+│   │   ├── TitleScene.ts         제목: 난이도·캐릭터 고르기, 시작, 이어 하기, 같이 하기 (?room=코드 면 바로 방으로)
+│   │   ├── RoomScene.ts          같이 하기 방: 만들기·코드로 들어가기, 코드·링크, 자리 4줄, 캐릭터, 방장 난이도·시작
+│   │   ├── CampScene.ts          캠프: 지난 결과, 능력치·스킬 분배, 상점 / 장비(팔기) 칸, 가방, 출발 (멀티: 준비, 목숨 0 이면 구경, 판 끝)
+│   │   ├── ArenaScene.ts         보스전 장면, 카메라, 위쪽 막대, 승리·패배 → 캠프 / 판 끝·클리어 → 제목 (멀티: 초당 15번 tick, 구경)
+│   │   ├── ui.ts                 글자 버튼
+│   │   ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
+│   │   ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
+│   │   ├── draw.ts               상태 → 도형 (탄은 이미지 400개 돌려 씀)
+│   │   ├── input.ts              조이스틱(왼쪽 절반)·Q·W·E·R 버튼·아이템 4칸(스킬 위)·키보드
+│   │   ├── perf.ts               ?perf=1 성능 시험 (봇 3, 탄 300, 초당 프레임·가장 긴 프레임)
+│   │   └── frames.ts             프레임 기록 (가장 긴 프레임, 20ms 넘은 수)
+│   ├── net/                      방 연결 (Phaser 모름)
+│   │   ├── code.ts               방 코드 5자리 (I L O 0 1 뺌), 입력 다듬기
+│   │   ├── protocol.ts           메시지 형식, 서버 주소(VITE_SERVER_URL, 없으면 지금 호스트:8787)
+│   │   ├── room.ts               connectRoom·createRoom (WebSocket, 30초 ping, 끊기면 lost)
+│   │   └── session.ts            멀티 한 판 동안 들고 다니는 것, campDecision(모두 준비 → 싸움 / 모두 구경 → 판 끝)
+│   ├── server/                   Cloudflare Worker + Durable Object (src/server/tsconfig.json 으로 따로 타입 확인)
+│   │   ├── worker.ts             입구: /ws/{코드}(?create=1), /health
+│   │   ├── room.ts               방: 자리 주기, 메시지에 from 붙여 돌리기, 방장 나가면 닫기
+│   │   ├── seats.ts              들어올 수 있는지 (taken·none·full·started)
+│   │   └── worker-configuration.d.ts   npx wrangler types 로 만듦
+│   └── tools/smoke.ts            방 서버 확인 (npm run smoke [-- 주소])
 ├── .superpowers/                 작업 기록 (git 제외)
 └── conversations/                대화 기록 ({날짜}.md 요약, raw/ 원문)
 ```
@@ -81,13 +97,16 @@ npm run dev         개발 서버 (같은 와이파이 폰에서 Network 주소�
 npm test            규칙 시험 (vitest)
 npm run typecheck   타입 확인
 npm run build       dist/ 로 빌드
+npm run dev:server  로컬 방 서버 (wrangler dev, 포트 8787, 같은 와이파이 폰도 됨)
+npm run smoke       방 서버 확인 (기본 ws://127.0.0.1:8787, 다른 주소는 npm run smoke -- 주소)
 ```
 
 - 주소 옵션(판 없이 바로 투기장): ?boss=queen 또는 ?boss=deep (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험: 사람 4, 탄 300, 왼쪽 위에 초당 프레임·가장 긴 프레임·20ms 넘은 프레임 수)
 - PC 조작: 방향키 이동, Q(누르는 동안)·스페이스, W·E·R 스킬, 1 ~ 4 아이템
-- 앞으로: 방 서버 Cloudflare Durable Objects, 계정 Supabase(jamo-word 프로젝트 공유, raid_ 표)
+- 같이 하기를 로컬에서: npm run dev:server 와 npm run dev 를 같이 켜고 같은 주소를 탭 둘(또는 폰)에서 연다.
+- 앞으로: 계정 Supabase(jamo-word 프로젝트 공유, raid_ 표)
 
 ## 경로
 
 - 로컬: C:\Users\USER\Desktop\yongbeom\warcraft_usemap_1208
-- 서버: 없음
+- 방 서버: Cloudflare Worker boss-raid (계정 dydqkem@gmail.com, f1-race 와 같은 계정, 배포는 npx wrangler deploy). 화면 빌드는 레포 변수 VITE_SERVER_URL 로 주소를 받는다.
