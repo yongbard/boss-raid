@@ -38,6 +38,7 @@ export class CampScene extends Phaser.Scene {
   private stat!: Record<StatKey, Phaser.GameObjects.Text>;
   private skill!: Record<keyof SkillLevels, Phaser.GameObjects.Text>;
   private tab: 'shop' | 'equip' = 'shop';
+  private sellLock = 0;
   private tabBtn!: Record<'shop' | 'equip', Phaser.GameObjects.Text>;
   private shopObjs: Phaser.GameObjects.Text[] = [];
   private eqRows: { name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Phaser.GameObjects.Text }[] = [];
@@ -84,6 +85,8 @@ export class CampScene extends Phaser.Scene {
       return {
         name: label(this, 680, y - 26, '', 24), text: label(this, 680, y + 4, '', 18, '#c8d8c0'),
         sell: button(this, 1150, y, '', () => {
+          if (this.time.now < this.sellLock) return; // 두 번 빨리 누르면 위로 올라온 다음 장비까지 팔리지 않게
+          this.sellLock = this.time.now + 400;
           const id = this.run.equip[i];
           if (id && sellEquip(this.run, i)) this.t.msg.setText(`${EQUIP[id].name} 팔아 +${RARITY[EQUIP[id].rarity].sell} 골드`);
           this.changed();

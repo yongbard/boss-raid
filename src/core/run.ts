@@ -64,8 +64,9 @@ export function winStage(r: RunState): { gold: number; exp: number } {
   const gold = stageGold(r), exp = STAGES[r.stage].exp;
   r.gold += gold;
   addExp(r, exp);
-  const drops = rollDrops(STAGES[r.stage].boss, r.diff, stageSeed(r) * 31 + 7); // 같은 판·같은 시도면 같은 드랍
-  const dropGold = addDrops(r, drops);
+  const before = r.equip.length;
+  const dropGold = addDrops(r, rollDrops(STAGES[r.stage].boss, r.diff, stageSeed(r) * 31 + 7)); // 같은 판·같은 시도면 같은 드랍
+  const drops = r.equip.slice(before); // 실제로 들어간 것만 (겹친 것은 dropGold)
   r.stage++; r.attempt = 0;
   if (r.stage >= STAGES.length) r.state = 'cleared';
   r.last = { win: true, gold, exp, drops, dropGold };
@@ -124,6 +125,6 @@ export function parseSave(text: string | null): RunState | null {
     && r.lives >= 1 && Array.isArray(r.items) && r.skills?.q >= 1 && r.skills.q <= RUN.maxSkill;
   if (!ok) return null;
   const eq: unknown[] = Array.isArray(r.equip) ? r.equip : []; // 2c 까지 저장은 equip 없음
-  r.equip = [...new Set(eq.filter((i): i is EquipId => typeof i === 'string' && Object.hasOwn(EQUIP, i)))].slice(0, RUN.equipSlots);
+  r.equip = [...new Set(eq.filter((i): i is EquipId => typeof i === 'string' && Object.prototype.hasOwnProperty.call(EQUIP, i)))].slice(0, RUN.equipSlots);
   return r;
 }

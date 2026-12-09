@@ -104,3 +104,21 @@ test('저장의 장비: 옛 저장은 [], 모르는 id·겹침·문자열 아님
   r.equip = ['sporeCloak', 'nope', 3, 'sporeCloak', 'sandCharm', 'kelpBelt', 'inkDagger', 'deepPearl', 'clamShield', 'beetleArmor'];
   expect(parseSave(JSON.stringify(r))!.equip).toEqual(['sporeCloak', 'sandCharm', 'kelpBelt', 'inkDagger', 'deepPearl', 'clamShield']);
 });
+
+test('결과의 drops 는 실제로 들어간 장비만, 겹친 것은 dropGold 로', () => {
+  const r = newRun('archer', 'hard', 1);
+  r.equip = ['sporeCloak', 'myceliumRing', 'mushroomCrown', 'sporeHeart']; // 버섯왕 장비를 다 가짐
+  winStage(r);
+  expect(r.last!.drops).toEqual([]);
+  expect(r.last!.dropGold).toBeGreaterThan(0);
+});
+
+test('Object.hasOwn 이 없는 옛 브라우저(iOS 15.4 전)에서도 저장의 장비를 읽음', () => {
+  const r = newRun('archer', 'hard', 1);
+  (r as { equip: string[] }).equip = ['sporeCloak', 'toString'];
+  const keep = Object.hasOwn;
+  delete (Object as { hasOwn?: unknown }).hasOwn;
+  let equip: unknown;
+  try { equip = parseSave(JSON.stringify(r))!.equip; } finally { Object.hasOwn = keep; } // expect 도 hasOwn 을 써서 되돌린 뒤 비교
+  expect(equip).toEqual(['sporeCloak']);
+});
