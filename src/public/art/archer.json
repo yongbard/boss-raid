@@ -1,1 +1,1 @@
-{"frameWidth": 78, "frameHeight": 112, "cols": 12, "dirs": 8, "anims": {"idle": {"row": 0, "frames": 6}, "walk": {"row": 8, "frames": 12}, "attack": {"row": 16, "frames": 6}}, "originX": 0.5019, "originY": 0.8688}
+{"frameWidth": 92, "frameHeight": 112, "cols": 12, "dirs": 8, "anims": {"idle": {"row": 0, "frames": 6}, "walk": {"row": 8, "frames": 12}, "attack": {"row": 16, "frames": 6}}, "originX": 0.4987, "originY": 0.8749}

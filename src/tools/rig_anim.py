@@ -226,18 +226,18 @@ def pose(name, p):
         for sd in 'LR': pb[f'upper_arm.{sd}'].rotation_euler.x = math.radians(2 * w)
         pb['cloak'].rotation_euler.x = math.radians(3 + 2 * w)
         rig.location.z = -0.008 * (1 - w) / 2
-    elif name == 'walk':  # 다리 엇갈리고 팔은 반대로, 몸이 오르내리고 망토가 뒤로 날림
+    elif name == 'walk':  # 달리기: 다리를 크게 엇갈리고 팔은 반대로, 앞으로 숙이고 크게 오르내리며 망토가 뒤로 날림
         for sd, ph in (('L', 0), ('R', math.pi)):
             ww = math.sin(2 * math.pi * p + ph)
-            pb[f'thigh.{sd}'].rotation_euler.x = math.radians(24 * ww)
-            pb[f'shin.{sd}'].rotation_euler.x = math.radians(-38 * max(0.0, -math.cos(2 * math.pi * p + ph)))
-            pb[f'upper_arm.{sd}'].rotation_euler.x = math.radians(-22 * ww)
-            pb[f'forearm.{sd}'].rotation_euler.x = math.radians(-15 - 10 * max(0.0, ww))
-        rig.location.z = 0.035 * abs(math.cos(2 * math.pi * p)) - 0.02
-        pb['spine'].rotation_euler.x = math.radians(7)
-        pb['hips'].rotation_euler.z = math.radians(6 * w)
-        pb['chest'].rotation_euler.z = math.radians(-8 * w)
-        pb['cloak'].rotation_euler.x = math.radians(16 + 6 * math.sin(4 * math.pi * p))
+            pb[f'thigh.{sd}'].rotation_euler.x = math.radians(38 * ww)
+            pb[f'shin.{sd}'].rotation_euler.x = math.radians(-62 * max(0.0, -math.cos(2 * math.pi * p + ph)))
+            pb[f'upper_arm.{sd}'].rotation_euler.x = math.radians(-34 * ww)
+            pb[f'forearm.{sd}'].rotation_euler.x = math.radians(-30 - 15 * max(0.0, ww))
+        rig.location.z = 0.06 * abs(math.cos(2 * math.pi * p)) - 0.03
+        pb['spine'].rotation_euler.x = math.radians(14)
+        pb['hips'].rotation_euler.z = math.radians(10 * w)
+        pb['chest'].rotation_euler.z = math.radians(-12 * w)
+        pb['cloak'].rotation_euler.x = math.radians(26 + 8 * math.sin(4 * math.pi * p))
     elif name == 'attack':  # 몸을 틀어 겨누고 활 든 왼팔을 반쯤 들고, 오른손으로 당겼다 놓기 (팔을 크게 들면 몸과 이어진 면이 늘어남)
         k = min(1.0, p * 2.5)
         release = max(0.0, (p - 0.66) / 0.34)
