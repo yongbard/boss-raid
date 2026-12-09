@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addExp, buy, loseStage, newRun, parseSave, settleQuit, spend, spendSkill, winStage, worldMods } from './run';
+import { addExp, buy, loseStage, newRun, parseSave, settleQuit, spend, spendSkill, winDead, winStage, worldMods } from './run';
 
 test('새 판', () => {
   const r = newRun('archer', 'hard', 1);
@@ -119,4 +119,20 @@ test('정화 물약은 60골드, 가방 칸으로 삼', () => {
   const r = newRun('astro', 'hard', 1);
   expect(buy(r, 'cleanse')).toBe('ok');
   expect([r.gold, r.items]).toEqual([240, [{ id: 'cleanse', n: 1 }]]);
+});
+
+test('멀티 보스 체력: 4명이면 3.1배', () => {
+  const r = newRun('archer', 'hard', 1);
+  expect(worldMods(r, 4).bossHp / worldMods(r).bossHp).toBeCloseTo(3.1, 6);
+});
+
+test('팀이 이겼는데 나는 죽음: 목숨 0 → 1, 다음 스테이지, 경험치, 골드 절반, 드랍 없음', () => {
+  const r = newRun('archer', 'hard', 1); r.lives = 1;
+  winDead(r);
+  expect([r.lives, r.stage, r.attempt, r.level, r.gold, r.equip]).toEqual([1, 1, 0, 3, 450, []]);
+  expect(r.last).toEqual({ win: true, gold: 150, exp: 250, drops: [] });
+  r.lives = 2; winDead(r);
+  expect(r.lives).toBe(1);
+  winDead(r);
+  expect(r.state).toBe('cleared');
 });

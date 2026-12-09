@@ -60,7 +60,7 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
     const c = p.counter;
     p.counter = undefined;
     const t = nearest(w, p, c.range);
-    if (t) hurt(w, t, c.dmg);
+    if (t) hurt(w, t, c.dmg, ev);
     return;
   }
   if (p.guard && w.t < p.guard.until) dmg *= p.guard.mul;
@@ -81,7 +81,7 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   if (!s) return;
   if (s.id === 'hp') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * ITEM.hpHeal);
   else if (s.id === 'mana') p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.maxMana * ITEM.manaHeal);
-  else if (s.id === 'cleanse') { p.inkUntil = 0; p.cleanUntil = w.t + ITEM.cleanseTime; w.adds = w.adds.filter(a => a.trap !== p.id); }
+  else if (s.id === 'cleanse') { p.inkUntil = 0; p.cleanUntil = w.t + ITEM.cleanseTime; for (const a of w.adds) if (a.trap === p.id && a.hp > 0) hurt(w, a, a.hp, ev); } // 방장 폰에서도 풀리게 피해로
   else if (s.id === 'shield') p.shieldUntil = w.t + ITEM.shieldTime;
   else if (s.id === 'rage') p.rageUntil = w.t + ITEM.rageTime;
   else { p.x += p.dirX * ITEM.blinkDist; p.y += p.dirY * ITEM.blinkDist; clampToArena(p, PLAYER.r); }
@@ -89,9 +89,13 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
   ev.push({ type: 'item', playerId: p.id, item: s.id });
 }
 
-/** 보스 무적(성능 시험)이면 보스는 안 깎는다 */
-function hurt(w: World, t: Boss | Add, dmg: number) {
-  if (!(w.bossInvulnerable && w.bosses.includes(t as Boss))) t.hp -= dmg;
+/** 보스·졸개 피해는 모두 여기로. 보스 무적(성능 시험)이면 보스는 안 깎는다. stun 은 보스만 기절.
+ *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄) */
+export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number) {
+  const isBoss = w.bosses.includes(t as Boss);
+  if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg;
+  if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
+  ev?.push(stun ? { type: 'dmg', target: t.id, dmg, stun } : { type: 'dmg', target: t.id, dmg });
 }
 
 export const hidden = (w: World, b: Boss) => b.hiddenUntil !== undefined && w.t < b.hiddenUntil;
@@ -177,16 +181,12 @@ function castQ(w: World, p: Player, moving: boolean) {
 }
 
 /** 방패 돌진 한 조각: 남은 거리만큼 가다가 보스·졸개에 닿으면 한 번 맞히고 그 자리에서 멈춘다 */
-function dashStep(w: World, p: Player, dt: number) {
+function dashStep(w: World, p: Player, dt: number, ev: GameEvent[]) {
   const d = p.dash!, s = Math.min(d.speed * dt, d.left);
   p.x += d.dx * s; p.y += d.dy * s; d.left -= s;
   clampToArena(p, PLAYER.r);
   const hit = d.noHit ? undefined : targets(w).find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
-  if (hit) {
-    const isBoss = w.bosses.includes(hit as Boss);
-    if (!(w.bossInvulnerable && isBoss)) hit.hp -= d.dmg;
-    if (isBoss) (hit as Boss).stunUntil = w.t + d.stun;
-  }
+  if (hit) hurt(w, hit, d.dmg, ev, d.stun);
   if (hit || d.left <= 1e-9) p.dash = undefined;
 }
 
@@ -204,7 +204,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (len > 0) { p.dirX = inp.mx / len; p.dirY = inp.my / len; }
     const slow = w.t < p.cleanUntil ? 0 : Math.max(0, ...w.hazards
       .filter(h => h.slow && isActive(w, h) && contains(h.shape, p.x, p.y)).map(h => h.slow!));
-    if (p.dash) dashStep(w, p, dt);
+    if (p.dash) dashStep(w, p, dt, ev);
     else {
       const v = p.spec.speed * (w.t < p.hasteUntil ? p.hasteMul : 1) * (1 - slow) * dt * k;
       p.x += inp.mx * v; p.y += inp.my * v;
@@ -215,17 +215,17 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
         }
       clampToArena(p, PLAYER.r);
     }
-    const bubble = w.adds.find(a => a.trap === p.id); // 물방울 감옥: 가운데에 묶임 (돌진·뒤로 뛰기도)
+    const bubble = w.adds.find(a => a.trap === p.id && a.hp > 0); // 물방울 감옥: 가운데에 묶임 (돌진·뒤로 뛰기도)
     if (bubble) { p.x = bubble.x; p.y = bubble.y; p.dash = undefined; }
     if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0);
   }
-  for (const p of w.players) if (p.alive) {
+  for (const p of w.players) if (p.alive && !p.remote) {
     p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);
     p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.manaRegen * dt);
     const wl = p.wall;
     if (wl && w.t >= wl.until) { // 철벽 끝: 반경 안 적 모두에 폭발
       p.wall = undefined;
-      for (const t of targets(w)) if (Math.hypot(t.x - p.x, t.y - p.y) <= wl.r) hurt(w, t, wl.dmg + wl.taken * wl.per);
+      for (const t of targets(w)) if (Math.hypot(t.x - p.x, t.y - p.y) <= wl.r) hurt(w, t, wl.dmg + wl.taken * wl.per, ev);
     }
   }
 
@@ -258,15 +258,17 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   // 내 탄 → 보스·졸개
   w.shots = w.shots.filter(s => {
     if (w.t >= s.until) return false;
+    if (s.ghost) return true; // 다른 사람 탄: 그 사람 폰이 맞힘을 계산
     const hit = targets(w).find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
     if (!hit) return true;
-    if (!(w.bossInvulnerable && w.bosses.includes(hit as Boss))) hit.hp -= s.dmg;
+    hurt(w, hit, s.dmg, ev);
     s.hit?.add(hit.id);
     return !!s.pierce;
   });
 
   // 장판·탄 → 사람
   for (const p of w.players) {
+    if (p.remote) continue; // 인형은 그 사람 폰이 판정
     for (const h of w.hazards) {
       if (h.byPlayer || !isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
       if (h.tick) {
@@ -282,14 +284,14 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
 
   // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원은 몸에 닿으면, 삼각형은 중심이 안에 있으면
   for (const h of w.hazards) {
-    if (!h.byPlayer || !isActive(w, h)) continue;
+    if (!h.byPlayer || h.ghost || !isActive(w, h)) continue;
     const s = h.shape;
     for (const t of targets(w)) {
       if (s.k === 'circle' ? Math.hypot(t.x - s.x, t.y - s.y) > s.r + t.r : !contains(s, t.x, t.y)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
-        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg); }
-      } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg); }
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev); }
+      } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg, ev); }
     }
   }
 
@@ -298,9 +300,10 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   w.adds = w.adds.filter(a => a.hp > 0 && (a.until === undefined || w.t < a.until));
 
   ev.push(...w.pendingEvents.splice(0));
+  for (const p of w.players) if (p.hp <= 0 && !p.remote) { p.alive = false; p.wall = undefined; }
+  if (w.follower) return ev; // 보스를 지우고 승패를 정하는 것은 방장 폰
   for (const b of w.bosses) if (b.hp <= 0) ev.push({ type: 'bossDown', bossId: b.id });
   w.bosses = w.bosses.filter(b => b.hp > 0);
-  for (const p of w.players) if (p.hp <= 0) { p.alive = false; p.wall = undefined; }
   if (w.bosses.length === 0) { w.result = 'win'; ev.push({ type: 'win' }); }
   else if (w.players.every(p => !p.alive)) { w.result = 'lose'; ev.push({ type: 'lose' }); }
   return ev;

@@ -24,9 +24,10 @@ export function runStats(r: RunState): Stats {
 
 export const playerSpec = (r: RunState): PlayerSpec => specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip));
 
-export function worldMods(r: RunState): Mods {
+/** fighters = 같이 싸우는 인원 (멀티 보스 체력) */
+export function worldMods(r: RunState, fighters = 1): Mods {
   const d = DIFFICULTY[r.diff];
-  return { bossHp: d.bossHp * STAGES[r.stage].hpMul, bossDmg: d.bossDmg, warn: d.warn, finale: d.finale, overlap: d.overlap, enrage: d.enrage };
+  return { bossHp: d.bossHp * STAGES[r.stage].hpMul * (1 + RUN.multiHp * (fighters - 1)), bossDmg: d.bossDmg, warn: d.warn, finale: d.finale, overlap: d.overlap, enrage: d.enrage };
 }
 
 export const stageSeed = (r: RunState) => r.seed + r.stage * 100 + r.attempt;
@@ -73,14 +74,31 @@ export function winStage(r: RunState): { gold: number; exp: number } {
   return { gold, exp };
 }
 
-/** 솔로 전멸: 목숨 1개를 잃고 처치 골드의 절반. 0개면 판 끝 (멀티 규칙은 3단계) */
-export function loseStage(r: RunState): { gold: number } {
+/** 보스전에서 죽음: 목숨 1개를 잃고 처치 골드의 절반 */
+function die(r: RunState): number {
   const gold = Math.round(stageGold(r) * RUN.deathGold);
   r.gold += gold;
-  r.lives--; r.attempt++;
+  r.lives--;
+  return gold;
+}
+
+/** 전멸: 죽음 + 같은 스테이지 다시. 0개면 판 끝 (멀티에서는 그 사람만 구경) */
+export function loseStage(r: RunState): { gold: number } {
+  const gold = die(r);
+  r.attempt++;
   if (r.lives <= 0) r.state = 'over';
   r.last = { win: false, gold, exp: 0 };
   return { gold };
+}
+
+/** 멀티: 팀이 이겼는데 나는 죽음. 경험치는 받고(레벨을 같이) 처치 골드·드랍은 없음, 목숨 0개면 1개로 다음 스테이지 (설계 4절) */
+export function winDead(r: RunState): void {
+  const gold = die(r), exp = STAGES[r.stage].exp;
+  addExp(r, exp);
+  r.lives = Math.max(1, r.lives);
+  r.stage++; r.attempt = 0;
+  if (r.stage >= STAGES.length) r.state = 'cleared';
+  r.last = { win: true, gold, exp, drops: [] };
 }
 
 const ELIXIR: Partial<Record<ShopId, StatKey>> = { elixirStr: 'str', elixirInt: 'int', elixirAgi: 'agi' };

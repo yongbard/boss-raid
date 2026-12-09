@@ -504,3 +504,62 @@ test('회피: 무적 검사 뒤에 굴리고 피해도 무적이 걸림, 회피 
   run(a, 0.1); run(b, 0.1);
   expect(a.rng()).toBe(b.rng());
 });
+
+// 멀티 (3a): 준 피해 사건, 인형(remote), 따라 하는 폰(follower), 보이기만 하는 공격(ghost)
+test('쏜 탄이 보스 id 로 dmg 사건을 낸다', () => {
+  const w = createWorld(1, 1, dummy(1000)), b = w.bosses[0];
+  const ev = run(w, 2, { q: true });
+  const d = ev.filter(e => e.type === 'dmg');
+  expect(d.length).toBeGreaterThan(0);
+  expect(d.every(e => e.type === 'dmg' && e.target === b.id && e.dmg > 0)).toBe(true);
+});
+
+test('방패 돌진의 dmg 사건에는 기절 시간', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
+  const p = w.players[0], b = w.bosses[0];
+  p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
+  const ev = run(w, 0.4, { q: true });
+  expect(ev).toContainEqual({ type: 'dmg', target: b.id, dmg: 94, stun: 0.5 });
+});
+
+test('내 장판(성좌)도 dmg 사건', () => {
+  const w = createWorld(1, 1, dummy(1000)), b = w.bosses[0];
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 50 }, { warn: 0, active: 0.1, dmg: 25, byPlayer: true });
+  expect(run(w, 0.05)).toContainEqual({ type: 'dmg', target: b.id, dmg: 25 });
+});
+
+test('remote 인 사람은 이 폰에서 맞지 않고 회복하지 않는다', () => {
+  const w = createWorld(1, 2, dummy()), [a, r] = w.players;
+  r.x = a.x; r.y = a.y; r.remote = { x: r.x, y: r.y }; r.hp = 50;
+  w.bullets.push({ x: a.x, y: a.y, vx: 0, vy: 0, r: 10, dmg: 40, until: 99 });
+  const ev = run(w, 0.5);
+  expect(r.hp).toBe(50);
+  expect(ev.filter(e => e.type === 'hit').map(e => e.type === 'hit' && e.playerId)).toEqual([0]);
+});
+
+test('follower 는 보스 체력이 0 아래로 가도 혼자 이기지 않는다', () => {
+  const w = createWorld(1, 1, dummy(1)); w.follower = true;
+  const ev = run(w, 2, { q: true });
+  expect(w.result).toBe('playing');
+  expect(w.bosses.length).toBe(1);
+  expect(ev.some(e => e.type === 'bossDown' || e.type === 'win')).toBe(false);
+});
+
+test('ghost 탄·장판은 피해를 주지 않는다', () => {
+  const w = createWorld(1, 1, dummy(1000)), b = w.bosses[0];
+  w.shots.push({ x: b.x, y: b.y, vx: 0, vy: 0, dmg: 50, until: 99, ghost: true });
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 50 }, { warn: 0, active: 1, dmg: 25, byPlayer: true }).ghost = true;
+  const ev = run(w, 0.5);
+  expect(b.hp).toBe(1000);
+  expect(ev.some(e => e.type === 'dmg')).toBe(false);
+});
+
+test('정화 물약은 감옥을 dmg 사건으로 없애고, 그 조각에 다시 묶지 않는다', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'cleanse', n: 1 }]] }), p = w.players[0];
+  bubble(w, 1e9);
+  const id = w.adds[0].id, x0 = p.x;
+  const ev = run(w, DT, { item: 0, mx: 1 });
+  expect(w.adds.length).toBe(0);
+  expect(ev).toContainEqual({ type: 'dmg', target: id, dmg: 1e9 });
+  expect(p.x).toBeGreaterThan(x0);
+});

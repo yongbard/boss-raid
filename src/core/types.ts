@@ -13,6 +13,7 @@ export interface Hazard {
   pull?: number;      // 원 안에 있으면 가운데로 초당 이만큼 끌림 (모래 늪)
   chase?: number;     // 원이 가장 가까운 산 사람 쪽으로 초당 이만큼 움직임 (회오리)
   ink?: number;       // 한 번 맞으면 이 초만큼 내 둘레만 보임 (먹물)
+  ghost?: boolean;    // 다른 사람의 장판(멀티): 보이기만
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
@@ -28,6 +29,7 @@ export interface Player {
   stacks: number; stackUntil: number;        // 점성술사 쌓기
   inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
   cleanUntil: number;                        // 정화 물약: 이때까지 느림·끌림 안 받음
+  remote?: { x: number; y: number };         // 다른 폰이 계산하는 사람(멀티 인형): 받은 위치 = 따라갈 목표. 이 폰에서는 안 맞고 회복·죽음 판정 없음
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -38,7 +40,7 @@ export interface Boss {
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number> } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만)
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
@@ -46,6 +48,7 @@ export interface World {
   pendingEvents: GameEvent[]; // think 가 넣고 step 이 비우며 내보냄
   mods: Mods;
   fogUntil: number; // 모래 폭풍: 이때까지 내 둘레 밖이 어두움 (보기만)
+  follower?: boolean; // 방장 아닌 폰(멀티): 보스를 지우거나 승패를 정하지 않음 (방장이 알려 줌)
 }
 // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. q = Q 를 누르고 있음(기본 공격 없음), cast = 이번 조각에 누른 스킬, item = 이번 조각에 쓸 칸 0 ~ 3
 export interface PlayerInput { id: number; mx: number; my: number; q: boolean; cast?: SkillKey; item?: number }
@@ -54,6 +57,7 @@ export type GameEvent =
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
   | { type: 'item'; playerId: number; item: ItemId }
+  | { type: 'dmg'; target: number; dmg: number; stun?: number } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄)
   | { type: 'win' }
   | { type: 'lose' };
 
