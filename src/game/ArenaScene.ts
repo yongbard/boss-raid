@@ -12,6 +12,7 @@ import { Perf } from './perf';
 import { button } from './ui';
 import { clearRun, saveRun } from './save';
 import { STAGES } from '../data/stages';
+import { EQUIP } from '../data/equip';
 
 const ME = 0;
 const params = new URLSearchParams(location.search);
@@ -122,6 +123,9 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setScrollFactor(0).setDepth(200);
     this.add.text(640, 290, title, { fontSize: '72px', color: win ? '#ffe066' : '#ff6b5a' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(201);
+    const drops = r?.last?.win ? r.last.drops ?? [] : [];
+    if (drops.length) this.add.text(640, 362, `얻은 장비: ${drops.map(id => EQUIP[id].name).join(', ')}`, { fontSize: '26px', color: '#ffe066' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     button(this, 640, 420, next, go, 34);
   }
