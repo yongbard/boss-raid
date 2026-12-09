@@ -279,7 +279,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     for (const b of w.bullets)
       if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
     for (const a of w.adds)
-      if (Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
+      if (a.hp > 0 && Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
   }
 
   // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원은 몸에 닿으면, 삼각형은 중심이 안에 있으면

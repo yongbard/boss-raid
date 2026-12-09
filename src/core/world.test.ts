@@ -563,3 +563,12 @@ test('정화 물약은 감옥을 dmg 사건으로 없애고, 그 조각에 다�
   expect(ev).toContainEqual({ type: 'dmg', target: id, dmg: 1e9 });
   expect(p.x).toBeGreaterThan(x0);
 });
+
+test('정화 물약을 쓴 조각에 풀린 감옥이 닿기 피해를 주지 않는다', () => {
+  const w = createWorld(1, 1, dummy(), { items: [[{ id: 'cleanse', n: 1 }]] }), p = w.players[0];
+  w.adds.push({ id: w.nextId++, x: p.x, y: p.y, r: 40, hp: 1e9, speed: 0, dmg: 15, trap: 0, until: w.t + 4 });
+  p.invulnUntil = 0;
+  const ev = run(w, DT, { item: 0 });
+  expect(ev.some(e => e.type === 'hit')).toBe(false);
+  expect(p.hp).toBe(PLAYER.hp);
+});

@@ -22,6 +22,7 @@ import type { InMsg, PeerMsg } from '../net/protocol';
 
 const params = new URLSearchParams(location.search);
 type Fight = Extract<PeerMsg, { t: 'fight' }>;
+const HIDDEN_MS = 10_000; // 보스전 중 화면이 이만큼 가려져 있으면 연결을 끊음
 
 export class ArenaScene extends Phaser.Scene {
   private w!: World;
@@ -67,6 +68,14 @@ export class ArenaScene extends Phaser.Scene {
       for (const p of this.w.players) if (!mine(p.id)) p.remote = { x: p.x, y: p.y };
       this.w.follower = !s.net.host;
       s.net.onMsg = m => this.onNet(m);
+      // 앱을 바꾸거나 화면이 꺼지면 이 폰의 게임이 멈춘다. 오래 가면 연결을 끊어 다른 사람이 기다리지 않게 (나간 것 = 죽음)
+      let away = 0;
+      const vis = () => {
+        clearTimeout(away);
+        if (document.hidden && !this.ended) away = window.setTimeout(() => this.onNet({ t: 'lost' }), HIDDEN_MS);
+      };
+      document.addEventListener('visibilitychange', vis);
+      this.events.once('shutdown', () => { clearTimeout(away); document.removeEventListener('visibilitychange', vis); });
     } else {
       if (r) { r.fighting = true; saveRun(r); } // 이 채로 창이 닫히면 다음에 열 때 패배
       this.w = r
