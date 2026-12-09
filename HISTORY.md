@@ -96,3 +96,6 @@
 - 시험 2(3D): Gemini 정면 A자 원화(data/art/archer/front.png) → TripoSR(conda env triposr, PyTorch 2.11 cu128, torchmcubes 대신 PyMCubes 로 고침, repos/TripoSR, 가중치 models/hf) 3분 반(처음) → src/tools/rig_anim.py(Blender 5.3.1 휴대용 C:\Users\USER\blender: 면 3만으로 줄임, 손·발 위치를 모양에서 찾아 뼈 13개, 자동 무게, 대기 4·걷기 8·활쏘기 4 프레임, 35도 위 정사영 카메라로 8방향, 20초) → src/tools/dirs.py(시트 24줄 × 8칸, 프레임 71 × 96) → 게임 ?art=1.
 - 게임(시험 코드 draw.ts·ArenaScene.preload): 걷는 방향의 그림, Q 로 쏠 때는 보스 쪽으로 돌아 활쏘기. 크롬에서 방향·동작별 줄 확인, 정면·뒷모습·쏘기 화면 확인.
 - 결과 파일: data/art/archer/(원화, r8_strip.png, idle·walk·attack_8dir.gif, anim/ 프레임 128장), src/public/art/archer.png·json.
+- 다듬기(사용자 "부족한 점 보완해서 최고의 결과물"): TripoSR 다시(격자 384, 텍스처 2048 굽기, repos/TripoSR 의 bake_texture.py GPU·CPU 버그 두 줄 고침, 2분) → rig_anim.py 개선: 정면 원화를 앞을 보는 면에 그대로 입힘(가려진 면·가장자리 8px 빼고, 옆·뒤는 AI 색), UV 경계로 갈라진 점 합친 뒤 자동 무게, 망토(초록·몸 뒤)는 망토 뼈로 걸을 때 뒤로 날림, 어깨 망토·두건은 가슴·머리에만, 활은 원화에서 찍은 선으로 찾아 따로 떼어 손 뼈에 단단히(돌리지 않음), 뒤집힌 껍질 외곽선, 뒤에서 오는 빛, 대기 6·걷기 12·활쏘기 6 프레임(몸을 틀어 겨눔), 512px 로 찍어 키 112 시트(78 × 112, 24줄 × 12칸). 발 자리(바닥 중심)를 카메라에서 계산해 그림 기준점으로(json originX·originY), 게임에 발밑 그림자.
+- 보기용: src/tools/showcase.py → data/art/archer/showcase.gif (게임 시트·규칙 그대로 원을 따라 걷기 → 숨쉬기 → 보스 쪽으로 쏘기). 확인용 src/tools/check.py.
+- 남은 것: 쏠 때 활 끝 조각이 조금 떠 보임(얇은 활이 AI 모델에서 조각남), 쏠 때 오른쪽 망토 자락이 조금 늘어남, 폰(가로 844 × 390)에서는 키 약 60px 로 작음.

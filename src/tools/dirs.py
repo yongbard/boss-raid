@@ -33,5 +33,9 @@ for y, r in enumerate(rows):
 out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
 sheet.save(f'{out}.png')
 meta = {'frameWidth': fw, 'frameHeight': fh, 'cols': cols, 'dirs': 8, 'anims': {n: {'row': i * 8, 'frames': nf[n]} for i, n in enumerate(order)}}
+cam = src / 'camera.json'  # rig_anim.py 가 남김: 발 자리(바닥 중심)를 그림 기준점으로
+if cam.exists():
+    c = json.loads(cam.read_text())
+    meta['originX'] = round((c['groundX'] - box[0]) * k / fw, 4); meta['originY'] = round((c['groundY'] - box[1]) * k / fh, 4)
 Path(f'{out}.json').write_text(json.dumps(meta), encoding='utf-8')
 print('프레임', fw, 'x', fh, '줄', len(rows), '칸', cols, '→', f'{out}.png')

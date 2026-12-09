@@ -56,7 +56,11 @@ export class Drawer {
       g.fillStyle(0xd04a3a, 1).fillRect(b.x - b.r, b.y - b.r - 18, (b.r * 2 * b.hp) / b.maxHp, 8);
     }
     for (const p of w.players) {
-      if (this.art(w, p)) { if (p.id === me) g.lineStyle(2, 0xffffff, 0.6).strokeCircle(p.x, p.y, PLAYER.r); continue; }
+      if (this.art(w, p)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
+        g.fillStyle(0x000000, 0.32).fillEllipse(p.x, p.y + PLAYER.r - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
+        if (p.id === me) g.lineStyle(2, 0xffffff, 0.55).strokeEllipse(p.x, p.y + PLAYER.r - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
+        continue;
+      }
       g.fillStyle(!p.alive ? C.dead : p.id === me ? C.me : C.ally, 1).fillCircle(p.x, p.y, PLAYER.r);
       if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
       const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
@@ -81,11 +85,11 @@ export class Drawer {
   /** 그림이 있으면 사람을 그림으로 그리고 true. 움직이면 걷기, Q 를 쏘면 공격, 왼쪽이면 뒤집기 */
   private art(w: World, p: World['players'][number]): boolean {
     if (!ART || !this.scene.textures.exists('archer')) return false;
-    const meta = this.scene.cache.json.get('archerMeta') as { cols: number; dirs?: number; anims: Record<string, { row: number; frames: number }> };
+    const meta = this.scene.cache.json.get('archerMeta') as { cols: number; dirs?: number; originX?: number; originY?: number; anims: Record<string, { row: number; frames: number }> };
     let l = this.looks.get(p.id);
     if (!l) {
       this.scene.textures.get('archer').setFilter(meta.dirs ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST); // 칠한 3D 그림은 부드럽게, 픽셀 그림은 각지게
-      l = { sprite: this.scene.add.sprite(p.x, p.y, 'archer', 0).setOrigin(0.5, 1).setScale(ART).setDepth(4), x: p.x, y: p.y, shot: p.nextShotAt, attackUntil: 0 };
+      l = { sprite: this.scene.add.sprite(p.x, p.y, 'archer', 0).setOrigin(meta.originX ?? 0.5, meta.originY ?? 1).setScale(ART).setDepth(4), x: p.x, y: p.y, shot: p.nextShotAt, attackUntil: 0 };
       this.looks.set(p.id, l);
     }
     if (p.nextShotAt !== l.shot) { l.shot = p.nextShotAt; l.attackUntil = w.t + 0.32; }
