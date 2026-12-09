@@ -49,6 +49,14 @@ export class ArenaScene extends Phaser.Scene {
 
   constructor() { super('arena'); }
 
+  /** 시험(spike): ?art=1 이면 궁수 그림. json 을 먼저 읽고 그 크기로 시트를 자른다 */
+  preload() {
+    if (!params.get('art') || this.textures.exists('archer')) return;
+    this.load.json('archerMeta', 'art/archer.json');
+    this.load.once('filecomplete-json-archerMeta', (_k: string, _t: string, m: { frameWidth: number; frameHeight: number }) =>
+      this.load.spritesheet('archer', 'art/archer.png', { frameWidth: m.frameWidth, frameHeight: m.frameHeight }));
+  }
+
   create(data: { run?: RunState; session?: Session; fight?: Fight }) {
     const isPerf = params.get('perf') === '1';
     this.run = data?.run;

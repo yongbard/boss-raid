@@ -8,6 +8,9 @@ import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 
 const POOL = 400;
+// 시험(spike): ?art=1 이면 사람을 궁수 그림으로 (src/public/art/archer.png·json, ArenaScene.preload 가 읽음). ?art=2 같은 숫자는 확대 배율
+const ART = Number(new URLSearchParams(location.search).get('art')) || 0;
+type Look = { sprite: Phaser.GameObjects.Sprite; x: number; y: number; shot: number; attackUntil: number };
 const C = {
   arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0xc9a050, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
@@ -17,9 +20,10 @@ export class Drawer {
   private g: Phaser.GameObjects.Graphics;
   private fog: Phaser.GameObjects.Graphics;
   private bullets: Phaser.GameObjects.Image[] = [];
+  private looks = new Map<number, Look>();
 
   /** water = 끌림 장판을 물색으로 (심해 군주 소용돌이, 아니면 모래 늪 색) */
-  constructor(scene: Phaser.Scene, private water = false) {
+  constructor(private scene: Phaser.Scene, private water = false) {
     scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
     if (!scene.textures.exists('bullet')) { // 다시 하기로 장면을 다시 열 때는 이미 있음
       const t = scene.make.graphics({}, false);
@@ -52,6 +56,7 @@ export class Drawer {
       g.fillStyle(0xd04a3a, 1).fillRect(b.x - b.r, b.y - b.r - 18, (b.r * 2 * b.hp) / b.maxHp, 8);
     }
     for (const p of w.players) {
+      if (this.art(w, p)) { if (p.id === me) g.lineStyle(2, 0xffffff, 0.6).strokeCircle(p.x, p.y, PLAYER.r); continue; }
       g.fillStyle(!p.alive ? C.dead : p.id === me ? C.me : C.ally, 1).fillCircle(p.x, p.y, PLAYER.r);
       if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
       const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
@@ -71,6 +76,35 @@ export class Drawer {
     // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
     if (m && w.t < m.inkUntil) f.lineStyle(3000, 0x050c1a, 0.9).strokeCircle(m.x, m.y, DEEP.p2.sight + 1500);
     else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
+  }
+
+  /** 그림이 있으면 사람을 그림으로 그리고 true. 움직이면 걷기, Q 를 쏘면 공격, 왼쪽이면 뒤집기 */
+  private art(w: World, p: World['players'][number]): boolean {
+    if (!ART || !this.scene.textures.exists('archer')) return false;
+    const meta = this.scene.cache.json.get('archerMeta') as { cols: number; dirs?: number; anims: Record<string, { row: number; frames: number }> };
+    let l = this.looks.get(p.id);
+    if (!l) {
+      this.scene.textures.get('archer').setFilter(meta.dirs ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST); // 칠한 3D 그림은 부드럽게, 픽셀 그림은 각지게
+      l = { sprite: this.scene.add.sprite(p.x, p.y, 'archer', 0).setOrigin(0.5, 1).setScale(ART).setDepth(4), x: p.x, y: p.y, shot: p.nextShotAt, attackUntil: 0 };
+      this.looks.set(p.id, l);
+    }
+    if (p.nextShotAt !== l.shot) { l.shot = p.nextShotAt; l.attackUntil = w.t + 0.32; }
+    const moving = Math.hypot(p.x - l.x, p.y - l.y) > 0.3;
+    l.x = p.x; l.y = p.y;
+    if (meta.dirs) { // 3D 에서 찍은 8방향: 걸으면 그 방향, 쏠 때는 가장 가까운 보스 쪽. 걸을 때 통통
+      const boss = w.bosses[0], aim = w.t < l.attackUntil && boss;
+      const ang = aim ? Math.atan2(boss.y - p.y, boss.x - p.x) : Math.atan2(p.dirY, p.dirX);
+      const d = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+      const bob = moving ? Math.abs(Math.sin(w.t * 12)) * 4 : 0;
+      l.sprite.setFrame(d).setPosition(p.x, p.y + PLAYER.r - bob).setTint(p.alive ? 0xffffff : 0x555555);
+      return true;
+    }
+    const name = w.t < l.attackUntil ? 'attack' : moving ? 'walk' : 'idle';
+    const a = meta.anims[name] ?? meta.anims.idle, fps = name === 'attack' ? 4 / 0.32 : name === 'walk' ? 8 : 4;
+    const f = name === 'attack' ? Math.min(a.frames - 1, Math.floor((0.32 - (l.attackUntil - w.t)) * fps)) : Math.floor(w.t * fps) % a.frames;
+    if (p.dirX < -0.1) l.sprite.setFlipX(true); else if (p.dirX > 0.1) l.sprite.setFlipX(false);
+    l.sprite.setFrame(a.row * meta.cols + f).setPosition(p.x, p.y + PLAYER.r).setTint(p.alive ? 0xffffff : 0x555555);
+    return true;
   }
 
   private hazard(g: Phaser.GameObjects.Graphics, w: World, h: Hazard) {
