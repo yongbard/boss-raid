@@ -7,3 +7,5 @@ repos/
 .wrangler/
 .dev.vars
 logs/
+models/
+__pycache__/
