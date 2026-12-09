@@ -67,7 +67,7 @@ export class CampScene extends Phaser.Scene {
         const r = buy(this.run, id);
         this.t.msg.setText(r === 'ok' ? '' : WHY[r]);
         this.changed();
-      }, 22);
+      }, 22).setPadding({ x: 18, y: 7 }); // 줄 간격 43 안에 들어가게 (겹치면 아래 줄을 삼)
     });
     const pct = (a: number) => `보스전 버튼 진하기 ${Math.round(a * 100)}%`;
     const alphaBtn = button(this, 200, 680, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);

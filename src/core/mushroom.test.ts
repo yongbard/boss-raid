@@ -249,3 +249,16 @@ test('expert: 예고가 0.75배라 안전 원도 그만큼 가까이 (느린 장
       expect(Math.min(...s.circles.map(c => Math.hypot(c.x - p.x, c.y - p.y)))).toBeLessThanOrEqual(reach + 1e-6);
   }
 });
+
+test('expert 분열 뒤 두 버섯왕이 같이 생각해도 한 번에 패턴은 둘까지 (겹치기는 보스가 하나일 때만)', () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const w = createWorld(seed, 1, createMushroom, { mods: DIFFICULTY.expert }), b = w.bosses[0];
+    b.hp = b.maxHp * 0.2;
+    runPattern(w, b, 7);
+    expect(w.bosses.length).toBe(2);
+    for (const x of w.bosses) x.nextPatternAt = 0;
+    w.pendingEvents.length = 0;
+    for (const x of w.bosses) thinkMushroom(w, x);
+    expect(w.pendingEvents.length).toBeLessThanOrEqual(2);
+  }
+});
