@@ -109,4 +109,4 @@ npm run smoke       방 서버 확인 (기본 ws://127.0.0.1:8787, 다른 주소
 ## 경로
 
 - 로컬: C:\Users\USER\Desktop\yongbeom\warcraft_usemap_1208
-- 방 서버: Cloudflare Worker boss-raid (계정 dydqkem@gmail.com, f1-race 와 같은 계정, 배포는 npx wrangler deploy). 화면 빌드는 레포 변수 VITE_SERVER_URL 로 주소를 받는다.
+- 방 서버: Cloudflare Worker boss-raid, wss://boss-raid.dydqkem.workers.dev (계정 dydqkem@gmail.com, f1-race 와 같은 계정, 배포는 npx wrangler deploy). 화면 빌드는 레포 변수 VITE_SERVER_URL 로 주소를 받는다.
