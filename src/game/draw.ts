@@ -10,7 +10,7 @@ import { PLAYER } from '../data/player';
 const POOL = 400;
 // 시험(spike): ?art=1 이면 사람을 궁수 그림으로 (src/public/art/archer.png·json, ArenaScene.preload 가 읽음). ?art=2 같은 숫자는 확대 배율
 const ART = Number(new URLSearchParams(location.search).get('art')) || 0;
-type Look = { sprite: Phaser.GameObjects.Sprite; x: number; y: number; shot: number; attackFrom: number; attackUntil: number };
+type Look = { sprite: Phaser.GameObjects.Sprite; x: number; y: number; shot: number; attackFrom: number; attackUntil: number; t: number; moving: boolean };
 const C = {
   arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0xc9a050, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
@@ -89,13 +89,14 @@ export class Drawer {
     let l = this.looks.get(p.id);
     if (!l) {
       this.scene.textures.get('archer').setFilter(meta.dirs ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST); // 칠한 3D 그림은 부드럽게, 픽셀 그림은 각지게
-      l = { sprite: this.scene.add.sprite(p.x, p.y, 'archer', 0).setOrigin(meta.originX ?? 0.5, meta.originY ?? 1).setScale(ART).setDepth(4), x: p.x, y: p.y, shot: p.nextShotAt, attackFrom: 0, attackUntil: 0 };
+      l = { sprite: this.scene.add.sprite(p.x, p.y, 'archer', 0).setOrigin(meta.originX ?? 0.5, meta.originY ?? 1).setScale(ART).setDepth(4), x: p.x, y: p.y, shot: p.nextShotAt, attackFrom: 0, attackUntil: 0, t: w.t, moving: false };
       this.looks.set(p.id, l);
     }
     // 계속 쏘는 동안은 한 동작을 끊지 않고 이어서 천천히 돈다 (쏠 때마다 처음부터 하면 1초에 3번 당겨서 빨빨거림)
     if (p.nextShotAt !== l.shot) { if (w.t >= l.attackUntil) l.attackFrom = w.t; l.shot = p.nextShotAt; l.attackUntil = w.t + 0.45; }
-    const moving = Math.hypot(p.x - l.x, p.y - l.y) > 0.3;
-    l.x = p.x; l.y = p.y;
+    // 세계는 초당 60번 움직이고 화면은 100 ~ 240번 그린다. 세계가 안 움직인 장면까지 멈춤으로 보면 걷기·대기가 번갈아 깜빡임
+    if (w.t !== l.t) { l.moving = Math.hypot(p.x - l.x, p.y - l.y) > 0.3; l.t = w.t; l.x = p.x; l.y = p.y; }
+    const moving = l.moving;
     if (meta.dirs) { // 3D 에서 찍은 8방향: 걸으면 그 방향, 쏠 때는 가장 가까운 보스 쪽. 걸을 때 통통
       const boss = w.bosses[0], aim = w.t < l.attackUntil && boss;
       const ang = aim ? Math.atan2(boss.y - p.y, boss.x - p.x) : Math.atan2(p.dirY, p.dirX);
