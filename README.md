@@ -29,7 +29,7 @@
 ## 모델(출처)
 
 - 그림 3D: TripoSR (MIT, stabilityai/TripoSR, 레포 repos/TripoSR, 가중치 캐시 models/hf, conda env triposr). repos/TripoSR 는 tsr/models/isosurface.py(PyMCubes 사용), tsr/bake_texture.py(GPU·CPU 두 줄)를 고쳐 씀.
-- Blender 5.3.1 휴대용: C:UsersUSERlenderlender-5.3.1-windows-x64
+- Blender 5.3.1 휴대용: C:\Users\USER\blender\blender-5.3.1-windows-x64
 - 원화: 사용자가 Gemini 로 만듦. data/art/{이름}/front.png (git 제외)
 
 ## 폴더 구조
