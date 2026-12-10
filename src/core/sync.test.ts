@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { addHazard, createWorld, step } from './world';
-import { applyDmg, applyPeer, applySnap, hostSnap, peerState, smoothRemotes, type HostSnap, type PeerState } from './sync';
+import { applyDmg, applyPeer, applySnap, hostSnap, peerState, smoothRemotes, type Dmg, type HostSnap, type PeerState } from './sync';
+import { DEFAULT_SPEC } from '../data/player';
+import { HIT } from '../data/hit';
 import { BOSSES } from './bosses';
 import type { Boss, World } from './types';
 
@@ -106,4 +108,31 @@ test('시계: 조금 차이는 그대로, 많이 차이 나면 방장 시각으�
   expect(f.t).toBe(10);
   applySnap(f, s(11));
   expect(f.t).toBe(11);
+});
+
+test('손님의 심판의 일격: 장판은 방장에게 ghost 로, 피해·기절은 dmg 사건으로 방장 보스에', () => {
+  const g = createWorld(1, 2, dummy(), { specs: [DEFAULT_SPEC, { ...DEFAULT_SPEC, r: { kind: 'leap', dmg: 300, cd: 45, mana: 0, range: 450, r: 180, stun: 1.5, speed: 1200 } }] });
+  g.follower = true;
+  const h = createWorld(1, 2, dummy()), b = h.bosses[0], me = g.players[1];
+  me.x = g.bosses[0].x; me.y = g.bosses[0].y + 300;
+  const sent = new WeakSet<object>(), zones: unknown[] = [], dmg: Dmg[] = [];
+  for (let i = 0; i < 24; i++) { // 실제처럼 4조각(15Hz)마다 보냄: 0.1초 장판도 한 번은 실림
+    const ev = step(g, DT, [{ id: 1, mx: 0, my: 0, ...(i === 0 ? { cast: 'r' as const, aim: { x: 0, y: -250 } } : {}) }], idle);
+    dmg.push(...ev.filter((e): e is Dmg => e.type === 'dmg'));
+    if (i % 4 === 3) zones.push(...peerState(g, 1, sent, []).zones);
+  }
+  expect(zones.some(z => (z as { stun?: number }).stun === 1.5)).toBe(true);
+  const st = peerState(g, 1, sent, dmg);
+  applyPeer(h, 1, wire(st), true);
+  expect(b.hp).toBe(700);
+  expect(b.stunUntil).toBeCloseTo(h.t + 1.5);
+});
+
+test('즉사 장판은 방장 → 손님 통신을 거쳐도 즉사', () => {
+  const f = follower(), me = f.players[1];
+  const s: HostSnap = { t: f.t, fogUntil: 0, bosses: f.bosses, adds: [], bullets: [],
+    hazards: [{ id: 77, shape: { k: 'circle', x: me.x, y: me.y, r: 50 }, warnUntil: 0, activeUntil: 1, dmg: HIT.lethal }] };
+  applySnap(f, wire(s));
+  step(f, DT, [{ id: 1, mx: 0, my: 0 }], idle);
+  expect(me.alive).toBe(false);
 });

@@ -44,7 +44,7 @@ test('배우지 않은 스킬은 없음, 마나에 기본값, 수문장 Q 강타
   expect(p.e).toBeUndefined();
   expect([p.q.kind, p.w?.kind, p.passive]).toEqual(['wave', 'dash', { kind: 'tough', mul: 0.9 }]);
   expect(p.maxMana).toBe(60 + 10 * 12);
-  expect(p.manaRegen).toBeCloseTo(6 + 10 * 0.04);
+  expect(p.manaRegen).toBeCloseTo(10 + 10 * 0.04);
   expect(p.armor).toBeCloseTo(12 * 0.15);
 });
 
