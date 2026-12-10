@@ -10,6 +10,7 @@ export interface Hazard {
   id: number; shape: Shape; warnUntil: number; activeUntil: number; dmg: number;
   tick?: number; slow?: number; hit: Set<number>; lastTick: Map<number, number>;
   byPlayer?: boolean; // 내 스킬 장판: 보스·졸개만 때림 (hit·lastTick 키는 그 id)
+  stun?: number;      // 내 장판이 보스를 맞히면 이 초만큼 기절 (심판의 일격)
   pull?: number;      // 원 안에 있으면 가운데로 초당 이만큼 끌림 (모래 늪)
   chase?: number;     // 원이 가장 가까운 산 사람 쪽으로 초당 이만큼 움직임 (회오리)
   ink?: number;       // 한 번 맞으면 이 초만큼 내 둘레만 보임 (먹물)
@@ -20,12 +21,8 @@ export interface Player {
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
   dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
   shieldUntil: number; rageUntil: number; items: Slot[];
-  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean }; // 방패 돌진·뒤로 뛰기 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤
+  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean; land?: { dmg: number; r: number; stun: number } }; // 돌진·뒤로 뛰기·도약 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤, land = 끝난 자리에 원 피해(도약)
   mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
-  guard?: { until: number; mul: number };   // 방패 막기: 받는 피해 × mul
-  counter?: { until: number; dmg: number; range: number };  // 반격 자세: 첫 피해 0 + 반격
-  wall?: { until: number; mul: number; dmg: number; r: number; per: number; taken: number }; // 철벽: taken = 막은 피해
-  hasteUntil: number; hasteMul: number;      // 바람 걸음
   stacks: number; stackUntil: number;        // 점성술사 쌓기
   inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
   cleanUntil: number;                        // 정화 물약: 이때까지 느림·끌림 안 받음
@@ -71,17 +68,15 @@ export type SkillLevels = { q: number; w: number; e: number; r: number };
 /** 레벨·능력치를 반영한 최종 스킬 값. dmg 는 이미 레벨·주 능력치 반영, cd 는 민첩 반영 */
 export type SkillSpec = { cd: number; mana: number } & (
   | { kind: 'shot'; dmg: number; range: number; speed: number; pierce: boolean }        // Q 별똥·관통
-  | { kind: 'dash'; dmg: number; dist: number; speed: number; stun: number }            // Q 방패 돌진
-  | { kind: 'guard'; time: number; mul: number }                                        // 방패 막기: time 동안 받는 피해 × mul
-  | { kind: 'counter'; dmg: number; time: number; range: number }                       // 반격 자세: time 안 첫 피해 0, 가장 가까운 적에 dmg
-  | { kind: 'wall'; dmg: number; time: number; mul: number; blastR: number; blastPer: number } // 철벽: 끝날 때 dmg + 막은 피해 × blastPer
-  | { kind: 'zone'; dmg: number; shape: 'tri' | 'circle'; size: number; time: number; tick: number; range: number } // 성좌·화살비
+  | { kind: 'wave'; dmg: number; len: number; w: number }                               // 방패 강타(Q)·대지 가르기: 겨눈 쪽 사각형 한 번
+  | { kind: 'dash'; dmg: number; dist: number; speed: number; stun: number }            // 방패 돌진: 처음 닿은 적 기절
+  | { kind: 'leap'; dmg: number; range: number; r: number; stun: number; speed: number } // 심판의 일격: 겨눈 자리로 뛰어 원 피해 + 기절
+  | { kind: 'blink'; dist: number; time: number }                                       // 별걸음: 겨눈 쪽 순간이동 + time 초 무적
+  | { kind: 'zone'; dmg: number; shape: 'tri' | 'circle'; size: number; time: number; tick?: number; range: number } // 성좌·화살비, tick 없으면 한 번(폭발 화살)
   | { kind: 'meteors'; dmg: number; count: number; over: number; spread: number; r: number; range: number } // 유성우
-  | { kind: 'invuln'; time: number }                                                    // 별의 장막
-  | { kind: 'haste'; time: number; mul: number }                                        // 바람 걸음
   | { kind: 'backshot'; dmg: number; dist: number; speed: number; arrows: number; spread: number; range: number }); // 뒤로 뛰며 쏘기
-export type QSpec = Extract<SkillSpec, { kind: 'shot' | 'dash' }>; // Q 는 쏘기·돌진만
-export type Passive = { kind: 'stack'; per: number; max: number; keep: number } | { kind: 'moveCd'; mul: number } | { kind: 'none' };
+export type QSpec = Extract<SkillSpec, { kind: 'shot' | 'wave' }>; // Q 는 쏘기·강타만
+export type Passive = { kind: 'stack'; per: number; max: number; keep: number } | { kind: 'moveCd'; mul: number } | { kind: 'tough'; mul: number } | { kind: 'none' }; // tough = 받는 피해 × mul
 export interface PlayerSpec {
   maxHp: number; hpRegen: number; maxMana: number; manaRegen: number; armor: number; speed: number;
   q: QSpec; w?: SkillSpec; e?: SkillSpec; r?: SkillSpec; passive: Passive; // 배우지 않은 스킬은 없음

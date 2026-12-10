@@ -80,7 +80,7 @@ export class Drawer {
     }
     for (const p of w.players) {
       const boss = w.bosses[0], gy = p.y + PLAYER.r;
-      const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
+      const buffed = w.t < p.shieldUntil; // 보호막 물약·별걸음
       if (this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
         g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
         if (p.id === me) g.lineStyle(2, 0xffffff, w.t < p.invulnUntil ? 0.25 : 0.55).strokeEllipse(p.x, gy - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);

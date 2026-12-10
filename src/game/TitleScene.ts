@@ -36,7 +36,7 @@ export class TitleScene extends Phaser.Scene {
       const def = CHARS[c], x = CARD_X[i];
       panel(this, x - CARD_W / 2, CARD_Y, CARD_W, CARD_H);
       label(this, x, CARD_Y + 196, def.name, 24).setOrigin(0.5);
-      label(this, x, CARD_Y + 232, `${MAIN[def.main]} · ${def.tier} · ${def.q.name}`, 16, COLOR.muted).setOrigin(0.5);
+      label(this, x, CARD_Y + 232, MAIN[def.main], 16, COLOR.muted).setOrigin(0.5); // 초반·후반은 해 보며 느끼게 (6a)
       this.add.zone(x, CARD_Y + CARD_H / 2, CARD_W, CARD_H).setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.char = c; paint(); });
     });
     const paint = () => {

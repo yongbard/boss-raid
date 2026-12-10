@@ -21,9 +21,9 @@ export const reach = (s: SkillSpec): number => {
   return o.range ?? o.dist ?? o.len ?? 0;
 };
 /** 자리에 떨어지는 스킬(나머지는 방향) */
-export const isPoint = (s: SkillSpec): boolean => s.kind === 'zone' || s.kind === 'meteors';
+export const isPoint = (s: SkillSpec): boolean => s.kind === 'zone' || s.kind === 'meteors' || s.kind === 'leap';
 /** 자리 스킬의 둥근 범위 반지름 (미리보기), 방향 스킬은 0 */
-export const areaR = (s: SkillSpec): number => s.kind === 'zone' ? s.size : s.kind === 'meteors' ? s.spread + s.r : 0;
+export const areaR = (s: SkillSpec): number => s.kind === 'zone' ? s.size : s.kind === 'meteors' ? s.spread + s.r : s.kind === 'leap' ? s.r : 0;
 
 /** 겨눈 자리(세계 좌표). 돌진은 자동일 때 거리와 상관없이 가장 가까운 적 */
 export function aimAt(w: World, p: Player, s: SkillSpec, aim?: { x: number; y: number }): { x: number; y: number } {

@@ -25,7 +25,7 @@ export function specOf(c: CharDef, s: Stats, lv: SkillLevels, m: EquipMods = {})
   return {
     maxHp: STAT.hpBase + s.str * STAT.hpPerStr + (m.hp ?? 0), hpRegen: s.str * STAT.regenPerStr + (m.regen ?? 0),
     maxMana: STAT.manaBase + s.int * STAT.manaPerInt, manaRegen: STAT.manaRegenBase + s.int * STAT.manaRegenPerInt + (m.manaRegen ?? 0),
-    armor: s.agi * STAT.armorPerAgi + c.armorBonus + (m.armor ?? 0), speed: PLAYER.speed * (1 + (m.speed ?? 0)),
+    armor: s.agi * STAT.armorPerAgi + (m.armor ?? 0), speed: PLAYER.speed * (1 + (m.speed ?? 0)),
     passive: c.passive, pullImmune: c.pullImmune, dodge: m.dodge || undefined,
     q: skillOf(c, c.q, lv.q, s, m) as QSpec, w: skillOf(c, c.w, lv.w, s, m), e: skillOf(c, c.e, lv.e, s, m), r: skillOf(c, c.r, lv.r, s, m),
   };
