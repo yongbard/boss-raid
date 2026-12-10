@@ -116,7 +116,8 @@ export class ArenaScene extends Phaser.Scene {
         : boss.think;
     this.drawer = new Drawer(this, id, charsOf(data));
     const char = CHARS[charsOf(data)[Math.max(0, this.me)]];
-    this.controls = this.me >= 0 ? new Controls(this, { q: char.q.name, w: char.w.name, e: char.e.name, r: char.r.name }) : undefined;
+    this.controls = this.me >= 0 ? new Controls(this, { q: char.q.name, w: char.w.name, e: char.e.name, r: char.r.name },
+      k => this.w.players[this.me]?.spec[k], () => this.w.players[this.me]) : undefined;
     // 위 HUD (설계 4.2): 왼쪽 위 초상화·체력·마나·Lv·♥, 가운데 보스 이름 → 체력바 → 분노. 보스 그림에 이름이 가리지 않게 바 위에 이름
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
     if (this.me >= 0) portrait(this, 58, 56, char.id, char.name[0], 84);
@@ -168,7 +169,8 @@ export class ArenaScene extends Phaser.Scene {
         const s = me.spec[k];
         return s ? { learned: true, cd: left(me.cds[k], s.cd), noMana: me.mana < s.mana } : { learned: false, cd: 0, noMana: false };
       };
-      this.controls.draw(me.items, left(me.nextShotAt, me.spec.q.cd), { w: view('w'), e: view('e'), r: view('r') });
+      const q = { learned: true, cd: left(me.nextShotAt, me.spec.q.cd), noMana: me.mana < me.spec.q.mana };
+      this.controls.draw(me.items, { q, w: view('w'), e: view('e'), r: view('r') });
     }
     this.drawHud();
     if (this.w.result !== 'playing' && !this.ended) this.showResult();

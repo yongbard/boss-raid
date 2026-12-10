@@ -1,9 +1,12 @@
-// 조작: 조이스틱(떠다님 = 왼쪽 절반 아무 곳, 고정 = 왼쪽 아래 한 곳. stick.ts), 오른쪽 아래 = Q 버튼(누르는 동안) + W·E·R(한 번 누르기), 그 위 = 아이템 4칸.
-// PC 는 방향키 이동 + Q(누르는 동안)·스페이스 + W·E·R + 1 ~ 4. W 가 위쪽 이동과 겹쳐서 WASD 는 쓰지 않는다
+// 조작: 조이스틱(떠다님 = 왼쪽 절반 아무 곳, 고정 = 왼쪽 아래 한 곳. stick.ts), 오른쪽 아래 = Q·W·E·R 버튼, 그 위 = 아이템 4칸.
+// 스킬 버튼은 놓을 때 한 번: 톡 = 가장 가까운 적, 끌기 = 실제조준이면 끈 쪽(바닥에 미리보기), 끌었다 버튼으로 돌아오면 취소 (drag.ts)
+// PC 는 방향키 이동 + Q·스페이스·W·E·R(누를 때 한 번, 실제조준이면 마우스 쪽) + 1 ~ 4. W 가 위쪽 이동과 겹쳐서 WASD 는 쓰지 않는다
 import Phaser from 'phaser';
-import type { PlayerInput, SkillKey, Slot } from '../core/types';
+import type { Aim, CastKey, PlayerInput, SkillKey, SkillSpec, Slot } from '../core/types';
+import { areaR, isPoint, reach } from '../core/aim';
+import { cancelled, dragAim } from './drag';
 import { SHOP } from '../data/items';
-import { stickMode, uiAlpha } from './settings';
+import { aimMode, stickMode, uiAlpha } from './settings';
 import { STICK_HOME, STICK_R, stickStart } from './stick';
 import { label } from './ui';
 
@@ -12,6 +15,8 @@ const SKILL_BTN: Record<SkillKey, { x: number; y: number; r: number }> = {
   w: { x: 985, y: 640, r: 44 }, e: { x: 1015, y: 520, r: 44 }, r: { x: 1115, y: 455, r: 44 },
 };
 const SKILL_KEYS: SkillKey[] = ['w', 'e', 'r'];
+const CAST_BTN: Record<CastKey, { x: number; y: number; r: number }> = { q: BTN, ...SKILL_BTN };
+const HIT_R: Record<CastKey, number> = { q: 1.3, w: 1.15, e: 1.15, r: 1.15 }; // 버튼보다 조금 넓게 눌림
 // 아래 가운데는 보스전 시작 때 내 캐릭터가 서는 곳이라 오른쪽 스킬 버튼 위에 둔다
 const ITEM_BTN = [0, 1, 2, 3].map(i => ({ x: 1020 + 75 * i, y: 375, r: 30 }));
 
@@ -22,9 +27,11 @@ export class Controls {
   private stickId = -1;
   private stickBase = { x: 0, y: 0 };
   private stick = { x: 0, y: 0 };
-  private attackId = -1;
+  private press?: { id: number; key: CastKey; x: number; y: number; dragged: boolean }; // 누르고 있는 스킬 버튼, x·y = 지금 손가락
   private item?: number;     // 다음 read() 한 번만 돌려줌
-  private cast?: SkillKey;   // 다음 read() 한 번만 돌려줌
+  private cast?: CastKey;    // 다음 read() 한 번만 돌려줌
+  private aim?: Aim;
+  private aimG: Phaser.GameObjects.Graphics; // 끄는 동안 바닥 미리보기 (세계 좌표)
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
   private gfx: Phaser.GameObjects.Graphics;
   private body!: Phaser.GameObjects.Image;
@@ -33,11 +40,13 @@ export class Controls {
   private texts: Phaser.GameObjects.Text[] = [];
   private blocked = false; // 일시정지 메뉴가 열려 있는 동안
 
-  /** names: 버튼 안에 쓸 기술 이름 (Q 는 한 줄, W·E·R 은 띄어쓰기에서 두 줄) */
-  constructor(private scene: Phaser.Scene, names: Record<'q' | SkillKey, string>) {
+  /** names: 버튼 안에 쓸 기술 이름 (Q 는 한 줄, W·E·R 은 띄어쓰기에서 두 줄). spec·me: 조준 거리·미리보기에 쓸 내 스킬과 내 자리 */
+  constructor(private scene: Phaser.Scene, names: Record<CastKey, string>,
+    private spec: (k: CastKey) => SkillSpec | undefined, private me: () => { x: number; y: number } | undefined) {
     this.keys = scene.input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,SPACE,Q,W,E,R,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
     this.drawStatic(scene);
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
+    this.aimG = scene.add.graphics().setDepth(7);
     const text = (x: number, y: number, s: string, size: number) => {
       const t = label(scene, x, y, s, size, '#ffffff').setOrigin(0.5).setDepth(101);
       this.texts.push(t);
@@ -52,30 +61,40 @@ export class Controls {
     }
     this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18));
     ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
-    for (const k of SKILL_KEYS) this.keys[k.toUpperCase()].on('down', () => { this.cast = k; });
+    for (const [key, k] of [['Q', 'q'], ['SPACE', 'q'], ['W', 'w'], ['E', 'e'], ['R', 'r']] as [string, CastKey][])
+      this.keys[key].on('down', () => { if (!this.blocked) { this.cast = k; this.aim = this.mouseAim(); } });
     this.setAlpha(uiAlpha()); // 고른 진하기. 버튼이 투기장을 가리지 않게
 
     // 버튼(일시정지·결과)을 누른 손가락은 조작으로 치지 않는다. 메뉴를 닫는 누름도 이 뒤에 와서 blocked 만으로는 못 막음
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.blocked || over.length) return;
       const it = ITEM_BTN.findIndex(b => Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2);
-      const sk = SKILL_KEYS.find(k => Math.hypot(p.x - SKILL_BTN[k].x, p.y - SKILL_BTN[k].y) <= SKILL_BTN[k].r * 1.15);
+      const sk = (['q', ...SKILL_KEYS] as CastKey[]).find(k => Math.hypot(p.x - CAST_BTN[k].x, p.y - CAST_BTN[k].y) <= CAST_BTN[k].r * HIT_R[k]);
       if (it >= 0) this.item = it;
-      else if (sk) this.cast = sk;
-      else if (Math.hypot(p.x - BTN.x, p.y - BTN.y) <= BTN.r * 1.3) this.attackId = p.id;
+      else if (sk) { if (!this.press) this.press = { id: p.id, key: sk, x: p.x, y: p.y, dragged: false }; }
       else if (this.stickId < 0) {
         const base = stickStart(stickMode(), p.x, p.y);
         if (base) { this.stickId = p.id; this.stickBase = base; this.stick = { x: 0, y: 0 }; }
       }
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const pr = this.press;
+      if (pr && p.id === pr.id) {
+        pr.x = p.x; pr.y = p.y;
+        if (dragAim(p.x - CAST_BTN[pr.key].x, p.y - CAST_BTN[pr.key].y, CAST_BTN[pr.key].r)) pr.dragged = true;
+      }
       if (p.id !== this.stickId) return;
       const dx = p.x - this.stickBase.x, dy = p.y - this.stickBase.y, d = Math.hypot(dx, dy), k = d > STICK_R ? STICK_R / d : 1;
       this.stick = { x: (dx * k) / STICK_R, y: (dy * k) / STICK_R };
     });
     const up = (p: Phaser.Input.Pointer) => {
       if (p.id === this.stickId) { this.stickId = -1; this.stick = { x: 0, y: 0 }; }
-      if (p.id === this.attackId) this.attackId = -1;
+      const pr = this.press;
+      if (pr && p.id === pr.id) {
+        this.press = undefined;
+        const b = CAST_BTN[pr.key];
+        if (!cancelled(p.x, p.y, b, pr.dragged)) { this.cast = pr.key; this.aim = this.dragTo(pr.key, p.x - b.x, p.y - b.y); }
+      }
     };
     scene.input.on('pointerup', up);
     scene.input.on('pointerupoutside', up);
@@ -89,7 +108,23 @@ export class Controls {
     });
   }
 
-  releaseAll() { this.stickId = -1; this.attackId = -1; this.stick = { x: 0, y: 0 }; }
+  releaseAll() { this.stickId = -1; this.press = undefined; this.stick = { x: 0, y: 0 }; }
+
+  /** 실제조준에서 끈 만큼의 겨눔 (내 자리 기준). 자동이거나 톡이면 없음 = 가장 가까운 적 */
+  private dragTo(k: CastKey, dx: number, dy: number): Aim | undefined {
+    const d = dragAim(dx, dy, CAST_BTN[k].r), s = this.spec(k);
+    if (aimMode() !== 'manual' || !d || !s) return undefined;
+    const len = isPoint(s) ? Math.max(1, d.k * reach(s)) : reach(s);
+    return { x: d.x * len, y: d.y * len };
+  }
+
+  /** PC 실제조준: 마우스 자리 - 내 자리 */
+  private mouseAim(): Aim | undefined {
+    const m = this.me();
+    if (aimMode() !== 'manual' || !m) return undefined;
+    const ptr = this.scene.input.activePointer, wp = this.scene.cameras.main.getWorldPoint(ptr.x, ptr.y);
+    return { x: wp.x - m.x, y: wp.y - m.y };
+  }
 
   /** 버튼 진하기 (일시정지 메뉴에서 바꾸면 바로) */
   setAlpha(a: number) { for (const o of [this.body, this.ghost, this.gfx, ...this.texts]) o.setAlpha(a); }
@@ -101,12 +136,10 @@ export class Controls {
     const k = this.keys;
     const kx = (k.RIGHT.isDown ? 1 : 0) - (k.LEFT.isDown ? 1 : 0);
     const ky = (k.DOWN.isDown ? 1 : 0) - (k.UP.isDown ? 1 : 0);
-    const { item, cast } = this;
-    this.item = undefined;
-    this.cast = undefined;
+    const { item, cast, aim } = this;
+    this.item = undefined; this.cast = undefined; this.aim = undefined;
     if (this.blocked) return { id, mx: 0, my: 0 };
-    const q = this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown;
-    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, cast: cast ?? (q ? 'q' : undefined), item };
+    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, cast, aim, item };
   }
 
   /** 바뀌지 않는 것(버튼 몸체·손 뗐을 때 조이스틱)은 그림으로 한 번 구워 둔다. Phaser 는 Graphics 를 매 프레임 다시 그려서 원·테두리를 그대로 두면 1.5ms 더 듦 (?perf=1, PC) */
@@ -135,9 +168,10 @@ export class Controls {
         .fillStyle(0xc9a35a, 0.22).fillCircle(R, R, 36));
   }
 
-  /** qCd: Q 남은 대기 비율 0 ~ 1. 대기는 어두운 부채꼴, 마나 부족은 파랗게, 안 배운 스킬·빈 아이템 칸은 어둡게 덮음 */
-  draw(items: Slot[], qCd: number, skills: Record<SkillKey, SkillView>) {
+  /** 대기는 어두운 부채꼴, 마나 부족은 파랗게, 안 배운 스킬·빈 아이템 칸은 어둡게 덮음. 끄는 중이면 바닥에 미리보기 */
+  draw(items: Slot[], skills: Record<CastKey, SkillView>) {
     const g = this.gfx.clear();
+    this.preview();
     this.ghost.setVisible(this.stickId < 0);
     if (this.stickId >= 0) {
       g.fillStyle(0xffffff, 0.12).fillCircle(this.stickBase.x, this.stickBase.y, STICK_R);
@@ -148,10 +182,9 @@ export class Controls {
         .arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).closePath().fillPath();
     };
     const dim = (b: { x: number; y: number; r: number }, a: number) => g.fillStyle(0x000000, a).fillCircle(b.x, b.y, b.r + 2);
-    if (this.attackId >= 0) g.fillStyle(0xffffff, 0.18).fillCircle(BTN.x, BTN.y, BTN.r);
-    pie(BTN, qCd);
-    for (const k of SKILL_KEYS) {
-      const b = SKILL_BTN[k], s = skills[k];
+    if (this.press) { const b = CAST_BTN[this.press.key]; g.fillStyle(0xffffff, 0.18).fillCircle(b.x, b.y, b.r); }
+    for (const k of ['q', ...SKILL_KEYS] as CastKey[]) {
+      const b = CAST_BTN[k], s = skills[k];
       if (!s.learned) dim(b, 0.6);
       else if (s.noMana) g.fillStyle(0x2a5ad0, 0.5).fillCircle(b.x, b.y, b.r);
       if (s.learned) pie(b, s.cd);
@@ -161,5 +194,16 @@ export class Controls {
       if (!s) dim(b, 0.5);
       this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n×${s.n}` : `${i + 1}`);
     });
+  }
+
+  /** 실제조준으로 끄는 동안: 방향 스킬은 내 자리에서 닿는 데까지 띠, 자리 스킬은 떨어질 원 */
+  private preview() {
+    const g = this.aimG.clear(), pr = this.press, m = this.me();
+    if (!pr || !pr.dragged || !m) return;
+    const b = CAST_BTN[pr.key], aim = this.dragTo(pr.key, pr.x - b.x, pr.y - b.y), s = this.spec(pr.key);
+    if (!aim || !s) return;
+    const tx = m.x + aim.x, ty = m.y + aim.y;
+    if (isPoint(s)) g.fillStyle(0xffffff, 0.15).fillCircle(tx, ty, areaR(s)).lineStyle(3, 0xffffff, 0.8).strokeCircle(tx, ty, areaR(s));
+    else g.lineStyle(s.kind === 'wave' ? s.w : 14, 0xffffff, 0.18).lineBetween(m.x, m.y, tx, ty).lineStyle(2, 0xffffff, 0.8).lineBetween(m.x, m.y, tx, ty);
   }
 }

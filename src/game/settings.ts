@@ -34,3 +34,15 @@ export function prevUiAlpha(): number {
   try { localStorage.setItem(KEY, String(v)); } catch { /* 이번 판만 적용 안 됨 */ }
   return v;
 }
+
+export type AimMode = 'auto' | 'manual';
+const AIM_KEY = 'boss-raid-aim';
+
+/** 조준: 자동(기본, 가장 가까운 적) / 실제(버튼을 끈 쪽, PC 는 마우스 쪽) */
+export function aimMode(): AimMode {
+  try { return localStorage.getItem(AIM_KEY) === 'manual' ? 'manual' : 'auto'; } catch { return 'auto'; }
+}
+
+export function setAimMode(m: AimMode): void {
+  try { localStorage.setItem(AIM_KEY, m); } catch { /* 이번 판만 적용 안 됨 */ }
+}
