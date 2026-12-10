@@ -158,7 +158,7 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
       p.dash = { dx: -Math.cos(a), dy: -Math.sin(a), left: s.dist, speed: s.speed, dmg: 0, stun: 0, noHit: true };
       for (let i = 0; i < s.arrows; i++) {
         const b = a + (i - (s.arrows - 1) / 2) * s.spread;
-        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * power(w, p), until: w.t + s.range / s.speed });
+        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * power(w, p), until: w.t + s.range / s.speed, by: p.id });
       }
       return true;
     }
@@ -174,7 +174,7 @@ function castQ(w: World, p: Player, moving: boolean) {
   const a = Math.atan2(best.y - p.y, best.x - p.x);
   if (q.kind === 'shot')
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
-      dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined });
+      dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id });
   else p.dash = { dx: Math.cos(a), dy: Math.sin(a), left: q.dist, speed: q.speed, dmg: q.dmg * power(w, p), stun: q.stun };
   const pv = p.spec.passive;
   p.nextShotAt = w.t + q.cd * (moving && pv.kind === 'moveCd' ? pv.mul : 1); // 궁수: 움직이며 쏘면 빨리

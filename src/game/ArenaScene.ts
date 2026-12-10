@@ -56,10 +56,14 @@ export class ArenaScene extends Phaser.Scene {
 
   constructor() { super('arena'); }
 
-  /** 이 판 사람들의 캐릭터와 보스의 그림. 없으면 도형으로 그린다 */
+  /** 이 판 사람들의 캐릭터·탄, 보스와 그 졸개·탄의 그림. 없으면 도형으로 그린다 */
   preload() {
     const data = this.scene.settings.data as Data;
-    loadArt(this, [...new Set(charsOf(data)), bossIdOf(data)]);
+    const chars = charsOf(data), boss = bossIdOf(data);
+    loadArt(this, [...new Set(chars), boss, ...(boss === 'mushroom' ? ['minion'] : boss === 'queen' ? ['beetle'] : [])]);
+    // 탄 그림: 궁수 화살, 점성술사 별똥 (없으면 점으로)
+    if (chars.includes('archer') && !this.textures.exists('arrow')) this.load.image('arrow', 'art/arrow.png');
+    if (chars.includes('astro') && !this.textures.exists('star')) this.load.image('star', 'art/star.png');
   }
 
   create(data: Data) {

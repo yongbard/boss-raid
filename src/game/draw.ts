@@ -10,7 +10,7 @@ import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 
-const POOL = 400;
+const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
 type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look };
 const C = {
@@ -22,6 +22,7 @@ export class Drawer {
   private g: Phaser.GameObjects.Graphics;
   private fog: Phaser.GameObjects.Graphics;
   private bullets: Phaser.GameObjects.Image[] = [];
+  private shots: Phaser.GameObjects.Image[] = [];
   private top: Phaser.GameObjects.Graphics;
   private puppets = new Map<string, Puppet>();
   private water: boolean;
@@ -40,6 +41,7 @@ export class Drawer {
     this.top = scene.add.graphics().setDepth(6); // 장판 테두리: 키 큰 그림이 뒤쪽 장판을 가리지 않게 그림 위에
     this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍·먹물: 탄·장판 위, 화면 버튼 아래
     for (let i = 0; i < POOL; i++) this.bullets.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
+    for (let i = 0; i < SHOT_POOL; i++) this.shots.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
   }
 
   draw(w: World, me: number) {
@@ -50,17 +52,20 @@ export class Drawer {
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
     for (const a of w.adds) {
       if (a.trap !== undefined) { g.fillStyle(C.bubble, 0.35).fillCircle(a.x, a.y, a.r).lineStyle(3, C.bubble, 0.9).strokeCircle(a.x, a.y, a.r); continue; } // 물방울 감옥
-      if (!a.decoy) { g.fillStyle(C.add, 1).fillCircle(a.x, a.y, a.r); continue; }
-      // 신기루 가짜: 진짜와 똑같이 (체력 막대도 진짜 비율)
-      g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
-      g.fillStyle(0x000000, 0.6).fillRect(a.x - a.r, a.y - a.r - 18, a.r * 2, 8);
-      g.fillStyle(0xd04a3a, 1).fillRect(a.x - a.r, a.y - a.r - 18, a.r * 2 * ratio, 8);
+      // 꼬마 버섯, 또는 신기루 가짜: 진짜와 똑같이 (보스 그림, 진짜가 공격하면 같이, 체력 막대도 진짜 비율)
+      const face = this.faceNear(w, a.x, a.y);
+      const m = this.puppet('a' + a.id, a.decoy ? this.boss : 'minion', w, a.x, a.y, a.decoy ? real?.nextPatternAt ?? 0 : 0, 0.6, face, face, true);
+      if (m) g.fillStyle(0x000000, 0.32).fillEllipse(a.x, a.y, a.r * 2, a.r * 0.75);
+      else if (!a.decoy) g.fillStyle(C.add, 1).fillCircle(a.x, a.y, a.r);
+      else g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
+      if (!a.decoy) continue;
+      const barY = m ? a.y - m.frameHeight * m.originY - 10 : a.y - a.r - 18;
+      g.fillStyle(0x000000, 0.6).fillRect(a.x - a.r, barY, a.r * 2, 8);
+      g.fillStyle(0xd04a3a, 1).fillRect(a.x - a.r, barY, a.r * 2 * ratio, 8);
     }
     for (const b of w.bosses) {
       if (hidden(w, b)) continue; // 땅속
-      // 돌진 중이면 돌진 쪽, 아니면 가장 가까운 산 사람 쪽을 본다
-      const near = w.players.filter(p => p.alive).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y))[0];
-      const face = b.charge ? { x: b.charge.vx, y: b.charge.vy } : near ? { x: near.x - b.x, y: near.y - b.y } : { x: 0, y: 1 };
+      const face = b.charge ? { x: b.charge.vx, y: b.charge.vy } : this.faceNear(w, b.x, b.y); // 돌진 중이면 돌진 쪽
       const m = this.puppet('b' + b.id, this.boss, w, b.x, b.y, b.nextPatternAt, 0.6, face, face, true);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(b.x, b.y, b.r * 2, b.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
@@ -81,13 +86,21 @@ export class Drawer {
       if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
       if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeCircle(p.x, p.y, PLAYER.r + 6); // 막기·철벽·반격·장막·보호막 중
     }
-    g.fillStyle(C.shot, 1);
-    for (const s of w.shots) g.fillCircle(s.x, s.y, 5);
-
     let i = 0;
+    for (const s of w.shots) { // 쏜 사람 캐릭터의 탄 그림(점성술사 별똥, 아니면 화살)을 날아가는 쪽으로, 없으면 점
+      const key = this.chars[s.by ?? -1] === 'astro' ? 'star' : 'arrow';
+      if (i < SHOT_POOL && this.scene.textures.exists(key)) this.shots[i++].setTexture(key).setPosition(s.x, s.y).setRotation(Math.atan2(s.vy, s.vx)).setVisible(true);
+      else g.fillStyle(C.shot, 1).fillCircle(s.x, s.y, 5);
+    }
+    for (; i < SHOT_POOL; i++) this.shots[i].setVisible(false);
+
+    i = 0;
+    const beetle = this.boss === 'queen' ? artMeta(this.scene, 'beetle') : undefined; // 모래 여왕 탄 = 풍뎅이 (기어가는 쪽을 봄)
     for (const b of w.bullets) {
       if (!started(w, b) || i >= POOL) continue;
-      this.bullets[i++].setPosition(b.x, b.y).setScale(b.r / 14).setVisible(true);
+      const img = this.bullets[i++].setPosition(b.x, b.y).setVisible(true);
+      if (beetle) img.setTexture('beetle_walk', dir8(b.vx, b.vy) * beetle.anims.walk.frames + Math.floor(w.t * 12) % beetle.anims.walk.frames).setOrigin(beetle.originX, beetle.originY).setScale(1);
+      else img.setScale(b.r / 14);
     }
     for (; i < POOL; i++) this.bullets[i].setVisible(false);
 
@@ -95,6 +108,12 @@ export class Drawer {
     // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
     if (m && w.t < m.inkUntil) f.lineStyle(3000, 0x050c1a, 0.9).strokeCircle(m.x, m.y, DEEP.p2.sight + 1500);
     else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
+  }
+
+  /** 가장 가까운 산 사람 쪽 (없으면 아래) */
+  private faceNear(w: World, x: number, y: number) {
+    const near = w.players.filter(p => p.alive).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+    return near ? { x: near.x - x, y: near.y - y } : { x: 0, y: 1 };
   }
 
   /** name 그림이 있으면 (x, y) 발 자리에 그리고 그 정보를, 없으면 undefined. act 가 바뀌면 공격, cast 가 바뀌면 기술 동작(hold 초), 그동안 aim 쪽, 아니면 face 쪽을 본다 */

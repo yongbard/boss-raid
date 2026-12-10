@@ -127,3 +127,13 @@
   dirs.py --height 112 → src/public/art/{guard 148 × 145, astro 135 × 133, archer 97 × 130}, 셋 합 7.9MB. 8방향 × 36프레임, 캐릭터마다 4 ~ 5분.
 - 게임: src/game/look.ts 에 기술(쿨타임 합이 바뀌면 cast, 도는 동안 공격이 끊지 않음)·쓰러짐(death 한 번 돌고 마지막 프레임). ArenaScene 이 사람 번호마다 캐릭터(같이 하기 = 자리마다 고른 것, 혼자 = 판의 캐릭터)를 불러와 그림. 시험 176개. 크롬에서 수문장 판 시작 → 수문장 그림, 왼쪽 보기 확인.
 - 보기: data/art/{guard, astro}/prev_check.png (src/tools/prev_sheet.py).
+
+## 2026-12-10 11:55 ~ 12:30 5c 보스 나머지 그림 (가지 art-5b)
+
+- 사용자: deep 원화 넣음, star 파일 이름 바꾸기 허락("네") → data/art/star/front.png.
+- TripoSR(격자 384, 텍스처 2048): queen, minion, beetle, deep (각 2분).
+- 새 스크립트: src/tools/blend/queen.py(치마 뼈: 허리 아래 점은 멀수록 치마로, 이동 때 뒤로 끌림), deep.py(촉수 점을 가운데에서 본 정면 각도로 8칸, 뼈가 생긴 칸 0·1·2·3·7, 앞뒤로 1.8배 늘림: 앞모습 한 장이라 옆에서 판처럼 보여서), beetle.py(뼈 없이 오르내림·흔들림, --yaw 60 으로 머리를 정면에). 꼬마 버섯은 mushroom.py 그대로.
+- dirs.py --r: 여왕 75 → 191 × 213, 군주 85 → 210 × 222 (둘 합 12MB), 꼬마 버섯 22 → 53 × 57, 풍뎅이 26 → 52 × 44.
+- 탄: src/tools/shot2d.py → src/public/art/arrow.png(64 × 11, 흰 배경 빼기), star.png(72 × 18, 검은 배경 빛 그림, Gemini 반짝이 표시 잘라냄).
+- 게임: 탄에 쏜 사람 번호(Shot.by)를 붙여 점성술사 탄은 별똥, 아니면 화살을 날아가는 쪽으로. 모래 여왕 탄은 풍뎅이(기어가는 쪽 8방향). 꼬마 버섯·신기루 가짜는 그림(가짜는 진짜가 공격할 때 같이 공격). 판에 필요한 그림만 불러옴(버섯왕 판 = 꼬마 버섯, 여왕 판 = 풍뎅이).
+- 크롬 확인: ?boss=queen&pattern=5 가짜 넷이 같은 그림, &pattern=4 풍뎅이 떼, ?boss=deep 군주, ?boss=mushroom&pattern=3 꼬마 버섯, 화살이 날아가는 쪽으로. 별똥은 점성술사 판에서 아직 못 봄. 시험 176개.
