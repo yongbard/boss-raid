@@ -15,3 +15,15 @@ export function nextUiAlpha(): number {
   try { localStorage.setItem(KEY, String(v)); } catch { /* 이번 판만 적용 안 됨 */ }
   return v;
 }
+
+export type StickMode = 'float' | 'fixed';
+const STICK_KEY = 'boss-raid-stick';
+
+/** 조이스틱: 떠다님(기본, 왼쪽 절반 누른 자리) / 고정(왼쪽 아래 한 곳) */
+export function stickMode(): StickMode {
+  try { return localStorage.getItem(STICK_KEY) === 'fixed' ? 'fixed' : 'float'; } catch { return 'float'; }
+}
+
+export function setStickMode(m: StickMode): void {
+  try { localStorage.setItem(STICK_KEY, m); } catch { /* 이번 판만 적용 안 됨 */ }
+}

@@ -1,12 +1,12 @@
-// 조작: 왼쪽 절반 아무 곳 = 조이스틱, 오른쪽 아래 = Q 버튼(누르는 동안) + W·E·R(한 번 누르기), 그 위 = 아이템 4칸.
+// 조작: 조이스틱(떠다님 = 왼쪽 절반 아무 곳, 고정 = 왼쪽 아래 한 곳. stick.ts), 오른쪽 아래 = Q 버튼(누르는 동안) + W·E·R(한 번 누르기), 그 위 = 아이템 4칸.
 // PC 는 방향키 이동 + Q(누르는 동안)·스페이스 + W·E·R + 1 ~ 4. W 가 위쪽 이동과 겹쳐서 WASD 는 쓰지 않는다
 import Phaser from 'phaser';
 import type { PlayerInput, SkillKey, Slot } from '../core/types';
 import { SHOP } from '../data/items';
-import { uiAlpha } from './settings';
+import { stickMode, uiAlpha } from './settings';
+import { STICK_HOME, STICK_R, stickStart } from './stick';
 import { label } from './ui';
 
-const STICK_R = 90;
 const BTN = { x: 1280 - 140, y: 720 - 130, r: 70 };
 const SKILL_BTN: Record<SkillKey, { x: number; y: number; r: number }> = {
   w: { x: 985, y: 640, r: 44 }, e: { x: 1015, y: 520, r: 44 }, r: { x: 1115, y: 455, r: 44 },
@@ -28,27 +28,35 @@ export class Controls {
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
   private gfx: Phaser.GameObjects.Graphics;
   private itemText: Phaser.GameObjects.Text[];
+  private texts: Phaser.GameObjects.Text[] = [];
+  private blocked = false; // 일시정지 메뉴가 열려 있는 동안
 
   constructor(private scene: Phaser.Scene) {
     this.keys = scene.input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,SPACE,Q,W,E,R,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
-    const alpha = uiAlpha(); // 캠프에서 고른 진하기. 버튼이 투기장을 가리지 않게
-    this.gfx.setAlpha(alpha);
-    const text = (x: number, y: number, s: string, size: number) =>
-      label(scene, x, y, s, size, '#ffffff').setOrigin(0.5).setDepth(101).setAlpha(alpha);
+    const text = (x: number, y: number, s: string, size: number) => {
+      const t = label(scene, x, y, s, size, '#ffffff').setOrigin(0.5).setDepth(101);
+      this.texts.push(t);
+      return t;
+    };
     text(BTN.x, BTN.y, 'Q', 34);
     for (const k of SKILL_KEYS) text(SKILL_BTN[k].x, SKILL_BTN[k].y, k.toUpperCase(), 26);
     this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18));
     ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
     for (const k of SKILL_KEYS) this.keys[k.toUpperCase()].on('down', () => { this.cast = k; });
+    this.setAlpha(uiAlpha()); // 고른 진하기. 버튼이 투기장을 가리지 않게
 
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.blocked) return;
       const it = ITEM_BTN.findIndex(b => Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2);
       const sk = SKILL_KEYS.find(k => Math.hypot(p.x - SKILL_BTN[k].x, p.y - SKILL_BTN[k].y) <= SKILL_BTN[k].r * 1.15);
       if (it >= 0) this.item = it;
       else if (sk) this.cast = sk;
       else if (Math.hypot(p.x - BTN.x, p.y - BTN.y) <= BTN.r * 1.3) this.attackId = p.id;
-      else if (p.x < 640 && this.stickId < 0) { this.stickId = p.id; this.stickBase = { x: p.x, y: p.y }; this.stick = { x: 0, y: 0 }; }
+      else if (this.stickId < 0) {
+        const base = stickStart(stickMode(), p.x, p.y);
+        if (base) { this.stickId = p.id; this.stickBase = base; this.stick = { x: 0, y: 0 }; }
+      }
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (p.id !== this.stickId) return;
@@ -73,6 +81,12 @@ export class Controls {
 
   releaseAll() { this.stickId = -1; this.attackId = -1; this.stick = { x: 0, y: 0 }; }
 
+  /** 버튼 진하기 (일시정지 메뉴에서 바꾸면 바로) */
+  setAlpha(a: number) { this.gfx.setAlpha(a); for (const t of this.texts) t.setAlpha(a); }
+
+  /** 메뉴가 열려 있는 동안: 누름을 무시하고 read() 는 가만히 서 있기 */
+  setBlocked(on: boolean) { this.blocked = on; if (on) this.releaseAll(); }
+
   read(id: number): PlayerInput {
     const k = this.keys;
     const kx = (k.RIGHT.isDown ? 1 : 0) - (k.LEFT.isDown ? 1 : 0);
@@ -80,6 +94,7 @@ export class Controls {
     const { item, cast } = this;
     this.item = undefined;
     this.cast = undefined;
+    if (this.blocked) return { id, mx: 0, my: 0, q: false };
     return { id, mx: kx || this.stick.x, my: ky || this.stick.y, q: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, cast, item };
   }
 
@@ -89,6 +104,9 @@ export class Controls {
     if (this.stickId >= 0) {
       g.fillStyle(0xffffff, 0.12).fillCircle(this.stickBase.x, this.stickBase.y, STICK_R);
       g.fillStyle(0xffffff, 0.35).fillCircle(this.stickBase.x + this.stick.x * STICK_R, this.stickBase.y + this.stick.y * STICK_R, 36);
+    } else { // 손 뗐을 때도 기본 자리에 흐리게: 어디를 누르면 움직이는지
+      g.fillStyle(0x000000, 0.1).fillCircle(STICK_HOME.x, STICK_HOME.y, STICK_R).lineStyle(3, 0xc9a35a, 0.3).strokeCircle(STICK_HOME.x, STICK_HOME.y, STICK_R);
+      g.fillStyle(0xc9a35a, 0.22).fillCircle(STICK_HOME.x, STICK_HOME.y, 36);
     }
     const pie = (b: { x: number; y: number; r: number }, left: number) => {
       if (left > 0) g.fillStyle(0x000000, 0.55).beginPath().moveTo(b.x, b.y)
