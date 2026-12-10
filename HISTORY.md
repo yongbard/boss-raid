@@ -111,3 +111,4 @@
 - 게임: src/game/look.ts(동작 판단 순수 함수, 시험 6개), src/game/art.ts(불러오기), draw.ts 는 ?art 없이 사람(모두 궁수 그림)·보스 그림, 없으면 도형. 스프라이트 깊이 = 아래쪽이 앞, 장판 테두리는 그림 위 층. 보스는 돌진 쪽 또는 가장 가까운 사람 쪽을 봄, 패턴마다 공격 동작. 시험 173개.
 - 버섯왕: 사용자 Gemini 원화 data/art/mushroom/front.png → TripoSR(격자 384, 텍스처 2048, 3분, data/art/mushroom/tsr/0) → src/tools/blend/mushroom.py(뼈 다리·몸·얼굴·갓·팔, 자동 무게 실패 → 가까운 뼈 둘, 갓은 통째로 갓 뼈: 가장자리 늘어남 없앰) 대기 6·돌진 8·공격 6 × 8방향(160장, 1분) → dirs.py --r 70 → src/public/art/mushroom_*.png(187 × 218, 합 5.7MB). 보기 data/art/mushroom/showcase.gif. 크롬 ?boss=mushroom: 사람 쪽 보기, 공격·돌진 동작, 다시 열기 확인. 그림이 없으면 도형(콘솔에 json 읽기 실패 한 줄).
 - 남은 것: 몸통이 늘어나는 곳에 외곽선 껍질의 검은 줄이 조금 보임, 보스 시트가 커서(5.7MB) 폰 첫 불러오기가 느릴 수 있음(5d 에서 색 줄이기), 보스가 위쪽에 있으면 갓이 화면 위에 잘림(카메라는 내 캐릭터를 따라감).
+- push(사용자 "push"): 5a 를 main 에 합쳐 push(43c588e..d5673c3), Actions 성공, 배포된 https://yongbard.github.io/boss-raid/art/mushroom.json 200.
