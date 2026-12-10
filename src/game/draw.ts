@@ -70,14 +70,15 @@ export class Drawer {
     for (const p of w.players) {
       // shortcut: 모든 사람을 궁수 그림으로, 5b 에서 캐릭터별로
       const boss = w.bosses[0], gy = p.y + PLAYER.r;
+      const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
       if (this.puppet('p' + p.id, 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
-        g.fillStyle(0x000000, 0.32).fillEllipse(p.x, p.y + PLAYER.r - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
-        if (p.id === me) g.lineStyle(2, 0xffffff, 0.55).strokeEllipse(p.x, p.y + PLAYER.r - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
+        g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
+        if (p.id === me) g.lineStyle(2, 0xffffff, w.t < p.invulnUntil ? 0.25 : 0.55).strokeEllipse(p.x, gy - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
+        if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeEllipse(p.x, gy - 3, PLAYER.r * 3.2, PLAYER.r * 1.3);
         continue;
       }
       g.fillStyle(!p.alive ? C.dead : p.id === me ? C.me : C.ally, 1).fillCircle(p.x, p.y, PLAYER.r);
       if (p.id === me) g.lineStyle(3, 0xffffff, w.t < p.invulnUntil ? 0.4 : 1).strokeCircle(p.x, p.y, PLAYER.r);
-      const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
       if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeCircle(p.x, p.y, PLAYER.r + 6); // 막기·철벽·반격·장막·보호막 중
     }
     g.fillStyle(C.shot, 1);
