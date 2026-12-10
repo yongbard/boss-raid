@@ -137,3 +137,5 @@
 - 탄: src/tools/shot2d.py → src/public/art/arrow.png(64 × 11, 흰 배경 빼기), star.png(72 × 18, 검은 배경 빛 그림, Gemini 반짝이 표시 잘라냄).
 - 게임: 탄에 쏜 사람 번호(Shot.by)를 붙여 점성술사 탄은 별똥, 아니면 화살을 날아가는 쪽으로. 모래 여왕 탄은 풍뎅이(기어가는 쪽 8방향). 꼬마 버섯·신기루 가짜는 그림(가짜는 진짜가 공격할 때 같이 공격). 판에 필요한 그림만 불러옴(버섯왕 판 = 꼬마 버섯, 여왕 판 = 풍뎅이).
 - 크롬 확인: ?boss=queen&pattern=5 가짜 넷이 같은 그림, &pattern=4 풍뎅이 떼, ?boss=deep 군주, ?boss=mushroom&pattern=3 꼬마 버섯, 화살이 날아가는 쪽으로. 별똥은 점성술사 판에서 아직 못 봄. 시험 176개.
+
+- push(사용자 "push"): 5b·5c 를 main 에 합쳐 push(d5673c3..72c77c0), Actions 성공. 그 뒤 줄 끝(LF)·README Blender 경로 고친 커밋 ff9641a 는 로컬만.
