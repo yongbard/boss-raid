@@ -99,3 +99,15 @@
 - 다듬기(사용자 "부족한 점 보완해서 최고의 결과물"): TripoSR 다시(격자 384, 텍스처 2048 굽기, repos/TripoSR 의 bake_texture.py GPU·CPU 버그 두 줄 고침, 2분) → rig_anim.py 개선: 정면 원화를 앞을 보는 면에 그대로 입힘(가려진 면·가장자리 8px 빼고, 옆·뒤는 AI 색), UV 경계로 갈라진 점 합친 뒤 자동 무게, 망토(초록·몸 뒤)는 망토 뼈로 걸을 때 뒤로 날림, 어깨 망토·두건은 가슴·머리에만, 활은 원화에서 찍은 선으로 찾아 따로 떼어 손 뼈에 단단히(돌리지 않음), 뒤집힌 껍질 외곽선, 뒤에서 오는 빛, 대기 6·걷기 12·활쏘기 6 프레임(몸을 틀어 겨눔), 512px 로 찍어 키 112 시트(78 × 112, 24줄 × 12칸). 발 자리(바닥 중심)를 카메라에서 계산해 그림 기준점으로(json originX·originY), 게임에 발밑 그림자.
 - 보기용: src/tools/showcase.py → data/art/archer/showcase.gif (게임 시트·규칙 그대로 원을 따라 걷기 → 숨쉬기 → 보스 쪽으로 쏘기). 확인용 src/tools/check.py.
 - 남은 것: 쏠 때 활 끝 조각이 조금 떠 보임(얇은 활이 AI 모델에서 조각남), 쏠 때 오른쪽 망토 자락이 조금 늘어남, 폰(가로 844 × 390)에서는 키 약 60px 로 작음.
+
+## 2026-12-10 궁수 시험 다듬기 (가지 spike/art-archer)
+- 사용자 "너무 빨빨거림": 활쏘기를 쏠 때마다(0.33초) 처음부터 하던 것 → 계속 쏘면 이어서 0.6초 한 번(dea342b). 화면 240Hz·세계 60Hz 라 세계가 안 움직인 장면을 멈춤으로 봐서 걷기·대기가 깜빡이던 것 → 세계가 움직였을 때만 판단(f21dfda).
+- 사용자 "역동적으로": 걷기를 달리기처럼(다리 38도·무릎 62도·숙임 14도·오르내림 0.06·망토 26도) 다시 찍음(45초, data/art/archer/anim3), 시트 92 × 112(d43bad4). 비교 data/art/archer/walk3_d0123.png.
+
+## 2026-12-10 5단계 그림 설계·5a (가지 art-5a, spike/art-archer 끝에서)
+- 설계 docs/2026-12-10-art-design.md (사용자: 범위 "다 바꾸는 것", 방법 1 = 모양 있는 것은 모두 3D 8방향, 경고 표시만 코드). 계획 docs/2026-12-10-phase5a-plan.md.
+- Blender 스크립트 나눔: src/tools/rig_anim.py → src/tools/blend/common.py(불러오기·원화 입히기·소품 떼기·살 붙이기·외곽선·찍기, camera.json 에 ppu·radius, 넓은 모델이면 ortho 넓힘) + human.py. 나누기 전후 궁수 192장 픽셀 차이 0 (data/art/archer/anim3 vs anim4, 살 붙이기 옮긴 뒤 미리보기 72장 anim5 도 차이 0). sheet.py·render8.py 는 archive/tools/.
+- 시트를 동작마다 한 장(src/tools/dirs.py, 폰 텍스처 4096 넘으면 멈춤, --r 판정 반지름으로 크기): src/public/art/archer.json + archer_{idle,walk,attack}.png (92 × 112).
+- 게임: src/game/look.ts(동작 판단 순수 함수, 시험 6개), src/game/art.ts(불러오기), draw.ts 는 ?art 없이 사람(모두 궁수 그림)·보스 그림, 없으면 도형. 스프라이트 깊이 = 아래쪽이 앞, 장판 테두리는 그림 위 층. 보스는 돌진 쪽 또는 가장 가까운 사람 쪽을 봄, 패턴마다 공격 동작. 시험 173개.
+- 버섯왕: 사용자 Gemini 원화 data/art/mushroom/front.png → TripoSR(격자 384, 텍스처 2048, 3분, data/art/mushroom/tsr/0) → src/tools/blend/mushroom.py(뼈 다리·몸·얼굴·갓·팔, 자동 무게 실패 → 가까운 뼈 둘, 갓은 통째로 갓 뼈: 가장자리 늘어남 없앰) 대기 6·돌진 8·공격 6 × 8방향(160장, 1분) → dirs.py --r 70 → src/public/art/mushroom_*.png(187 × 218, 합 5.7MB). 보기 data/art/mushroom/showcase.gif. 크롬 ?boss=mushroom: 사람 쪽 보기, 공격·돌진 동작, 다시 열기 확인. 그림이 없으면 도형(콘솔에 json 읽기 실패 한 줄).
+- 남은 것: 몸통이 늘어나는 곳에 외곽선 껍질의 검은 줄이 조금 보임, 보스 시트가 커서(5.7MB) 폰 첫 불러오기가 느릴 수 있음(5d 에서 색 줄이기), 보스가 위쪽에 있으면 갓이 화면 위에 잘림(카메라는 내 캐릭터를 따라감).
