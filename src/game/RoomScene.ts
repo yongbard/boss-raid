@@ -9,7 +9,7 @@ import { normalizeCode } from '../net/code';
 import { connectRoom, createRoom, type Net } from '../net/room';
 import { Session } from '../net/session';
 import type { InMsg, PeerMsg } from '../net/protocol';
-import { button, label } from './ui';
+import { button, COLOR, label, panel } from './ui';
 
 const FIRST: CharId = 'archer';
 const SEAT_SEED = 7919; // 각자의 판 시드 = 방 시드 + 자리 × 이 값 (드랍을 사람마다 따로)
@@ -29,19 +29,20 @@ export class RoomScene extends Phaser.Scene {
 
   create(data: { join?: string | null }) {
     this.s = undefined; this.menu = []; this.rows = []; this.paint = () => {};
-    label(this, 640, 60, '같이 하기', 48, '#ffe066').setOrigin(0.5);
+    label(this, 640, 60, '같이 하기', 48).setStroke('#000000', 5).setOrigin(0.5);
     this.status = label(this, 640, 640, '', 26).setOrigin(0.5);
     if (data?.join !== undefined) {
       if (data.join) this.enter(connectRoom(data.join, false)); else this.fail('code');
       return;
     }
     this.menu = [
-      button(this, 640, 260, '방 만들기', () => this.enter(createRoom()), 34, 'gold'),
+      panel(this, 420, 190, 440, 360),
+      button(this, 640, 260, '방 만들기', () => this.enter(createRoom()), 30, 'gold', { w: 320, h: 68 }),
       button(this, 640, 370, '코드로 들어가기', () => {
         const code = normalizeCode(window.prompt('방 코드 5자리') ?? '');
         if (code) this.enter(connectRoom(code, false)); else this.status.setText(ERR.code);
-      }, 34),
-      button(this, 640, 480, '처음으로', () => this.scene.start('title')),
+      }, 30, 'wood', { w: 320, h: 68 }),
+      button(this, 640, 480, '처음으로', () => this.scene.start('title'), 26, 'wood', { w: 320 }),
     ];
   }
 
@@ -95,6 +96,7 @@ export class RoomScene extends Phaser.Scene {
         else { await navigator.clipboard.writeText(link); share.setText('복사함'); }
       } catch { /* 보내기 창을 닫음 */ }
     }, 22);
+    panel(this, 130, 180, 640, 190);
     this.rows = [0, 1, 2, 3].map(i => label(this, 160, 200 + i * 44, '', 26));
     const chars = (Object.keys(CHARS) as CharId[]).map((c, i) => ({ c, b: button(this, 340 + i * 300, 420, CHARS[c].name, () => {
       s.picks.set(net.seat, c);
@@ -127,7 +129,8 @@ export class RoomScene extends Phaser.Scene {
     this.s?.net.close();
     this.s = undefined;
     this.children.removeAll(true);
-    label(this, 640, 300, ERR[why] ?? ERR.conn, 34, '#ff6b5a').setOrigin(0.5);
+    panel(this, 340, 230, 600, 250);
+    label(this, 640, 300, ERR[why] ?? ERR.conn, 34, COLOR.heart).setOrigin(0.5);
     button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30);
   }
 }

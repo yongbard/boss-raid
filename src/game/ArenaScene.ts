@@ -13,7 +13,7 @@ import { Drawer } from './draw';
 import { loadArt, portrait } from './art';
 import { Perf } from './perf';
 import { PauseMenu } from './pause';
-import { bar, button, COLOR, label } from './ui';
+import { bar, button, COLOR, label, panel } from './ui';
 import { CHARS } from '../data/characters';
 import { clearRun, saveRun } from './save';
 import { STAGES } from '../data/stages';
@@ -206,7 +206,8 @@ export class ArenaScene extends Phaser.Scene {
       this.ended = true;
       this.pause?.destroy();
       this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.8).setScrollFactor(0).setDepth(300);
-      label(this, 640, 300, m.t === 'closed' ? '방장이 나갔습니다' : '연결이 끊겼습니다', 40, '#ff6b5a').setOrigin(0.5).setDepth(301);
+      panel(this, 390, 230, 500, 250).setDepth(300);
+      label(this, 640, 300, m.t === 'closed' ? '방장이 나갔습니다' : '연결이 끊겼습니다', 40, COLOR.heart).setOrigin(0.5).setDepth(301);
       button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30).setDepth(301);
     }
   }
@@ -253,10 +254,11 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setScrollFactor(0).setDepth(200);
-    label(this, 640, 290, title, 72, win ? COLOR.gold : COLOR.heart)
+    panel(this, 370, 210, 540, 270);
+    label(this, 640, 280, title, 72, win ? COLOR.gold : COLOR.heart)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     const got = r?.last?.win ? [...(r.last.drops ?? []).map(id => EQUIP[id].name), ...(r.last.dropGold ? [`+${r.last.dropGold} 골드(겹친 장비)`] : [])] : [];
-    if (got.length) label(this, 640, 362, `얻은 장비: ${got.join(', ')}`, 26)
+    if (got.length) label(this, 640, 356, `얻은 장비: ${got.join(', ')}`, 22).setAlign('center').setWordWrapWidth(500)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     button(this, 640, 420, next, go, 34, 'gold');
   }

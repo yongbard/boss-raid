@@ -215,7 +215,8 @@ export class CampScene extends Phaser.Scene {
     this.session!.net.close();
     this.pause.destroy();
     this.children.removeAll(true);
-    label(this, 640, 300, text, 48, '#ffe066').setOrigin(0.5);
+    panel(this, 390, 230, 500, 250);
+    label(this, 640, 300, text, 48).setOrigin(0.5);
     button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30);
   }
 

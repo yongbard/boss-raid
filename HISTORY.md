@@ -147,3 +147,16 @@
 - 경고 표시: 테두리 밑에 검은 6px(불투명 0.35)를 깔고 그 위에 색 2px. 모래 늪 색 0xc9a050 → 0x9a5a1a(모래 바닥에서 안 보였음).
 - 크롬 확인: 버섯왕 패턴 1(빨간 원), 여왕 패턴 1(모래 늪), 군주 패턴 1(촉수 선)·3(소용돌이) 모두 잘 보임. ?boss=queen&perf=1 탄 322개 데스크톱 fps 205, 20ms 넘은 프레임 0/903. 폰은 못 봄. 시험 176개.
 - push(사용자 "push"): main 72c77c0..015d4c1 push, Actions 성공, 배포된 art/floor_queen.webp·queen_walk.webp 200.
+
+## 2026-12-10 13:20 ~ 15:30 5e UI (가지 ui-5e)
+
+- 요청: "다음단계" → "전체적인 UI 개선 필요", "unslop 하게", 일시정지 버튼(오른쪽 위)·나가기, 조이스틱 고정 여부. 본 그림 A(워크풍)·B(모바일풍) 중 A. 설계 docs/2026-12-10-ui-design.md, 본 그림 docs/2026-12-10-ui-mockup/, 계획 docs/2026-12-10-phase5e-plan.md(과제 7개).
+- 글꼴: Gowun Batang Bold(SIL OFL, github.com/google/fonts ofl/gowunbatang) 원본 data/fonts/(git 제외) → src/tools/font_subset.py 가 코드에 나오는 한글 529자 + ASCII + 기호만 담은 woff → src/public/fonts/gowun-batang-700.woff 92KB(woff2 는 brotli 가 없어 안 씀). 글꼴에 ❚ 가 없어 일시정지 표시는 도형. 게임은 글꼴을 받은 뒤(최대 3초) 띄움. style.css 는 url(/fonts/...) 로 써야 배포본(assets/ 아래 css)에서 풀림(fonts/... 는 assets/fonts 로 풀려 못 받았음, vite preview 로 확인).
+- 공통: src/game/ui.ts 에 FONT·COLOR·Btn(나무·금·붉은, 높이 56 이상, 누르면 작아짐)·panel·bar. 모든 글은 label 로(perf.ts 빼고).
+- 일시정지(src/game/pause.ts): 혼자는 세계 시간 멈춤, 같이 하기는 안 멈춤. 나가기: 혼자 전투는 확인 창 → 제목(저장된 fighting 이 이어 하기에서 패배로), 같이 하기는 확인 창 → 연결 닫기, 혼자 정비는 바로. 버튼 위를 누른 손가락은 조작으로 안 침(메뉴를 닫는 누름이 조이스틱을 잡던 것).
+- 조이스틱: src/game/stick.ts(떠다님/고정 판정) + settings.ts(boss-raid-stick), 손 뗐을 때도 기본 자리(200, 560)에 흐리게. 시험 3개 추가.
+- 전투: 초상화(정면 대기 첫 칸, 마스크 없이), 틀 있는 체력·마나·보스 막대, 보스 이름은 막대 위(검은 외곽선), 기술 버튼에 기술 이름. 속도: ?perf=1 game.step 평균 5e 전 3.0ms → 새 버튼 4.4 ~ 5.2ms(Phaser 가 Graphics 를 매 프레임 다시 그림) → 버튼 몸체를 generateTexture 로 구워 3.1 ~ 3.3ms.
+- 정비: 위 띠·왼쪽 캐릭터(능력치·스킬 동그라미와 점)·오른쪽 상점 카드 4열/장비 줄·아래 설명 띠(골라서 사기)·가방 4칸·출발. src/data/items.ts SHOP 에 설명(text). + 는 쓸 점수가 있을 때만.
+- 제목: 바닥 그림(어둡게) + 캐릭터 카드 3(정면 대기 그림), 난이도 버튼 쉬움·어려움·전문가(src/data/difficulty.ts 의 name 만, 저장·통신은 키).
+- 방·결과·끊김·판 끝 화면: 배치 그대로 틀만.
+- 확인: Chrome(창이 가려져 rAF 1fps 라 game.step 으로 직접 돌림), wrangler dev 로 같이 하기 두 창(방장 메뉴 열린 채 손님 보스 움직임, 손님 나가기 → 방장에서 죽음), npm run build. 시험 179개. 폰은 못 봄.
