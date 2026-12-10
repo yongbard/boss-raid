@@ -27,6 +27,8 @@ export class Controls {
   private cast?: SkillKey;   // 다음 read() 한 번만 돌려줌
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
   private gfx: Phaser.GameObjects.Graphics;
+  private body!: Phaser.GameObjects.Image;
+  private ghost!: Phaser.GameObjects.Image;
   private itemText: Phaser.GameObjects.Text[];
   private texts: Phaser.GameObjects.Text[] = [];
   private blocked = false; // 일시정지 메뉴가 열려 있는 동안
@@ -34,6 +36,7 @@ export class Controls {
   /** names: 버튼 안에 쓸 기술 이름 (Q 는 한 줄, W·E·R 은 띄어쓰기에서 두 줄) */
   constructor(private scene: Phaser.Scene, names: Record<'q' | SkillKey, string>) {
     this.keys = scene.input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,SPACE,Q,W,E,R,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.drawStatic(scene);
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
     const text = (x: number, y: number, s: string, size: number) => {
       const t = label(scene, x, y, s, size, '#ffffff').setOrigin(0.5).setDepth(101);
@@ -89,7 +92,7 @@ export class Controls {
   releaseAll() { this.stickId = -1; this.attackId = -1; this.stick = { x: 0, y: 0 }; }
 
   /** 버튼 진하기 (일시정지 메뉴에서 바꾸면 바로) */
-  setAlpha(a: number) { this.gfx.setAlpha(a); for (const t of this.texts) t.setAlpha(a); }
+  setAlpha(a: number) { for (const o of [this.body, this.ghost, this.gfx, ...this.texts]) o.setAlpha(a); }
 
   /** 메뉴가 열려 있는 동안: 누름을 무시하고 read() 는 가만히 서 있기 */
   setBlocked(on: boolean) { this.blocked = on; if (on) this.releaseAll(); }
@@ -105,35 +108,56 @@ export class Controls {
     return { id, mx: kx || this.stick.x, my: ky || this.stick.y, q: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, cast, item };
   }
 
-  /** qCd: Q 남은 대기 비율 0 ~ 1. 대기는 버튼을 그만큼 어둡게, 마나 부족은 파랗게, 안 배운 스킬은 아주 흐리게 */
+  /** 바뀌지 않는 것(버튼 몸체·손 뗐을 때 조이스틱)은 그림으로 한 번 구워 둔다. Phaser 는 Graphics 를 매 프레임 다시 그려서 원·테두리를 그대로 두면 1.5ms 더 듦 (?perf=1, PC) */
+  private drawStatic(scene: Phaser.Scene) {
+    const bake = (key: string, x: number, y: number, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics, ox: number, oy: number) => void) => {
+      if (!scene.textures.exists(key)) {
+        const g = scene.make.graphics({}, false);
+        draw(g, -x, -y);
+        g.generateTexture(key, w, h).destroy();
+      }
+      return scene.add.image(x, y, key).setOrigin(0).setScrollFactor(0).setDepth(100);
+    };
+    // 워크풍 동그라미: 어두운 바탕 + 밝은 안쪽 + 금테. Q 는 붉게
+    this.body = bake('ui:controls', 930, 336, 350, 384, (g, ox, oy) => {
+      const round = (b: { x: number; y: number; r: number }, out: number, inn: number) =>
+        g.fillStyle(out, 0.9).fillCircle(b.x + ox, b.y + oy, b.r).fillStyle(inn, 0.9).fillCircle(b.x + ox, b.y + oy - b.r * 0.08, b.r * 0.78)
+          .lineStyle(b.r > 40 ? 4 : 3, 0xc9a35a, 0.9).strokeCircle(b.x + ox, b.y + oy, b.r);
+      round(BTN, 0x3a0d06, 0x8a2a1a);
+      for (const k of SKILL_KEYS) round(SKILL_BTN[k], 0x1b130b, 0x4a3a28);
+      for (const b of ITEM_BTN) round(b, 0x1b130b, 0x4a3a28);
+    });
+    // 손 뗐을 때도 기본 자리에 흐리게: 어디를 누르면 움직이는지
+    const R = STICK_R + 4;
+    this.ghost = bake('ui:stick', STICK_HOME.x - R, STICK_HOME.y - R, R * 2, R * 2, g =>
+      g.fillStyle(0x000000, 0.1).fillCircle(R, R, STICK_R).lineStyle(3, 0xc9a35a, 0.3).strokeCircle(R, R, STICK_R)
+        .fillStyle(0xc9a35a, 0.22).fillCircle(R, R, 36));
+  }
+
+  /** qCd: Q 남은 대기 비율 0 ~ 1. 대기는 어두운 부채꼴, 마나 부족은 파랗게, 안 배운 스킬·빈 아이템 칸은 어둡게 덮음 */
   draw(items: Slot[], qCd: number, skills: Record<SkillKey, SkillView>) {
     const g = this.gfx.clear();
+    this.ghost.setVisible(this.stickId < 0);
     if (this.stickId >= 0) {
       g.fillStyle(0xffffff, 0.12).fillCircle(this.stickBase.x, this.stickBase.y, STICK_R);
       g.fillStyle(0xffffff, 0.35).fillCircle(this.stickBase.x + this.stick.x * STICK_R, this.stickBase.y + this.stick.y * STICK_R, 36);
-    } else { // 손 뗐을 때도 기본 자리에 흐리게: 어디를 누르면 움직이는지
-      g.fillStyle(0x000000, 0.1).fillCircle(STICK_HOME.x, STICK_HOME.y, STICK_R).lineStyle(3, 0xc9a35a, 0.3).strokeCircle(STICK_HOME.x, STICK_HOME.y, STICK_R);
-      g.fillStyle(0xc9a35a, 0.22).fillCircle(STICK_HOME.x, STICK_HOME.y, 36);
     }
     const pie = (b: { x: number; y: number; r: number }, left: number) => {
       if (left > 0) g.fillStyle(0x000000, 0.55).beginPath().moveTo(b.x, b.y)
         .arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).closePath().fillPath();
     };
-    // 워크풍 동그라미: 어두운 바탕 + 밝은 안쪽 + 금테. Q 는 붉게
-    const round = (b: { x: number; y: number; r: number }, out: number, inn: number, a: number) =>
-      g.fillStyle(out, a).fillCircle(b.x, b.y, b.r).fillStyle(inn, a).fillCircle(b.x, b.y - b.r * 0.08, b.r * 0.78)
-        .lineStyle(b.r > 40 ? 4 : 3, 0xc9a35a, a).strokeCircle(b.x, b.y, b.r);
-    round(BTN, 0x3a0d06, this.attackId >= 0 ? 0xc04a30 : 0x8a2a1a, 0.9);
+    const dim = (b: { x: number; y: number; r: number }, a: number) => g.fillStyle(0x000000, a).fillCircle(b.x, b.y, b.r + 2);
+    if (this.attackId >= 0) g.fillStyle(0xffffff, 0.18).fillCircle(BTN.x, BTN.y, BTN.r);
     pie(BTN, qCd);
     for (const k of SKILL_KEYS) {
       const b = SKILL_BTN[k], s = skills[k];
-      round(b, 0x1b130b, 0x4a3a28, s.learned ? 0.9 : 0.3);
-      if (s.learned && s.noMana) g.fillStyle(0x2a5ad0, 0.5).fillCircle(b.x, b.y, b.r);
+      if (!s.learned) dim(b, 0.6);
+      else if (s.noMana) g.fillStyle(0x2a5ad0, 0.5).fillCircle(b.x, b.y, b.r);
       if (s.learned) pie(b, s.cd);
     }
     ITEM_BTN.forEach((b, i) => {
       const s = items[i];
-      round(b, 0x1b130b, 0x4a3a28, s ? 0.9 : 0.35);
+      if (!s) dim(b, 0.5);
       this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n×${s.n}` : `${i + 1}`);
     });
   }
