@@ -48,8 +48,9 @@ export const enrageMul = (w: World) => {
   return e && w.t > e.at ? 1 + (w.t - e.at) * e.perSec : 1;
 };
 
-/** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다 */
-export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln: boolean) {
+/** invuln: 맞은 뒤 무적을 따지고 새로 건다 (탄·졸개). 장판은 자기 규칙(한 번 / tick)이 있어 따지지 않는다.
+ *  from 이 있으면 그 반대쪽으로 knock 만큼 밀림 (돌진·도약 중이면 안 밀림) */
+export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln: boolean, from?: { x: number; y: number }) {
   if (!p.alive || dmg <= 0 || w.t < p.shieldUntil) return;
   if (invuln) {
     if (w.t < p.invulnUntil) return;
@@ -59,6 +60,8 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
   dmg *= w.mods.bossDmg * enrageMul(w) * armorFactor(p.spec.armor) * (p.spec.passive.kind === 'tough' ? p.spec.passive.mul : 1);
   p.hp = Math.max(0, p.hp - dmg);
   ev.push({ type: 'hit', playerId: p.id, dmg });
+  const d = from ? Math.hypot(p.x - from.x, p.y - from.y) : 0;
+  if (from && d > 0 && !p.dash) p.dash = { dx: (p.x - from.x) / d, dy: (p.y - from.y) / d, left: PLAYER.knock, speed: PLAYER.knockSpeed, dmg: 0, stun: 0, noHit: true };
 }
 
 /** 스킬 피해 배율: 분노 물약 × 점성술사 쌓기 (쓰는 순간 계산) */
@@ -186,6 +189,9 @@ function dashStep(w: World, p: Player, dt: number, ev: GameEvent[]) {
   }
 }
 
+/** 밀어내는 곳: 원 장판의 가운데 (사각형·안전 원·삼각형은 안 밀림) */
+const center = (h: Hazard) => h.shape.k === 'circle' ? h.shape : undefined;
+
 export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: World, b: Boss) => void): GameEvent[] {
   if (w.result !== 'playing') return [];
   const ev: GameEvent[] = [];
@@ -264,13 +270,13 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (h.byPlayer || !isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
       if (h.tick) {
         const last = h.lastTick.get(p.id);
-        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); }
-      } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false); if (h.ink && w.t >= p.shieldUntil) p.inkUntil = w.t + h.ink; }
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); } // 계속 아픈 장판은 안 밀림 (끌어당기는 늪과 싸움)
+      } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false, center(h)); if (h.ink && w.t >= p.shieldUntil) p.inkUntil = w.t + h.ink; }
     }
     for (const b of w.bullets)
-      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true);
+      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true, b);
     for (const a of w.adds)
-      if (a.hp > 0 && Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true);
+      if (a.hp > 0 && Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true, a);
   }
 
   // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원은 몸에 닿으면, 삼각형은 중심이 안에 있으면

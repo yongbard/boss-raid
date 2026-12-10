@@ -4,7 +4,9 @@ import type { PlayerSpec } from '../core/types';
 export const PLAYER = {
   hp: 500,
   r: 20,
-  speed: 220,        // 초당
+  speed: 260,        // 초당 (6a: 220 → 260)
+  knock: 50,         // 맞으면 밀려나는 거리
+  knockSpeed: 700,
   shotEvery: 0.33,   // 초
   shotSpeed: 700,
   shotDmg: 20,

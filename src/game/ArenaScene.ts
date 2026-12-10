@@ -145,7 +145,10 @@ export class ArenaScene extends Phaser.Scene {
       const inputs: PlayerInput[] = [...(this.controls && mine?.alive ? [this.controls.read(this.me)] : []), ...(this.perf?.inputs() ?? [])];
       for (const e of step(this.w, STEP, inputs, this.think)) {
         if (e.type === 'pattern') console.log(`[boss] 패턴 ${e.pattern}`);
-        if (e.type === 'hit' && e.playerId === this.me) this.cameras.main.flash(120, 120, 0, 0);
+        if (e.type === 'hit' && e.playerId === this.me) { // 큰 피해일수록 세게 흔들림, 잠깐 빨갛게
+          this.cameras.main.shake(140, 0.004 + 0.012 * Math.min(1, e.dmg / (mine?.maxHp ?? 1)));
+          this.drawer.hurt(this.me, this.w.t + 0.15);
+        }
         if (e.type === 'dmg' && this.session) this.dmg.push(e);
       }
       smoothRemotes(this.w, STEP);

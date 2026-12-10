@@ -581,3 +581,21 @@ test('강철 피부: 받는 피해 × 0.9', () => {
   run(w, 0.1);
   expect(p.hp).toBeCloseTo(410);
 });
+
+test('원 장판에 맞으면 가운데 반대쪽으로 밀린다', () => {
+  const w = createWorld(1, 1, dummy());
+  const p = w.players[0], x0 = p.x;
+  addHazard(w, { k: 'circle', x: p.x - 30, y: p.y, r: 60 }, { warn: 0, active: 0.1, dmg: 10 });
+  run(w, 0.3);
+  expect(p.x - x0).toBeCloseTo(PLAYER.knock, 0);
+});
+
+test('도약 중에 맞아도 도약은 끝까지 간다', () => {
+  const leap = { kind: 'leap', dmg: 1, cd: 45, mana: 0, range: 450, r: 50, stun: 0, speed: 1200 } as const;
+  const w = createWorld(1, 1, dummy(), { specs: [withSkill('r', leap)] });
+  const p = w.players[0]; p.x = 0; p.y = 100;
+  run(w, DT, { cast: 'r', aim: { x: 300, y: 0 } });
+  addHazard(w, { k: 'circle', x: p.x, y: p.y - 20, r: 80 }, { warn: 0, active: 0.1, dmg: 10 });
+  run(w, 0.5);
+  expect([Math.round(p.x), Math.round(p.y)]).toEqual([300, 100]);
+});

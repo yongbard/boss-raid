@@ -27,6 +27,9 @@ export class Drawer {
   private top: Phaser.GameObjects.Graphics;
   private puppets = new Map<string, Puppet>();
   private water: boolean;
+  private dust: Phaser.GameObjects.Particles.ParticleEmitter;
+  private dustAt = new Map<number, number>(); // 사람마다 마지막 먼지 시각
+  private hurtUntil = new Map<number, number>(); // 사람마다 빨갛게 보일 때까지
 
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
   constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
@@ -42,6 +45,13 @@ export class Drawer {
       t.generateTexture('bullet', 32, 32);
       t.destroy();
     }
+    if (!scene.textures.exists('dust')) {
+      const t = scene.make.graphics({}, false);
+      t.fillStyle(0xd8c8a8, 1).fillCircle(6, 6, 6);
+      t.generateTexture('dust', 12, 12);
+      t.destroy();
+    }
+    this.dust = scene.add.particles(0, 0, 'dust', { lifespan: 400, speed: { min: 10, max: 35 }, scale: { start: 0.9, end: 0.2 }, alpha: { start: 0.45, end: 0 }, emitting: false }).setDepth(3);
     this.g = scene.add.graphics();
     this.top = scene.add.graphics().setDepth(6); // 장판 테두리: 키 큰 그림이 뒤쪽 장판을 가리지 않게 그림 위에
     this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍·먹물: 탄·장판 위, 화면 버튼 아래
@@ -81,7 +91,10 @@ export class Drawer {
     for (const p of w.players) {
       const boss = w.bosses[0], gy = p.y + PLAYER.r;
       const buffed = w.t < p.shieldUntil; // 보호막 물약·별걸음
-      if (this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
+      const m = this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r);
+      const pp = this.puppets.get('p' + p.id);
+      if (m && pp) this.move(pp, p.id, w.t, p.x, gy, p.dirX, p.alive);
+      if (m) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
         g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
         if (p.id === me) g.lineStyle(2, 0xffffff, w.t < p.invulnUntil ? 0.25 : 0.55).strokeEllipse(p.x, gy - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
         if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeEllipse(p.x, gy - 3, PLAYER.r * 3.2, PLAYER.r * 1.3);
@@ -113,6 +126,17 @@ export class Drawer {
     // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
     if (m && w.t < m.inkUntil) f.lineStyle(3000, 0x050c1a, 0.9).strokeCircle(m.x, m.y, DEEP.p2.sight + 1500);
     else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
+  }
+
+  /** 맞았을 때 잠깐 빨갛게 (ArenaScene 이 내 hit 사건에서 부름) */
+  hurt(id: number, until: number) { this.hurtUntil.set(id, until); }
+
+  /** 움직임 역동감: 걸으면 가는 쪽으로 기울고 발밑에 먼지, 맞으면 빨갛게 */
+  private move(pp: Puppet, id: number, t: number, x: number, y: number, dirX: number, alive: boolean) {
+    const walking = alive && pp.look.moving;
+    pp.sprite.setRotation(pp.sprite.rotation + ((walking ? dirX * 0.08 : 0) - pp.sprite.rotation) * 0.3);
+    if (walking && t - (this.dustAt.get(id) ?? -1) >= 0.08) { this.dustAt.set(id, t); this.dust.emitParticleAt(x, y - 4, 1); }
+    if (alive && t < (this.hurtUntil.get(id) ?? 0)) pp.sprite.setTint(0xff6060);
   }
 
   /** 가장 가까운 산 사람 쪽 (없으면 아래) */
