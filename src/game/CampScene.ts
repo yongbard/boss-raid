@@ -11,7 +11,7 @@ import { STAGES, needExp } from '../data/stages';
 import { STAT } from '../data/stats';
 import { Btn, button, label } from './ui';
 import { saveRun } from './save';
-import { nextUiAlpha, uiAlpha } from './settings';
+import { PauseMenu } from './pause';
 import { campDecision, type Session } from '../net/session';
 import type { InMsg } from '../net/protocol';
 
@@ -43,6 +43,7 @@ export class CampScene extends Phaser.Scene {
   private skill!: Record<keyof SkillLevels, Phaser.GameObjects.Text>;
   private tab: 'shop' | 'equip' = 'shop';
   private sellLock = 0;
+  private pause!: PauseMenu;
   private tabBtn!: Record<'shop' | 'equip', Btn>;
   private shopObjs: (Phaser.GameObjects.Text | Btn)[] = [];
   private eqRows: { name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Btn }[] = [];
@@ -52,6 +53,12 @@ export class CampScene extends Phaser.Scene {
   create(data: { run: RunState; session?: Session }) {
     this.run = data.run;
     const s = this.session = data.session;
+    // 혼자면 이미 저장돼 있어 묻지 않고 나감
+    this.pause = new PauseMenu(this, {
+      shared: !!s,
+      confirm: s ? (s.net.host ? '방에서 나갑니다\n방이 모두에게 끝납니다' : '방에서 나갑니다') : null,
+      onExit: () => { s?.net.close(); this.scene.start('title'); },
+    });
     if (s) {
       s.net.onMsg = m => this.onNet(m);
       if (this.run.state === 'over') { // 목숨 0개: 판이 끝날 때까지 구경
@@ -105,8 +112,6 @@ export class CampScene extends Phaser.Scene {
       };
     });
     if (last?.dropGold) this.t.msg.setText(`겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드`);
-    const pct = (a: number) => `보스전 버튼 진하기 ${Math.round(a * 100)}%`;
-    const alphaBtn = button(this, 200, 680, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);
     if (s) {
       const b = button(this, 1150, 680, '준비', () => {
         b.setEnabled(false).setText('준비함').setKind('wood');
@@ -151,6 +156,7 @@ export class CampScene extends Phaser.Scene {
   /** 멀티 판 끝: 연결을 닫고 처음으로 */
   private end(text: string) {
     this.session!.net.close();
+    this.pause.destroy();
     this.children.removeAll(true);
     label(this, 640, 300, text, 48, '#ffe066').setOrigin(0.5);
     button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30);

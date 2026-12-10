@@ -12,6 +12,7 @@ import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
 import { loadArt } from './art';
 import { Perf } from './perf';
+import { PauseMenu } from './pause';
 import { button, COLOR, label } from './ui';
 import { clearRun, saveRun } from './save';
 import { STAGES } from '../data/stages';
@@ -38,6 +39,8 @@ export class ArenaScene extends Phaser.Scene {
   private controls?: Controls; // 구경(멀티에서 목숨 0)이면 없음
   private drawer!: Drawer;
   private perf?: Perf;
+  private pause?: PauseMenu;
+  private paused = false; // 혼자 할 때 메뉴가 열려 있으면 세계 시간이 멈춤
   private think!: (w: World, b: Boss) => void;
   private hud!: Phaser.GameObjects.Graphics;
   private hudText!: Phaser.GameObjects.Text;
@@ -117,10 +120,19 @@ export class ArenaScene extends Phaser.Scene {
     this.rageText = label(this, 640, 66, '', 22, COLOR.heart).setOrigin(0.5, 0).setDepth(91);
     if (this.me < 0) label(this, 640, 100, '구경 중', 26).setOrigin(0.5, 0);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
+    this.paused = false;
+    // 혼자 전투에서 나가면 저장된 fighting 표시가 남아 제목의 이어 하기가 패배로 정리한다 (saveRun 을 부르지 않음)
+    this.pause = new PauseMenu(this, {
+      shared: !!s,
+      confirm: s ? (s.net.host ? '방에서 나갑니다\n방이 모두에게 끝납니다' : '방에서 나갑니다') : r ? '나가면 이번 보스전은\n패배 (♥ 하나 잃음)입니다' : null,
+      onToggle: open => { this.controls?.setBlocked(open); if (!s) this.paused = open; },
+      onAlpha: a => this.controls?.setAlpha(a),
+      onExit: () => { s?.net.close(); this.scene.start('title'); },
+    });
   }
 
   update(_time: number, delta: number) {
-    const { steps, acc } = advanceFrame(this.acc, delta / 1000);
+    const { steps, acc } = this.paused ? { steps: 0, acc: 0 } : advanceFrame(this.acc, delta / 1000);
     this.acc = acc;
     const mine = this.w.players[this.me];
     for (let i = 0; i < steps; i++) {
@@ -186,6 +198,7 @@ export class ArenaScene extends Phaser.Scene {
       if (this.run?.state === 'cleared') return; // 클리어 뒤 방장이 먼저 나감
       s.net.close();
       this.ended = true;
+      this.pause?.destroy();
       this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.8).setScrollFactor(0).setDepth(300);
       label(this, 640, 300, m.t === 'closed' ? '방장이 나갔습니다' : '연결이 끊겼습니다', 40, '#ff6b5a').setOrigin(0.5).setDepth(301);
       button(this, 640, 420, '처음으로', () => this.scene.start('title'), 30).setDepth(301);
@@ -213,6 +226,7 @@ export class ArenaScene extends Phaser.Scene {
 
   private showResult() {
     this.ended = true;
+    this.pause?.destroy();
     const win = this.w.result === 'win', r = this.run, s = this.session, me = this.w.players[this.me];
     let title = win ? '승리' : '패배', next = '다시 하기', go = (): void => { this.scene.restart(); };
     if (r && s) { // 멀티: 저장 없음, 구경(목숨 0)은 판을 바꾸지 않음

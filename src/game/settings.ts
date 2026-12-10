@@ -27,3 +27,10 @@ export function stickMode(): StickMode {
 export function setStickMode(m: StickMode): void {
   try { localStorage.setItem(STICK_KEY, m); } catch { /* 이번 판만 적용 안 됨 */ }
 }
+
+/** 반대 방향 (25% → 50% → 75% → 100% → 25%) */
+export function prevUiAlpha(): number {
+  const v = STEPS[(STEPS.indexOf(uiAlpha()) + STEPS.length - 1) % STEPS.length];
+  try { localStorage.setItem(KEY, String(v)); } catch { /* 이번 판만 적용 안 됨 */ }
+  return v;
+}

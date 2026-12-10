@@ -46,8 +46,9 @@ export class Controls {
     for (const k of SKILL_KEYS) this.keys[k.toUpperCase()].on('down', () => { this.cast = k; });
     this.setAlpha(uiAlpha()); // 고른 진하기. 버튼이 투기장을 가리지 않게
 
-    scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.blocked) return;
+    // 버튼(일시정지·결과)을 누른 손가락은 조작으로 치지 않는다. 메뉴를 닫는 누름도 이 뒤에 와서 blocked 만으로는 못 막음
+    scene.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.blocked || over.length) return;
       const it = ITEM_BTN.findIndex(b => Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2);
       const sk = SKILL_KEYS.find(k => Math.hypot(p.x - SKILL_BTN[k].x, p.y - SKILL_BTN[k].y) <= SKILL_BTN[k].r * 1.15);
       if (it >= 0) this.item = it;
