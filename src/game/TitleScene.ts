@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import type { CharId, Difficulty } from '../core/types';
 import { newRun } from '../core/run';
 import { CHARS } from '../data/characters';
-import { BTN_COLOR, BTN_ON, button, label } from './ui';
+import { button, label } from './ui';
 import { loadRun } from './save';
 import { normalizeCode } from '../net/code';
 
@@ -28,16 +28,16 @@ export class TitleScene extends Phaser.Scene {
     const chars = (Object.keys(CHARS) as CharId[]).map((c, i) => {
       const def = CHARS[c];
       const text = `${def.name}\n${MAIN[def.main]} · ${def.tier} · Q ${def.q.name}`;
-      return { c, b: button(this, 240 + i * 400, 370, text, () => { this.char = c; paint(); }, 24).setAlign('center') };
+      return { c, b: button(this, 240 + i * 400, 370, text, () => { this.char = c; paint(); }, 24) };
     });
     const paint = () => {
-      for (const { d, b } of diffs) b.setBackgroundColor(d === this.diff ? BTN_ON : BTN_COLOR);
-      for (const { c, b } of chars) b.setBackgroundColor(c === this.char ? BTN_ON : BTN_COLOR);
+      for (const { d, b } of diffs) b.setKind(d === this.diff ? 'gold' : 'wood');
+      for (const { c, b } of chars) b.setKind(c === this.char ? 'gold' : 'wood');
     };
     paint();
     const saved = loadRun();
     button(this, saved ? 500 : 640, 550, '시작', () =>
-      this.scene.start('camp', { run: newRun(this.char, this.diff, Date.now() % 1e9) }), 34);
+      this.scene.start('camp', { run: newRun(this.char, this.diff, Date.now() % 1e9) }), 34, 'gold');
     if (saved) button(this, 780, 550, '이어 하기', () => this.scene.start('camp', { run: saved }), 34);
     button(this, 640, 650, '같이 하기', () => this.scene.start('room', {}), 30);
   }

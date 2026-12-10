@@ -12,7 +12,7 @@ import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
 import { loadArt } from './art';
 import { Perf } from './perf';
-import { button, label } from './ui';
+import { button, COLOR, label } from './ui';
 import { clearRun, saveRun } from './save';
 import { STAGES } from '../data/stages';
 import { EQUIP } from '../data/equip';
@@ -112,9 +112,9 @@ export class ArenaScene extends Phaser.Scene {
     this.drawer = new Drawer(this, id, charsOf(data));
     this.controls = this.me >= 0 ? new Controls(this) : undefined;
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
-    this.hudText = this.add.text(276, 18, '', { fontSize: '22px', color: '#ffffff' }).setScrollFactor(0).setDepth(91);
-    this.add.text(640, 14, boss.name, { fontSize: '22px', color: '#ffffff' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
-    this.rageText = this.add.text(640, 66, '', { fontSize: '22px', color: '#ff6b5a' }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(91);
+    this.hudText = label(this, 276, 18, '', 22, '#ffffff').setDepth(91);
+    label(this, 640, 14, boss.name, 22, '#ffffff').setOrigin(0.5, 0).setDepth(91);
+    this.rageText = label(this, 640, 66, '', 22, COLOR.heart).setOrigin(0.5, 0).setDepth(91);
     if (this.me < 0) label(this, 640, 100, '구경 중', 26).setOrigin(0.5, 0);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
   }
@@ -235,11 +235,11 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
     this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.6).setScrollFactor(0).setDepth(200);
-    this.add.text(640, 290, title, { fontSize: '72px', color: win ? '#ffe066' : '#ff6b5a' })
+    label(this, 640, 290, title, 72, win ? COLOR.gold : COLOR.heart)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     const got = r?.last?.win ? [...(r.last.drops ?? []).map(id => EQUIP[id].name), ...(r.last.dropGold ? [`+${r.last.dropGold} 골드(겹친 장비)`] : [])] : [];
-    if (got.length) this.add.text(640, 362, `얻은 장비: ${got.join(', ')}`, { fontSize: '26px', color: '#ffe066' })
+    if (got.length) label(this, 640, 362, `얻은 장비: ${got.join(', ')}`, 26)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
-    button(this, 640, 420, next, go, 34);
+    button(this, 640, 420, next, go, 34, 'gold');
   }
 }

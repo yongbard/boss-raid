@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { PlayerInput, SkillKey, Slot } from '../core/types';
 import { SHOP } from '../data/items';
 import { uiAlpha } from './settings';
+import { label } from './ui';
 
 const STICK_R = 90;
 const BTN = { x: 1280 - 140, y: 720 - 130, r: 70 };
@@ -34,7 +35,7 @@ export class Controls {
     const alpha = uiAlpha(); // 캠프에서 고른 진하기. 버튼이 투기장을 가리지 않게
     this.gfx.setAlpha(alpha);
     const text = (x: number, y: number, s: string, size: number) =>
-      scene.add.text(x, y, s, { fontSize: `${size}px`, color: '#ffffff', align: 'center' }).setOrigin(0.5).setScrollFactor(0).setDepth(101).setAlpha(alpha);
+      label(scene, x, y, s, size, '#ffffff').setOrigin(0.5).setDepth(101).setAlpha(alpha);
     text(BTN.x, BTN.y, 'Q', 34);
     for (const k of SKILL_KEYS) text(SKILL_BTN[k].x, SKILL_BTN[k].y, k.toUpperCase(), 26);
     this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18));

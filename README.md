@@ -75,7 +75,7 @@ warcraft_usemap_1208/
 │   │   ├── RoomScene.ts          같이 하기 방: 만들기·코드로 들어가기, 코드·링크, 자리 4줄, 캐릭터, 방장 난이도·시작
 │   │   ├── CampScene.ts          캠프: 지난 결과, 능력치·스킬 분배, 상점 / 장비(팔기) 칸, 가방, 출발 (멀티: 준비, 목숨 0 이면 구경, 판 끝)
 │   │   ├── ArenaScene.ts         보스전 장면, 카메라, 위쪽 막대, 승리·패배 → 캠프 / 판 끝·클리어 → 제목 (멀티: 초당 15번 tick, 구경)
-│   │   ├── ui.ts                 글자 버튼
+│   │   ├── ui.ts                 공통 글꼴(FONT)·색·버튼(Btn, 나무·금·붉은)·틀(panel)·막대(bar) — 워크풍
 │   │   ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
 │   │   ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
 │   │   ├── draw.ts               상태 → 화면: 사람·보스는 그림(없으면 도형), 장판 테두리는 그림 위 층, 탄은 이미지 400개 돌려 씀
@@ -94,8 +94,10 @@ warcraft_usemap_1208/
 │   │   ├── room.ts               방: 자리 주기, 메시지에 from 붙여 돌리기, 방장 나가면 닫기
 │   │   ├── seats.ts              들어올 수 있는지 (taken·none·full·started)
 │   │   └── worker-configuration.d.ts   npx wrangler types 로 만듦
+│   ├── public/fonts/             게임 글꼴 gowun-batang-700.woff (쓰는 글자만, font_subset.py 가 만듦), OFL.txt(라이선스)
 │   ├── public/art/               게임용 그림 시트: {이름}.json, {이름}_{동작}.webp, floor_{보스}.webp(바닥), arrow·star.webp(탄) (사람 idle·walk·attack·cast·death, 줄 = 방향 8, 칸 = 프레임)
 │   └── tools/
+│       ├── font_subset.py        글꼴 줄이기: 코드에 나오는 글자만 담은 woff (300KB 넘으면 멈춤)
 │       ├── smoke.ts              방 서버 확인 (npm run smoke [-- 주소])
 │       ├── blend/common.py       Blender 공통: 모델 불러오기·원화 입히기·소품 떼기·살 붙이기·외곽선·8방향 찍기
 │       ├── blend/human.py        사람 뼈대·동작 (대기 6·걷기 12·공격 6·기술 6·쓰러짐 6, --kind 캐릭터, --bow 소품 떼기, --hands 손 자리)
@@ -108,6 +110,7 @@ warcraft_usemap_1208/
 │       ├── showcase.py           시트로 게임 규칙대로 보기용 GIF (--r 판정 원)
 │       ├── prev_sheet.py         --preview 로 찍은 프레임 한 장으로 (자세 확인용)
 │       └── check.py, strip.py    찍은 프레임 모아 보기 (확인용)
+├── data/fonts/                  글꼴 원본 GowunBatang-Bold.ttf, OFL.txt (github.com/google/fonts ofl/gowunbatang, git 제외)
 ├── data/art/{이름}/             원화(front.png), TripoSR 결과(tsr/0), 찍은 프레임(anim/), 보기용 GIF (git 제외)
 ├── repos/TripoSR, models/hf      3D 만들기 레포·가중치 (git 제외)
 ├── archive/tools/                안 쓰는 도구: sheet.py(픽셀 시트 자르기), render8.py(정지 8방향)
@@ -142,6 +145,8 @@ PY src/tools/shot2d.py data/art/arrow/front.png src/public/art/arrow.webp --widt
 PY src/tools/shot2d.py data/art/star/front.png src/public/art/star.webp --width 72 --crop 0,180,1344,560 --glow
 PY src/tools/showcase.py src/public/art/{이름} data/art/{이름}/showcase.gif [--r 70]
 ```
+
+- 글꼴 다시 만들기 (화면 글에 새 글자를 넣었을 때, conda env triposr): PYTHONUTF8=1 PY src/tools/font_subset.py → "원본에 없는 글자: 없음" 과 크기 확인
 
 - 앞으로: 계정 Supabase(jamo-word 프로젝트 공유, raid_ 표)
 

@@ -8,7 +8,7 @@ import { normalizeCode } from '../net/code';
 import { connectRoom, createRoom, type Net } from '../net/room';
 import { Session } from '../net/session';
 import type { InMsg, PeerMsg } from '../net/protocol';
-import { BTN_COLOR, BTN_ON, button, label } from './ui';
+import { button, label } from './ui';
 
 const FIRST: CharId = 'archer';
 const SEAT_SEED = 7919; // 각자의 판 시드 = 방 시드 + 자리 × 이 값 (드랍을 사람마다 따로)
@@ -35,7 +35,7 @@ export class RoomScene extends Phaser.Scene {
       return;
     }
     this.menu = [
-      button(this, 640, 260, '방 만들기', () => this.enter(createRoom()), 34),
+      button(this, 640, 260, '방 만들기', () => this.enter(createRoom()), 34, 'gold'),
       button(this, 640, 370, '코드로 들어가기', () => {
         const code = normalizeCode(window.prompt('방 코드 5자리') ?? '');
         if (code) this.enter(connectRoom(code, false)); else this.status.setText(ERR.code);
@@ -108,15 +108,15 @@ export class RoomScene extends Phaser.Scene {
       const m = { t: 'begin', seed: Date.now() % 1e9, diff: s.diff, picks: Object.fromEntries(s.picks) } as const;
       net.send(m);
       this.begin(m);
-    }, 34);
-    button(this, 120, 640, '나가기', () => { net.close(); this.scene.start('title'); }, 22);
+    }, 34, 'gold');
+    button(this, 120, 640, '나가기', () => { net.close(); this.scene.start('title'); }, 22, 'red');
     this.paint = () => {
       this.rows.forEach((t, i) => {
         const c = s.picks.get(i);
         t.setText(net.seats.has(i) ? `${i + 1}P${i === 0 ? ' 방장' : ''}${i === net.seat ? ' (나)' : ''} · ${c ? CHARS[c].name : '-'}` : `${i + 1}P  -`);
       });
-      for (const { c, b } of chars) b.setBackgroundColor(c === s.picks.get(net.seat) ? BTN_ON : BTN_COLOR);
-      for (const { d, b } of diffs) b.setBackgroundColor(d === s.diff ? BTN_ON : BTN_COLOR);
+      for (const { c, b } of chars) b.setKind(c === s.picks.get(net.seat) ? 'gold' : 'wood');
+      for (const { d, b } of diffs) b.setKind(d === s.diff ? 'gold' : 'wood');
       diffText?.setText(`난이도 ${s.diff} (방장이 고름)`);
     };
     this.paint();

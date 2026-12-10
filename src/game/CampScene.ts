@@ -9,7 +9,7 @@ import { RUN, SHOP } from '../data/items';
 import { EQUIP, RARITY } from '../data/equip';
 import { STAGES, needExp } from '../data/stages';
 import { STAT } from '../data/stats';
-import { BTN_COLOR, BTN_ON, button, label } from './ui';
+import { Btn, button, label } from './ui';
 import { saveRun } from './save';
 import { nextUiAlpha, uiAlpha } from './settings';
 import { campDecision, type Session } from '../net/session';
@@ -43,9 +43,9 @@ export class CampScene extends Phaser.Scene {
   private skill!: Record<keyof SkillLevels, Phaser.GameObjects.Text>;
   private tab: 'shop' | 'equip' = 'shop';
   private sellLock = 0;
-  private tabBtn!: Record<'shop' | 'equip', Phaser.GameObjects.Text>;
-  private shopObjs: Phaser.GameObjects.Text[] = [];
-  private eqRows: { name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Phaser.GameObjects.Text }[] = [];
+  private tabBtn!: Record<'shop' | 'equip', Btn>;
+  private shopObjs: (Phaser.GameObjects.Text | Btn)[] = [];
+  private eqRows: { name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Btn }[] = [];
 
   constructor() { super('camp'); }
 
@@ -79,7 +79,6 @@ export class CampScene extends Phaser.Scene {
     // 오른쪽 칸: 상점 / 장비 바꾸기. 방금 장비를 얻었으면 장비 칸부터
     const tabTo = (t: 'shop' | 'equip') => { this.tab = t; this.refresh(); };
     this.tabBtn = { shop: button(this, 720, 106, '상점', () => tabTo('shop'), 22), equip: button(this, 880, 106, '', () => tabTo('equip'), 22) };
-    for (const b of Object.values(this.tabBtn)) b.setPadding({ x: 18, y: 4 });
     const last = this.run.last;
     this.tab = last?.drops?.length ? 'equip' : 'shop';
     this.shopObjs = [];
@@ -90,7 +89,7 @@ export class CampScene extends Phaser.Scene {
           const r = buy(this.run, id);
           this.t.msg.setText(r === 'ok' ? '' : WHY[r]);
           this.changed();
-        }, 22).setPadding({ x: 18, y: 7 })); // 줄 간격 43 안에 들어가게 (겹치면 아래 줄을 삼)
+        }, 22)); // shortcut: 높이 56 이 줄 간격 43 보다 커서 겹침(겹친 곳은 아래 줄을 삼), 5e 과제 5 에서 카드로 바꿈
     });
     this.eqRows = Array.from({ length: RUN.equipSlots }, (_, i) => {
       const y = 160 + i * 72;
@@ -102,7 +101,7 @@ export class CampScene extends Phaser.Scene {
           const id = this.run.equip[i];
           if (id && sellEquip(this.run, i)) this.t.msg.setText(`${EQUIP[id].name} 팔아 +${RARITY[EQUIP[id].rarity].sell} 골드`);
           this.changed();
-        }, 22).setPadding({ x: 18, y: 7 }),
+        }, 22),
       };
     });
     if (last?.dropGold) this.t.msg.setText(`겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드`);
@@ -110,10 +109,10 @@ export class CampScene extends Phaser.Scene {
     const alphaBtn = button(this, 200, 680, pct(uiAlpha()), () => alphaBtn.setText(pct(nextUiAlpha())), 22);
     if (s) {
       const b = button(this, 1150, 680, '준비', () => {
-        b.disableInteractive().setText('준비함').setBackgroundColor(BTN_ON);
+        b.setEnabled(false).setText('준비함').setKind('wood');
         this.ready(false);
-      }, 32);
-    } else button(this, 1150, 680, '출발', () => this.scene.start('arena', { run: this.run }), 32);
+      }, 32, 'gold');
+    } else button(this, 1150, 680, '출발', () => this.scene.start('arena', { run: this.run }), 32, 'gold');
     this.refresh();
   }
 
@@ -178,8 +177,8 @@ export class CampScene extends Phaser.Scene {
     while (bag.length < RUN.slots) bag.push('[ ]');
     this.t.bag.setText(`가방 ${bag.join(' ')}`);
     const shop = this.tab === 'shop';
-    this.tabBtn.shop.setBackgroundColor(shop ? BTN_ON : BTN_COLOR);
-    this.tabBtn.equip.setText(`장비 ${r.equip.length}/${RUN.equipSlots}`).setBackgroundColor(shop ? BTN_COLOR : BTN_ON);
+    this.tabBtn.shop.setKind(shop ? 'gold' : 'wood');
+    this.tabBtn.equip.setText(`장비 ${r.equip.length}/${RUN.equipSlots}`).setKind(shop ? 'wood' : 'gold');
     for (const o of this.shopObjs) o.setVisible(shop);
     this.eqRows.forEach((row, i) => {
       const id = r.equip[i], d = id && EQUIP[id], isNew = !!id && !!r.last?.drops?.includes(id);
