@@ -3,7 +3,7 @@
 python src/tools/dirs.py {찍은 폴더} (--height 112 | --r 70) --out src/public/art/archer
 - 입력: {동작}/{방향}_{프레임}.png, camera.json
 - 나옴: {out}_{동작}.png (줄 = 방향 0 ~ 7, 칸 = 프레임), {out}.json { frameWidth, frameHeight, dirs, anims: { 동작: { frames } }, originX, originY }
-- 모든 그림을 같은 영역(전부 합친 테두리)으로 잘라 발 위치가 같게 한다. 줄이는 배율은 --height(키) 또는 --r(몸 반지름이 게임 r 픽셀)
+- 모든 그림을 같은 영역(전부 합친 테두리)으로 잘라 발 위치가 같게 한다. 줄이는 배율은 --height(대기 동작의 키) 또는 --r(몸 반지름이 게임 r 픽셀)
 """
 import argparse, json
 from pathlib import Path
@@ -25,7 +25,8 @@ frames = {n: [[Image.open(src / n / f'{d}_{i}.png').convert('RGBA') for i in ran
 boxes = [im.getbbox() for n in order for r in frames[n] for im in r]
 box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 cam = json.loads((src / 'camera.json').read_text())
-k = a.r / (cam['radius'] * cam['ppu']) if a.r else a.height / (box[3] - box[1])
+idle = [im.getbbox() for r in frames[order[0]] for im in r]  # 키는 대기 동작으로 (칼을 들거나 쓰러지는 동작이 테두리를 키워도 크기가 같게)
+k = a.r / (cam['radius'] * cam['ppu']) if a.r else a.height / (max(b[3] for b in idle) - min(b[1] for b in idle))
 fw, fh = round((box[2] - box[0]) * k), round((box[3] - box[1]) * k)
 out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
 for n in order:

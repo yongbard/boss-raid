@@ -106,18 +106,19 @@ def load(tsr, art):
 
 
 def split_prop(m, px):
-    """원화에서 따라 찍은 점(px, 원화 픽셀) 근처의 정면에서 보이는 면을 따로 떼어 낸 물체. 없으면 None. m 의 점 배열을 다시 채운다"""
+    """원화에서 따라 찍은 점(px, 원화 픽셀 (x, y) 또는 둘레 넓이까지 (x, y, r)) 근처의 정면에서 보이는 면을 따로 떼어 낸 물체. 없으면 None. m 의 점 배열을 다시 채운다"""
     obj, me, nv, x, z, visible, img_to_mesh, bow_px = m.obj, m.me, m.nv, m.x, m.z, m.visible, m.img_to_mesh, px
-    # 활: 원화에서 찍은 선 근처의 정면에서 보이는 점
+    # 활: 원화에서 찍은 선 근처의 정면에서 보이는 점. 두 끝 모두 r 을 주면 작은 쪽 넓이로 뒷면까지, 아니면 0.045 안의 앞에서 보이는 면
     bow = np.zeros(nv, bool)
     if bow_px:
-        pts = np.array([img_to_mesh(*p) for p in bow_px])
+        pts = np.array([img_to_mesh(*p[:2]) for p in bow_px])
+        unit = img_to_mesh(1, 0)[0] - img_to_mesh(0, 0)[0]  # 원화 1픽셀 = 모델 길이
+        wid = [p[2] * unit if len(p) > 2 else None for p in bow_px]
         xz = np.stack([x, z], 1)
-        d = np.full(nv, 1e9)
-        for a, b in zip(pts[:-1], pts[1:]):
+        for a, b, wa, wb in zip(pts[:-1], pts[1:], wid[:-1], wid[1:]):
             ab = b - a; t_ = np.clip(((xz - a) @ ab) / (ab @ ab), 0, 1)
-            d = np.minimum(d, np.linalg.norm(xz - (a + t_[:, None] * ab), axis=1))
-        bow = (d < 0.045) & visible
+            near = np.linalg.norm(xz - (a + t_[:, None] * ab), axis=1) < (min(wa, wb) if wa and wb else 0.045)
+            bow |= near if wa and wb else near & visible  # 넓이를 준 곳(몸 밖 지팡이 머리)은 뒷면까지, 아니면 앞에서 보이는 면만
     print('bow verts', bow.sum())
 
     # 활 점이 하나라도 있는 면을 따로 떼어 낸다 (몸과 이어진 면이 늘어나지 않게). 떼어 낸 활은 활 뼈에 단단히 붙임

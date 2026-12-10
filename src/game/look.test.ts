@@ -47,3 +47,29 @@ test('pick: 공격 동작이 없는 그림이면 공격 중에도 걷기·대기
   updateLook(l, 0, 0, 0, 1, 0.45);
   expect(pick(l, 0.1, { idle: { frames: 4 } }, 0.6).anim).toBe('idle');
 });
+
+const ALL = { ...ANIMS, cast: { frames: 6 }, death: { frames: 6 } };
+
+test('기술을 쓰면 cast, 그동안 쏘아도 cast 가 이어진다', () => {
+  const l = newLook(0, 0, 0, 0);
+  updateLook(l, 1.0, 0, 0, 0, 0.45, 1);
+  expect(pick(l, 1.1, ALL, 0.6).anim).toBe('cast');
+  updateLook(l, 1.2, 0, 0, 1, 0.45, 1);
+  expect(pick(l, 1.3, ALL, 0.6)).toEqual({ anim: 'cast', frame: 3 });
+  updateLook(l, 2.0, 0, 0, 2, 0.45, 1);
+  expect(pick(l, 2.0, ALL, 0.6).anim).toBe('attack');
+});
+
+test('cast 그림이 없으면 attack 으로 대신한다', () => {
+  const l = newLook(0, 0, 0, 0);
+  updateLook(l, 1.0, 0, 0, 0, 0.45, 1);
+  expect(pick(l, 1.1, ANIMS, 0.6).anim).toBe('attack');
+});
+
+test('쓰러지면 death 를 한 번 돌고 마지막 프레임에 멈춘다', () => {
+  const l = newLook(0, 0, 0, 0);
+  updateLook(l, 5.0, 0, 0, 0, 0.45, 0, false);
+  expect(pick(l, 5.15, ALL, 0.6)).toEqual({ anim: 'death', frame: 1 });
+  updateLook(l, 9.0, 0, 0, 0, 0.45, 0, false);
+  expect(pick(l, 9.0, ALL, 0.6)).toEqual({ anim: 'death', frame: 5 });
+});

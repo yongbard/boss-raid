@@ -1,6 +1,6 @@
 // 세계 상태 → 화면. 사람·보스는 그림이 있으면 그림(src/game/art.ts), 없으면 도형. 탄은 많아서 미리 만든 이미지를 돌려 쓴다
 import Phaser from 'phaser';
-import type { Hazard, World } from '../core/types';
+import type { CharId, Hazard, World } from '../core/types';
 import type { BossId } from '../core/bosses';
 import { artMeta, type ArtMeta } from './art';
 import { dir8, newLook, pick, updateLook, type Look } from './look';
@@ -26,7 +26,8 @@ export class Drawer {
   private puppets = new Map<string, Puppet>();
   private water: boolean;
 
-  constructor(private scene: Phaser.Scene, private boss: BossId) {
+  /** chars = 사람 번호마다 캐릭터 (그림 이름) */
+  constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
     this.water = boss === 'deep'; // 끌림 장판을 물색으로 (심해 군주 소용돌이, 아니면 모래 늪 색)
     scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
     if (!scene.textures.exists('bullet')) { // 다시 하기로 장면을 다시 열 때는 이미 있음
@@ -68,10 +69,9 @@ export class Drawer {
       g.fillStyle(0xd04a3a, 1).fillRect(b.x - b.r, barY, (b.r * 2 * b.hp) / b.maxHp, 8);
     }
     for (const p of w.players) {
-      // shortcut: 모든 사람을 궁수 그림으로, 5b 에서 캐릭터별로
       const boss = w.bosses[0], gy = p.y + PLAYER.r;
       const buffed = w.t < p.shieldUntil || (p.guard && w.t < p.guard.until) || (p.wall && w.t < p.wall.until) || (p.counter && w.t < p.counter.until);
-      if (this.puppet('p' + p.id, 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
+      if (this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r)) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
         g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
         if (p.id === me) g.lineStyle(2, 0xffffff, w.t < p.invulnUntil ? 0.25 : 0.55).strokeEllipse(p.x, gy - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
         if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeEllipse(p.x, gy - 3, PLAYER.r * 3.2, PLAYER.r * 1.3);
@@ -97,20 +97,20 @@ export class Drawer {
     else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
   }
 
-  /** name 그림이 있으면 (x, y) 발 자리에 그리고 그 정보를, 없으면 undefined. act 가 바뀌면 공격 동작(hold 초), 공격 중에는 aim 쪽, 아니면 face 쪽을 본다 */
+  /** name 그림이 있으면 (x, y) 발 자리에 그리고 그 정보를, 없으면 undefined. act 가 바뀌면 공격, cast 가 바뀌면 기술 동작(hold 초), 그동안 aim 쪽, 아니면 face 쪽을 본다 */
   private puppet(key: string, name: string, w: World, x: number, y: number, act: number, hold: number,
-    face: { x: number; y: number }, aim: { x: number; y: number } | undefined, alive: boolean): ArtMeta | undefined {
+    face: { x: number; y: number }, aim: { x: number; y: number } | undefined, alive: boolean, cast = 0): ArtMeta | undefined {
     const m = artMeta(this.scene, name);
     if (!m) return undefined;
     let p = this.puppets.get(key);
     if (!p) {
       for (const an in m.anims) this.scene.textures.get(`${name}_${an}`).setFilter(Phaser.Textures.FilterMode.LINEAR); // 칠한 3D 그림은 부드럽게
-      p = { sprite: this.scene.add.sprite(x, y, `${name}_idle`, 0).setOrigin(m.originX, m.originY), look: newLook(x, y, w.t, act) };
+      p = { sprite: this.scene.add.sprite(x, y, `${name}_idle`, 0).setOrigin(m.originX, m.originY), look: newLook(x, y, w.t, act, cast) };
       this.puppets.set(key, p);
     }
-    updateLook(p.look, w.t, x, y, act, hold);
+    updateLook(p.look, w.t, x, y, act, hold, cast, alive);
     const { anim, frame } = pick(p.look, w.t, m.anims, CYCLE);
-    const v = anim === 'attack' && aim ? aim : face;
+    const v = (anim === 'attack' || anim === 'cast') && aim ? aim : face;
     p.sprite.setTexture(`${name}_${anim}`, dir8(v.x, v.y) * m.anims[anim].frames + frame)
       .setPosition(x, y).setDepth(4 + y / 10000).setTint(alive ? 0xffffff : 0x555555).setVisible(true); // 아래쪽이 앞
     return m;

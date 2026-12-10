@@ -1,10 +1,12 @@
-"""사람 모양 3D 모델에 뼈대를 넣고 대기·걷기·활쏘기를 만들어 8방향 × 프레임으로 찍는다 (Blender 안에서 돎). 공통 부분은 common.py
+"""사람 모양 3D 모델에 뼈대를 넣고 대기·걷기·공격·기술·쓰러짐을 만들어 8방향 × 프레임으로 찍는다 (Blender 안에서 돎). 공통 부분은 common.py
 
-blender.exe -b -t 10 -P src/tools/blend/human.py -- {TripoSR 폴더} {원화} out_dir [--elev 35] [--size 512] [--preview 1] [--bow x,y;x,y;...]
+blender.exe -b -t 10 -P src/tools/blend/human.py -- {TripoSR 폴더} {원화} out_dir [--kind archer|guard|astro] [--elev 35] [--size 512] [--preview 1] [--bow x,y[,r];...] [--hands rx,ry;lx,ly]
 - TripoSR 폴더: mesh.obj + texture.png (--bake-texture). obj 는 Z 가 위, 정면이 +X
 - 원화: 정면 A자 원화. 앞을 보는 면에는 원화를 그대로 입히고(선명), 옆·뒤는 AI 가 구운 색
-- --bow: 원화에서 활을 따라 찍은 점들(원화 픽셀). 그 근처의 가장 앞쪽 면을 활로 떼어 늘 세워 둔다
-나오는 것: out_dir/{idle|walk|attack}/{방향}_{프레임}.png. 방향 번호는 게임 각도 / 45 (0 = 오른쪽, 2 = 아래, 6 = 위)
+- --kind: 공격·기술 자세와 소품을 쥔 손. archer = 왼손 활, guard = 오른손 칼(손을 따라 돎), astro = 오른손 지팡이
+- --bow: 원화에서 소품(활·칼·지팡이)을 따라 찍은 점들(원화 픽셀, r = 그 점 둘레 넓이 픽셀). 그 근처의 가장 앞쪽 면을 떼어 손에 붙인다
+- --hands: 원화에서 찍은 오른손·왼손(원화 픽셀, 원화의 왼쪽이 오른손). 없으면 모양에서 찾음(궁수 기준)
+나오는 것: out_dir/{idle|walk|attack|cast|death}/{방향}_{프레임}.png. 방향 번호는 게임 각도 / 45 (0 = 오른쪽, 2 = 아래, 6 = 위)
 --preview 1 이면 방향 2(정면)·0(옆)·6(뒤)만 찍는다 (자세 확인용)
 """
 import math, sys
@@ -20,7 +22,9 @@ import common
 tsr, art, out, opt = common.args()
 elev, size, preview = float(opt.get('--elev', 35)), int(opt.get('--size', 512)), opt.get('--preview') == '1'
 bow_px = [tuple(map(float, p.split(','))) for p in opt['--bow'].split(';')] if '--bow' in opt else []
-ANIMS = {'idle': 6, 'walk': 12, 'attack': 6}  # 동작별 프레임 수
+kind = opt.get('--kind', 'archer')
+prop_side = 'L' if kind == 'archer' else 'R'
+ANIMS = {'idle': 6, 'walk': 12, 'attack': 6, 'cast': 6, 'death': 6}  # 동작별 프레임 수
 
 m = common.load(tsr, art)
 bow_obj = common.split_prop(m, bow_px)
@@ -47,6 +51,8 @@ body = ~bow
 foot_r = mean(body & (z < 0.12) & (x < 0), (-0.22, 0, 0.05)); foot_l = mean(body & (z < 0.12) & (x > 0), (0.22, 0, 0.05))
 hand_r = mean(body & (x < -0.45) & (z > 0.75) & (z < 1.15), (-0.55, 0, 0.95))
 hand_l = mean(body & (x > 0.32) & (x < 0.52) & (z > 0.9) & (z < 1.25), (0.45, 0, 1.07))
+if '--hands' in opt:
+    hand_r, hand_l = (Vector((hx, 0, hz)) for hx, hz in (m.img_to_mesh(*map(float, h.split(','))) for h in opt['--hands'].split(';')))
 print('landmarks foot', foot_r[:], foot_l[:], 'hand', hand_r[:], hand_l[:])
 
 # ---- 뼈대
@@ -71,7 +77,8 @@ for side, sx, hand in (('L', 1, hand_l), ('R', -1, hand_r)):
     hip = Vector((0.12 * sx, -0.05, 0.95)); knee = Vector(((hip.x + foot.x) / 2, -0.08, 0.52))
     bone(f'thigh.{side}', hip, knee, 'hips')
     bone(f'shin.{side}', knee, (foot.x, -0.05, 0.08), f'thigh.{side}', True)
-bb = bone('bow', hand_l, hand_l + Vector((0, 0, 0.3)), 'forearm.L'); bb.use_inherit_rotation = False  # 활은 늘 세움
+hand_p = hand_l if prop_side == 'L' else hand_r
+bb = bone('bow', hand_p, hand_p + Vector((0, 0, 0.3)), f'forearm.{prop_side}'); bb.use_inherit_rotation = kind == 'guard'  # 칼은 손을 따라 돎, 활·지팡이는 늘 세움 (높이 쥔 지팡이를 팔과 같이 돌리면 옆으로 눕는다)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- 살 붙이기: 자동 무게 뒤, 망토·활은 직접
@@ -118,10 +125,22 @@ def pose(name, p):
         pb['hips'].rotation_euler.z = math.radians(10 * w)
         pb['chest'].rotation_euler.z = math.radians(-12 * w)
         pb['cloak'].rotation_euler.x = math.radians(26 + 8 * math.sin(4 * math.pi * p))
-    elif name == 'attack':  # 몸을 틀어 겨누고 활 든 왼팔을 반쯤 들고, 오른손으로 당겼다 놓기 (팔을 크게 들면 몸과 이어진 면이 늘어남)
+    elif name == 'death':  # 무릎 꿇고 앞으로 쓰러짐 (뒤로 누우면 테두리가 커져서 모든 그림이 작아짐)
+        k = min(1.0, p / 0.8); k = k * k * (3 - 2 * k)
+        for sd in 'LR':
+            pb[f'thigh.{sd}'].rotation_euler.x = math.radians(-10 * k)
+            pb[f'shin.{sd}'].rotation_euler.x = math.radians(90 * k)
+            pb[f'upper_arm.{sd}'].rotation_euler.x = math.radians(-12 * k)
+        pb['spine'].rotation_euler.x = math.radians(35 * k)
+        pb['chest'].rotation_euler.x = math.radians(15 * k)
+        pb['head'].rotation_euler.x = math.radians(20 * k)
+        rig.location.z = -0.45 * k
+        pb['bow'].rotation_euler.z = math.radians((60 if prop_side == 'L' else -60) * k)  # 소품도 바깥으로 쓰러짐
+    elif kind == 'archer':  # 몸을 틀어 겨누고 활 든 왼팔을 반쯤 들고, 오른손으로 당겼다 놓기 (팔을 크게 들면 몸과 이어진 면이 늘어남). 기술은 뒤로 젖혀 위로 쏘기
         k = min(1.0, p * 2.5)
         release = max(0.0, (p - 0.66) / 0.34)
         pb['spine'].rotation_euler.z = math.radians(-12 * k)
+        if name == 'cast': pb['spine'].rotation_euler.x = math.radians(-12 * k)
         pb['chest'].rotation_euler.z = math.radians(-10 * k)
         pb['upper_arm.L'].rotation_euler.x = math.radians(-50 * k)
         pb['forearm.L'].rotation_euler.x = math.radians(-20 * k)
@@ -129,6 +148,37 @@ def pose(name, p):
         pb['forearm.R'].rotation_euler.x = math.radians(-75 * k * (1 - 0.6 * release))
         # 활은 돌리지 않는다: 얇은 활이 조각나 있어 돌리면 떨어져 보임
         pb['cloak'].rotation_euler.x = math.radians(5 + 6 * release)
+    elif kind == 'guard' and name == 'attack':  # 칼을 들어 올렸다가 몸을 틀며 내리치기, 방패는 앞에
+        up, down = min(1.0, p / 0.4), min(1.0, max(0.0, (p - 0.4) / 0.35))
+        pb['upper_arm.R'].rotation_euler.x = math.radians(-75 * up + 85 * down)
+        pb['forearm.R'].rotation_euler.x = math.radians(-40 * up + 30 * down)
+        pb['spine'].rotation_euler.z = math.radians(-14 * up + 28 * down)
+        pb['spine'].rotation_euler.x = math.radians(10 * down)
+        pb['upper_arm.L'].rotation_euler.x = math.radians(-25 * min(1.0, p * 3))
+    elif kind == 'guard':  # 기술(막기·철벽·반격): 웅크려 방패를 앞으로
+        k = min(1.0, p * 3)
+        pb['upper_arm.L'].rotation_euler.x = math.radians(-50 * k)
+        pb['forearm.L'].rotation_euler.x = math.radians(-35 * k)
+        pb['spine'].rotation_euler.z = math.radians(-15 * k)
+        pb['spine'].rotation_euler.x = math.radians(8 * k)
+        for sd in 'LR':
+            pb[f'thigh.{sd}'].rotation_euler.x = math.radians(-20 * k)
+            pb[f'shin.{sd}'].rotation_euler.x = math.radians(30 * k)
+        rig.location.z = -0.05 * k
+    elif name == 'attack':  # 점성술사: 지팡이를 앞으로 내밀기
+        k = min(1.0, p * 3)
+        pb['upper_arm.R'].rotation_euler.x = math.radians(-60 * k)
+        pb['forearm.R'].rotation_euler.x = math.radians(-20 * k)
+        pb['spine'].rotation_euler.z = math.radians(10 * k)
+        pb['upper_arm.L'].rotation_euler.x = math.radians(-20 * k)
+        pb['bow'].rotation_euler.x = math.radians(50 * k)
+    else:  # 점성술사 기술: 지팡이를 높이 들고 왼팔을 벌리며 뒤로 젖힘
+        k = min(1.0, p * 2.5)
+        pb['upper_arm.R'].rotation_euler.x = math.radians(-95 * k)
+        pb['forearm.R'].rotation_euler.x = math.radians(-15 * k)
+        pb['upper_arm.L'].rotation_euler.x = math.radians(-45 * k)
+        pb['chest'].rotation_euler.x = math.radians(-8 * k)
+        pb['head'].rotation_euler.x = math.radians(-8 * k)
 
 common.render(m, rig, pose, ANIMS, out, size, elev, preview)
 print('human done', out)

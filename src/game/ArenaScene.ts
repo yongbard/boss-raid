@@ -2,7 +2,7 @@
 // 멀티(session + fight): 방장 폰이 보스를 돌리고 나머지는 따라 함(follower). 다른 사람은 인형(remote), 초당 15번 주고받음
 // 주소 옵션(판 없이 확인용): ?boss=queen·deep (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복), ?perf=1 (성능 시험)
 import Phaser from 'phaser';
-import type { Boss, PlayerInput, RunState, SkillKey, World } from '../core/types';
+import type { Boss, CharId, PlayerInput, RunState, SkillKey, World } from '../core/types';
 import { createWorld, enrageMul, step } from '../core/world';
 import { BOSSES, type BossId } from '../core/bosses';
 import { advanceFrame, STEP } from '../core/clock';
@@ -26,6 +26,9 @@ type Fight = Extract<PeerMsg, { t: 'fight' }>;
 type Data = { run?: RunState; session?: Session; fight?: Fight };
 const bossIdOf = ({ run: r, fight: f }: Data = {}): BossId =>
   f ? STAGES[f.stage].boss : r ? STAGES[r.stage].boss : (params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom';
+/** 사람 번호마다 캐릭터: 같이 하기면 자리마다 고른 것, 혼자면 판의 캐릭터, 판 없이 확인용이면 궁수 */
+const charsOf = ({ run: r, session: s, fight: f }: Data = {}): CharId[] =>
+  f && s ? f.fighters.map(seat => s.picks.get(seat) ?? 'archer') : [r?.char ?? 'archer'];
 const HIDDEN_MS = 10_000; // 보스전 중 화면이 이만큼 가려져 있으면 연결을 끊음
 
 export class ArenaScene extends Phaser.Scene {
@@ -53,9 +56,10 @@ export class ArenaScene extends Phaser.Scene {
 
   constructor() { super('arena'); }
 
-  /** 사람(모두 궁수 그림)과 이 판 보스의 그림. 없으면 도형으로 그린다 */
+  /** 이 판 사람들의 캐릭터와 보스의 그림. 없으면 도형으로 그린다 */
   preload() {
-    loadArt(this, ['archer', bossIdOf(this.scene.settings.data as Data)]);
+    const data = this.scene.settings.data as Data;
+    loadArt(this, [...new Set(charsOf(data)), bossIdOf(data)]);
   }
 
   create(data: Data) {
@@ -100,7 +104,7 @@ export class ArenaScene extends Phaser.Scene {
       : only >= 1 && only <= 8
         ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
         : boss.think;
-    this.drawer = new Drawer(this, id);
+    this.drawer = new Drawer(this, id, charsOf(data));
     this.controls = this.me >= 0 ? new Controls(this) : undefined;
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
     this.hudText = this.add.text(276, 18, '', { fontSize: '22px', color: '#ffffff' }).setScrollFactor(0).setDepth(91);

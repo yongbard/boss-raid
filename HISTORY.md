@@ -112,3 +112,18 @@
 - 버섯왕: 사용자 Gemini 원화 data/art/mushroom/front.png → TripoSR(격자 384, 텍스처 2048, 3분, data/art/mushroom/tsr/0) → src/tools/blend/mushroom.py(뼈 다리·몸·얼굴·갓·팔, 자동 무게 실패 → 가까운 뼈 둘, 갓은 통째로 갓 뼈: 가장자리 늘어남 없앰) 대기 6·돌진 8·공격 6 × 8방향(160장, 1분) → dirs.py --r 70 → src/public/art/mushroom_*.png(187 × 218, 합 5.7MB). 보기 data/art/mushroom/showcase.gif. 크롬 ?boss=mushroom: 사람 쪽 보기, 공격·돌진 동작, 다시 열기 확인. 그림이 없으면 도형(콘솔에 json 읽기 실패 한 줄).
 - 남은 것: 몸통이 늘어나는 곳에 외곽선 껍질의 검은 줄이 조금 보임, 보스 시트가 커서(5.7MB) 폰 첫 불러오기가 느릴 수 있음(5d 에서 색 줄이기), 보스가 위쪽에 있으면 갓이 화면 위에 잘림(카메라는 내 캐릭터를 따라감).
 - push(사용자 "push"): 5a 를 main 에 합쳐 push(43c588e..d5673c3), Actions 성공, 배포된 https://yongbard.github.io/boss-raid/art/mushroom.json 200.
+
+## 2026-12-10 11:10 ~ 11:50 5b 캐릭터 그림 (가지 art-5b)
+
+- 사용자가 원화 10장을 만듦(data/art/{guard, astro, queen, minion, beetle, arrow, star, floor_mushroom, floor_queen, floor_deep}). 심해 군주(deep)는 아직 없음. star 는 파일 이름이 Gemini_Generated_Image_... 그대로.
+- TripoSR(격자 384, 텍스처 2048): data/art/guard/tsr/0, data/art/astro/tsr/0 (각 2분).
+- src/tools/blend/human.py: --kind archer|guard|astro (공격·기술 자세, 소품 쥔 손), --hands 원화에서 찍은 손 자리, 동작에 기술 6·쓰러짐 6 추가(무릎 꿇고 앞으로: 뒤로 누우면 테두리가 커짐). 칼은 손을 따라 돌고 활·지팡이는 늘 세움(높이 쥔 지팡이를 팔과 같이 돌리면 옆으로 누움), 공격 때 지팡이만 앞으로 기울임, 쓰러질 때 소품도 바깥으로 쓰러짐.
+- src/tools/blend/common.py split_prop: 점마다 넓이 r(원화 픽셀). 두 끝 모두 r 이면 뒷면까지 뗌(지팡이 머리 조각이 떠 있던 것 고침).
+- src/tools/dirs.py: --height 는 대기 동작의 키 기준(칼을 들거나 쓰러지는 동작이 다른 그림을 작게 만들지 않게).
+- 명령:
+  수문장 --kind guard --bow "280,567;240,665;150,790;60,904" --hands "233,613;587,533"
+  점성술사 --kind astro --bow "169,180,90;169,280,90;178,360;189,467;243,1053" --hands "189,467;669,620"
+  궁수 data/art/archer/tsr2/0 + front_clean.png --kind archer --bow (5a 와 같은 활 점 13개) → data/art/archer/anim6
+  dirs.py --height 112 → src/public/art/{guard 148 × 145, astro 135 × 133, archer 97 × 130}, 셋 합 7.9MB. 8방향 × 36프레임, 캐릭터마다 4 ~ 5분.
+- 게임: src/game/look.ts 에 기술(쿨타임 합이 바뀌면 cast, 도는 동안 공격이 끊지 않음)·쓰러짐(death 한 번 돌고 마지막 프레임). ArenaScene 이 사람 번호마다 캐릭터(같이 하기 = 자리마다 고른 것, 혼자 = 판의 캐릭터)를 불러와 그림. 시험 176개. 크롬에서 수문장 판 시작 → 수문장 그림, 왼쪽 보기 확인.
+- 보기: data/art/{guard, astro}/prev_check.png (src/tools/prev_sheet.py).
