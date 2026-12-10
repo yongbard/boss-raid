@@ -160,3 +160,4 @@
 - 제목: 바닥 그림(어둡게) + 캐릭터 카드 3(정면 대기 그림), 난이도 버튼 쉬움·어려움·전문가(src/data/difficulty.ts 의 name 만, 저장·통신은 키).
 - 방·결과·끊김·판 끝 화면: 배치 그대로 틀만.
 - 확인: Chrome(창이 가려져 rAF 1fps 라 game.step 으로 직접 돌림), wrangler dev 로 같이 하기 두 창(방장 메뉴 열린 채 손님 보스 움직임, 손님 나가기 → 방장에서 죽음), npm run build. 시험 179개. 폰은 못 봄.
+- push(사용자 "main 올리고 push"): ui-5e 를 main 에 합쳐 push(015d4c1..bc9583a), Actions 성공, 배포된 fonts/gowun-batang-700.woff 200. 사용자: 앞으로 이 프로젝트는 묻지 않고 push 해도 됨.
