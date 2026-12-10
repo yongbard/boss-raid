@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { CharId, Difficulty } from '../core/types';
 import { newRun } from '../core/run';
 import { CHARS } from '../data/characters';
+import { DIFFICULTY } from '../data/difficulty';
 import { normalizeCode } from '../net/code';
 import { connectRoom, createRoom, type Net } from '../net/room';
 import { Session } from '../net/session';
@@ -100,7 +101,7 @@ export class RoomScene extends Phaser.Scene {
       if (net.host) this.sendLobby(); else net.send({ t: 'pick', char: c });
       this.paint();
     }, 26) }));
-    const diffs = net.host ? (['easy', 'hard', 'expert'] as Difficulty[]).map((d, i) => ({ d, b: button(this, 440 + i * 200, 520, d, () => {
+    const diffs = net.host ? (['easy', 'hard', 'expert'] as Difficulty[]).map((d, i) => ({ d, b: button(this, 440 + i * 200, 520, DIFFICULTY[d].name, () => {
       s.diff = d; this.sendLobby(); this.paint();
     }) })) : [];
     const diffText = net.host ? undefined : label(this, 640, 520, '', 26).setOrigin(0.5);
@@ -117,7 +118,7 @@ export class RoomScene extends Phaser.Scene {
       });
       for (const { c, b } of chars) b.setKind(c === s.picks.get(net.seat) ? 'gold' : 'wood');
       for (const { d, b } of diffs) b.setKind(d === s.diff ? 'gold' : 'wood');
-      diffText?.setText(`난이도 ${s.diff} (방장이 고름)`);
+      diffText?.setText(`난이도 ${DIFFICULTY[s.diff].name} (방장이 고름)`);
     };
     this.paint();
   }
