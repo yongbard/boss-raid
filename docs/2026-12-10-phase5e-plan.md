@@ -30,7 +30,7 @@
 
 ---
 
-### 과제 1: 글꼴과 공통 틀 (ui.ts)
+### Task 1: 글꼴과 공통 틀 (ui.ts)
 
 파일
 - 만듦: src/tools/font_subset.py, src/public/fonts/gowun-batang-700.woff, src/public/fonts/OFL.txt
@@ -65,7 +65,7 @@ curl -L -o data/fonts/OFL.txt https://github.com/google/fonts/raw/main/ofl/gowun
 - [ ] 7. 확인: npx tsc --noEmit 오류 0, npx vitest run 176 통과, grep 으로 ui.ts·perf.ts 밖에 add.text 없음. Chrome 에서 제목·정비·전투 화면이 명조·나무 버튼으로 나오고 새로고침 첫 화면부터 명조인지(Network 에서 woff 한 번).
 - [ ] 8. README "실행"에 글꼴 다시 만들기 명령, "폴더 구조"에 src/public/fonts 와 src/tools/font_subset.py. 커밋 "5e-1: 명조 글꼴(쓰는 글자만), 공통 버튼·틀".
 
-### 과제 2: 조이스틱 설정과 고정 조이스틱
+### Task 2: 조이스틱 설정과 고정 조이스틱
 
 파일
 - 만듦: src/game/stick.ts, src/game/stick.test.ts
@@ -95,7 +95,7 @@ test('설정: 저장소가 없으면 떠다님, 바꾸면 기억', () => { /* gl
 - [ ] 5. 확인: vitest 전체 통과. Chrome 에서 ?pattern=1 로 고정 모드(콘솔에서 localStorage.setItem('boss-raid-stick','fixed') 후 새로고침) — 기본 자리 근처만 움직이고 먼 곳은 안 움직임.
 - [ ] 6. 커밋 "5e-2: 조이스틱 떠다님/고정 설정, 손 뗐을 때도 흐리게".
 
-### 과제 3: 일시정지 메뉴
+### Task 3: 일시정지 메뉴
 
 파일
 - 만듦: src/game/pause.ts
@@ -125,7 +125,7 @@ test('설정: 저장소가 없으면 떠다님, 바꾸면 기억', () => { /* gl
   - Esc 로 열고 닫힘. 버튼 진하기·조이스틱을 바꾸고 닫으면 바로 반영.
 - [ ] 5. vitest·tsc 통과. 커밋 "5e-3: 일시정지 메뉴 (계속·버튼 진하기·조이스틱·나가기)".
 
-### 과제 4: 전투 화면
+### Task 4: 전투 화면
 
 파일: 고침 src/game/ArenaScene.ts (drawHud, create 의 HUD 부분), src/game/input.ts (draw 의 겉모습)
 
@@ -138,7 +138,7 @@ test('설정: 저장소가 없으면 떠다님, 바꾸면 기억', () => { /* gl
 - [ ] 4. 확인: Chrome 에서 세 캐릭터 × 버섯왕 한 번씩(?boss 가 아닌 보통 판), 본 그림 battle.html A 와 비교. 보스 그림이 이름을 가리지 않음. 경고 표시가 위 HUD 에 더 가려지지 않음(위 띠 높이 100 안). ?perf=1 에서 프레임이 전과 같은 수준(20ms 넘는 프레임 비율).
 - [ ] 5. 커밋 "5e-4: 전투 화면 HUD·조작 버튼 워크풍".
 
-### 과제 5: 정비 화면
+### Task 5: 정비 화면
 
 파일: 고침 src/game/CampScene.ts, src/data/items.ts (SHOP 에 text 추가), src/data/difficulty.ts (과제 6 과 같이 해도 됨)
 
@@ -170,7 +170,7 @@ feather  목숨 +1 (스테이지마다 1개)
 - [ ] 4. 확인: Chrome 에서 혼자 판 정비 화면을 screens.html 2번과 비교. 사기·팔기·능력치·스킬 찍기가 전처럼 되고 저장됨(새로고침 후 이어 하기). 같이 하기 정비(준비 → 준비함). 버튼 높이 56 이상(Chrome 콘솔에서 Btn 크기 확인하거나 눈으로).
 - [ ] 5. vitest·tsc 통과. 커밋 "5e-5: 정비 화면 칸·카드 배치, 아이템 설명".
 
-### 과제 6: 제목 화면과 난이도 이름
+### Task 6: 제목 화면과 난이도 이름
 
 파일: 고침 src/game/TitleScene.ts, src/data/difficulty.ts, src/game/RoomScene.ts(난이도 글자만)
 
@@ -180,7 +180,7 @@ feather  목숨 +1 (스테이지마다 1개)
 - [ ] 4. 확인: Chrome 에서 screens.html 3번과 비교, 고르기·시작·이어 하기·같이 하기 동작, ?room=코드 링크로 바로 방에 들어가는 것 그대로. 글꼴 다시 만들기(없는 글자 0).
 - [ ] 5. vitest(난이도 키를 쓰는 테스트가 그대로 통과)·tsc. 커밋 "5e-6: 제목 화면(바닥 그림·캐릭터 카드), 난이도 이름 한글".
 
-### 과제 7: 나머지 화면, 마무리, 기록
+### Task 7: 나머지 화면, 마무리, 기록
 
 파일: 고침 src/game/RoomScene.ts, src/game/ArenaScene.ts(showResult, 끊김 화면), src/game/CampScene.ts(end, 구경), README.md, HISTORY.md, conversations/2026-12-10.md
 
