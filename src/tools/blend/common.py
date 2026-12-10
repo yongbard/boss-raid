@@ -138,6 +138,28 @@ def split_prop(m, px):
         m.me, m.co, m.nv, m.x, m.y, m.z, m.loop_v = me, co, nv, x, y, z, loop_v
     return bow_obj
 
+def skin(m, rig, skip=()):
+    """뼈대에 살 붙이기: 자동 무게(bone heat), 실패하면 skip 을 뺀 가까운 뼈 둘에 거리 반비례로"""
+    obj, me, co, nv, arm_data = m.obj, m.me, m.co, m.nv, rig.data
+    bpy.ops.object.select_all(action='DESELECT'); obj.select_set(True); rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    empty = sum(1 for vv in me.vertices if not vv.groups)
+    print('weights: verts without group', empty, '/', nv)
+    if empty > nv * 0.05:  # 자동 무게 실패: 가까운 뼈 둘에 거리 반비례로
+        for g in list(obj.vertex_groups): obj.vertex_groups.remove(g)
+        segs = [(b.name, np.array(b.head_local[:]), np.array(b.tail_local[:])) for b in arm_data.bones if b.name not in skip]
+        dist = np.stack([np.linalg.norm(co - (h + np.clip(((co - h) @ (t_ - h)) / ((t_ - h) @ (t_ - h)), 0, 1)[:, None] * (t_ - h)), axis=1) for _, h, t_ in segs], 1)
+        groups = [obj.vertex_groups.new(name=n) for n, _, _ in segs]
+        order = np.argsort(dist, 1)
+        for i in range(nv):
+            a_, b_ = order[i, 0], order[i, 1]; da, db = dist[i, a_] + 1e-4, dist[i, b_] + 1e-4
+            wa = (1 / da) / (1 / da + 1 / db)
+            if db > da * 2: wa = 1.0  # 두 번째가 훨씬 멀면 하나만
+            groups[a_].add([i], float(wa), 'REPLACE')
+            if wa < 1: groups[b_].add([i], float(1 - wa), 'REPLACE')
+        print('weights: fallback nearest two bones')
+
 
 def outline(obj, thickness):
     """뒤집힌 껍질 외곽선 (재질 2번). 뼈대 변형 다음에 오게 뼈대를 붙인 뒤 부른다"""
@@ -176,4 +198,4 @@ def render(m, root, pose, anims, out, size=512, elev=35.0, preview=False):
     # 바닥 중심(발 자리, 원점)이 그림의 어느 점에 찍히는지: 화면 가운데는 (0,0,1), 원점은 그 아래 cos(elev) 만큼
     gy = size / 2 + math.cos(e) * size / cam.data.ortho_scale
     (out / 'camera.json').write_text(json.dumps({'size': size, 'groundX': size / 2, 'groundY': gy, 'ppu': size / cam.data.ortho_scale, 'radius': m.radius}))
-    print('rig_anim done', out)
+    print('render done', out)
