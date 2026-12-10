@@ -1,13 +1,14 @@
 // 보스 2 모래 여왕 (설계 6.2 #2, 만드는 방식은 docs/2026-12-08-phase2c1-plan.md). hard 기준 출발값
+import { HIT } from './hit';
 export const QUEEN = {
   hp: 14000, r: 75, x: 0, y: -200,
   firstAt: 2, gap: 1.1, phase2: 0.6, phase3: 0.25,
-  p1: { r: 110, warn: 0.8, active: 4, slow: 0.4, pull: 90, tick: 0.5, dmg: 10, busy: 1.2 },                 // 모래 늪
-  p2: { count: 6, r: 70, within: 300, delay: 0.15, warn: 0.9, active: 0.2, dmg: 70, busy: 1.8 },            // 모래 기둥
-  p3: { hide: 1.2, r: 120, active: 0.3, dmg: 110, busy: 2.0 },                                              // 땅속 잠행
-  p4: { count: 13, spacing: 90, r: 26, speed: 300, gapCount: 2, dmg: 45, second: 0.9, lead: 0.6, busy: 2.0 }, // 풍뎅이 떼. lead 초만큼 투기장 밖에서 다가옴(예고 대신)
+  p1: { r: 110, warn: 0.8, active: 4, slow: 0.4, pull: 90, tick: 0.5, dmg: HIT.small, busy: 1.2 },                 // 모래 늪
+  p2: { count: 6, r: 70, within: 300, delay: 0.15, warn: 0.9, active: 0.2, dmg: HIT.normal, busy: 1.8 },            // 모래 기둥
+  p3: { hide: 1.2, r: 120, active: 0.3, dmg: HIT.half, busy: 2.0 },                                              // 땅속 잠행
+  p4: { count: 13, spacing: 90, r: 26, speed: 300, gapCount: 2, dmg: HIT.small, second: 0.9, lead: 0.6, busy: 2.0 }, // 풍뎅이 떼. lead 초만큼 투기장 밖에서 다가옴(예고 대신)
   p5: { ring: 250, life: 12, busy: 1.0 },                                                                   // 신기루 (네 자리 중 하나가 진짜)
   p6: { time: 6, sight: 230, busy: 0.8 },                                                                   // 모래 폭풍 (내 둘레 sight 밖 어두움)
-  p7: { count: 2, r: 60, spread: 120, warn: 0.5, speed: 140, time: 6, tick: 0.4, dmg: 18, busy: 1.5 },      // 회오리
-  p8: { count: 3, r: 85, within: 350, apart: 200, reach: 320, anchorJitter: 80, warn: 2.2, active: 1.0, dmg: 220, busy: 3.4 }, // 매장
+  p7: { count: 2, r: 60, spread: 120, warn: 0.5, speed: 140, time: 6, tick: 0.4, dmg: HIT.small, busy: 1.5 },      // 회오리
+  p8: { count: 3, r: 85, within: 350, apart: 200, reach: 320, anchorJitter: 80, warn: 2.2, active: 1.0, dmg: HIT.lethal, busy: 3.4 }, // 매장
 };

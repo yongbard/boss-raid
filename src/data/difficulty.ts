@@ -3,7 +3,7 @@ import type { Difficulty, Mods } from '../core/types';
 
 export const DIFFICULTY: Record<Difficulty, Mods & { name: string; gold: number; drop: number }> = {
   easy: { name: '쉬움', bossHp: 0.7, bossDmg: 0.6, warn: 1.5, finale: false, overlap: false, gold: 1.0, drop: 1 },
-  hard: { name: '어려움', bossHp: 1.0, bossDmg: 1.0, warn: 1.0, finale: true, overlap: false, gold: 1.5, drop: 1.5 },
+  hard: { name: '보통', bossHp: 1.0, bossDmg: 1.0, warn: 1.0, finale: true, overlap: false, gold: 1.5, drop: 1.5 },
   expert: { name: '전문가', bossHp: 1.4, bossDmg: 1.5, warn: 0.75, finale: true, gold: 2.0, drop: 2, overlap: true, enrage: { at: 240, perSec: 0.01 } },
 };
 

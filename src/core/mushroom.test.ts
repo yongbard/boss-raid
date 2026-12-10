@@ -101,6 +101,7 @@ test('같은 시드면 30초 패턴 순서가 같다', () => {
   const order = () => {
     const w = world();
     w.bosses[0].hp = w.bosses[0].maxHp * 0.5;
+    w.players[0].shieldUntil = Infinity; // 하드코어 피해로 일찍 죽으면 패턴이 멈춤
     return run(w, 30, thinkMushroom).filter(e => e.type === 'pattern').map(e => (e as { pattern: number }).pattern);
   };
   const a = order();
@@ -185,7 +186,7 @@ test('패턴 8 숲의 분노: 안전 원 3개는 반지름 350 안, 서로 200 �
   c.x = 0; c.y = -ARENA_R + 30;
   run(w, M.p8.warn + 0.1);
   expect(a.hp).toBe(PLAYER.hp);
-  expect(c.hp).toBe(PLAYER.hp - M.p8.dmg);
+  expect(c.alive).toBe(false); // 즉사
 });
 
 test('패턴 8: 살아 있는 사람마다 닿을 수 있는 안전 원이 있다 (가장자리·여럿 포함)', () => {

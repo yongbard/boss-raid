@@ -1,15 +1,16 @@
 // 보스 1 버섯왕 (설계 6.2 #1). hard 기준 출발값
+import { HIT } from './hit';
 export const MUSHROOM = {
   hp: 9000, r: 70, x: 0, y: -200,
   firstAt: 2,      // 첫 패턴까지(초)
   gap: 1.2,        // 패턴 끝난 뒤 쉬는 시간
   phase2: 0.6, phase3: 0.25, // 체력 비율 구간
-  p1: { count: 3, r: 90, jitter: 150, warn: 1.0, active: 4.0, tick: 0.5, dmg: 12, busy: 1.5 },            // 포자 구름
-  p2: { count: 7, r: 45, spacing: 80, delay: 0.12, warn: 0.7, active: 0.25, dmg: 60, busy: 1.8 },          // 뿌리 찌르기
-  p3: { count: 3, ring: 120, hp: 80, speed: 110, r: 22, dmg: 30, busy: 1.0 },                             // 꼬마 버섯
-  p4: { len: 650, w: 140, warn: 0.9, speed: 1100, active: 0.6, dmg: 90, busy: 1.6 },                      // 몸통 박치기
+  p1: { count: 3, r: 90, jitter: 150, warn: 1.0, active: 4.0, tick: 0.5, dmg: HIT.small, busy: 1.5 },            // 포자 구름
+  p2: { count: 7, r: 45, spacing: 80, delay: 0.12, warn: 0.7, active: 0.25, dmg: HIT.normal, busy: 1.8 },          // 뿌리 찌르기
+  p3: { count: 3, ring: 120, hp: 80, speed: 110, r: 22, dmg: HIT.small, busy: 1.0 },                             // 꼬마 버섯
+  p4: { len: 650, w: 140, warn: 0.9, speed: 1100, active: 0.6, dmg: HIT.half, busy: 1.6 },                      // 몸통 박치기
   p5: { r: 220, warn: 0.8, active: 6.0, slow: 0.5, busy: 1.0 },                                           // 균사 그물
-  p6: { count: 48, gapCount: 5, speed: 260, r: 10, dmg: 40, life: 4, second: 0.8, busy: 1.2 },             // 포자 폭발
+  p6: { count: 48, gapCount: 5, speed: 260, r: 10, dmg: HIT.small, life: 4, second: 0.8, busy: 1.2 },             // 포자 폭발
   p7: { offset: 150, r: 50, busy: 1.0 },                                                                  // 분열
-  p8: { count: 3, r: 85, within: 350, apart: 200, reach: 320, anchorJitter: 80, warn: 2.2, active: 1.0, dmg: 200, busy: 3.4 }, // 숲의 분노. reach = 그물로 느려져도 닿는 거리(220×0.5×2.2 + r)
+  p8: { count: 3, r: 85, within: 350, apart: 200, reach: 320, anchorJitter: 80, warn: 2.2, active: 1.0, dmg: HIT.lethal, busy: 3.4 }, // 숲의 분노. reach = 그물로 느려져도 닿는 거리(220×0.5×2.2 + r)
 };
