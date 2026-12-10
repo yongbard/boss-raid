@@ -1,6 +1,7 @@
 """게임 시트(src/public/art/{이름}.png·json)로 게임과 같은 규칙(방향·동작·그림자·발 기준점)의 보기용 GIF. 시험용(spike).
 
-python src/tools/showcase.py src/public/art/archer data/art/archer/showcase.gif [--scale 2]
+python src/tools/showcase.py src/public/art/archer data/art/archer/showcase.gif [--scale 2] [--r 70]
+--r: 보스처럼 기준점(발 자리)을 판정 원 가운데에 두고 판정 원(반지름 r)을 그린다. 없으면 사람처럼 판정 원 아래쪽에 발
 원을 따라 한 바퀴 걸으며(8방향이 차례로) → 멈춰 숨쉬기 → 위쪽 보스를 향해 세 번 쏘기
 """
 import json, math, sys
@@ -10,24 +11,26 @@ from PIL import Image, ImageDraw
 
 src, dst = Path(sys.argv[1]), sys.argv[2]
 scale = float(sys.argv[sys.argv.index('--scale') + 1]) if '--scale' in sys.argv else 2
-sheet = Image.open(f'{src}.png').convert('RGBA')
+hit = float(sys.argv[sys.argv.index('--r') + 1]) if '--r' in sys.argv else 0
 m = json.loads(Path(f'{src}.json').read_text(encoding='utf-8'))
-fw, fh, cols = m['frameWidth'], m['frameHeight'], m['cols']
-ox, oy = m.get('originX', 0.5) * fw, m.get('originY', 1) * fh
+sheets = {n: Image.open(f'{src}_{n}.png').convert('RGBA') for n in m['anims']}
+fw, fh = m['frameWidth'], m['frameHeight']
+ox, oy = m['originX'] * fw, m['originY'] * fh
 W, H, R = 520, 380, 20  # 화면(게임 좌표), 사람 반지름 PLAYER.r
 ARENA = (42, 74, 50)
 
 def frame(anim, d, f):
-    a = m['anims'][anim]; i = (a['row'] + d) * cols + f % a['frames']
-    return sheet.crop(((i % cols) * fw, (i // cols) * fh, (i % cols + 1) * fw, (i // cols + 1) * fh))
+    f %= m['anims'][anim]['frames']
+    return sheets[anim].crop((f * fw, d * fh, (f + 1) * fw, (d + 1) * fh))
 
 def draw(px, py, anim, d, f, boss=None):
     im = Image.new('RGBA', (W, H), ARENA + (255,)); g = ImageDraw.Draw(im, 'RGBA')
     if boss: g.ellipse((boss[0] - 60, boss[1] - 60, boss[0] + 60, boss[1] + 60), fill=(139, 90, 43), outline=(58, 36, 16), width=4)
-    fy = py + R - 3  # 그림자·발 자리 (draw.ts 와 같음)
-    sh = Image.new('RGBA', (W, H)); ImageDraw.Draw(sh).ellipse((px - R * 1.2, fy - R * 0.45, px + R * 1.2, fy + R * 0.45), fill=(0, 0, 0, 82))
+    fy = py if hit else py + R - 3  # 그림자·발 자리 (draw.ts 와 같음)
+    sr = hit or R * 1.2; sh = Image.new('RGBA', (W, H)); ImageDraw.Draw(sh).ellipse((px - sr, fy - sr * 0.375, px + sr, fy + sr * 0.375), fill=(0, 0, 0, 82))
     im.alpha_composite(sh)  # 반투명 그림자는 겹쳐야 함 (그냥 그리면 덮어써서 새까매짐)
-    im.alpha_composite(frame(anim, d, f), (round(px - ox), round(py + R - oy)))
+    im.alpha_composite(frame(anim, d, f), (round(px - ox), round(fy + (0 if hit else 3) - oy)))
+    if hit: g.ellipse((px - hit, py - hit, px + hit, py + hit), outline=(255, 255, 0, 255), width=2)  # 판정 원
     return im.resize((int(W * scale), int(H * scale)), Image.LANCZOS).convert('RGB')
 
 def dir_of(dx, dy): return round(math.atan2(dy, dx) / (math.pi / 4)) % 8
