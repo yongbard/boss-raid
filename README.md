@@ -21,6 +21,7 @@
 - 2026-12-10: 5단계 그림 설계(docs/2026-12-10-art-design.md): 싸움 화면의 모든 것을 그림으로, 모양 있는 것은 Gemini 원화 → TripoSR 3D → Blender 뼈대·동작 → 35도 위 정사영 8방향, 경고 표시만 코드. 순서 5a ~ 5d. 5a(가지 art-5a, 계획 docs/2026-12-10-phase5a-plan.md): 버섯왕 3D(대기·돌진·공격), 궁수 그림(모든 사람이 궁수 그림, 캐릭터별은 5b), ?art 없이 기본으로 그림(없으면 도형), 장판 테두리는 그림 위. 시험 173개.
 - 2026-12-10: 5b 캐릭터 그림(가지 art-5b): 수문장·점성술사 3D, 세 캐릭터 모두 기술·쓰러짐 동작. 사람마다 자기 캐릭터 그림(같이 하기는 자리마다 고른 캐릭터). 다른 사람의 공격·기술 동작은 아직 안 보임(쏜 시각·쿨타임을 주고받지 않음). 시험 176개.
 - 2026-12-10: 5c 보스 나머지 그림(가지 art-5b): 모래 여왕(신기루 가짜도 같은 그림), 심해 군주(촉수 8), 꼬마 버섯, 풍뎅이(모래 여왕 탄), 화살·별똥(쏜 사람 캐릭터로). 물방울 감옥·포자는 코드 그대로. 보스 시트가 커서(여왕·군주 합 12MB) 5d 에서 줄여야 함.
+- 2026-12-10: 5d(가지 art-5d): 투기장 바닥 그림 3(보스마다), 그림을 png → webp(화질 85, 눈으로 차이 없음)로 바꿔 26MB → 7.9MB(혼자 한 판 약 3MB), 경고 표시에 어두운 테두리(어느 바닥에서도 보이게), 모래 늪 색을 진하게. 폰에서 프레임·불러오기는 아직 확인 못 함.
 
 ## 데이터
 
@@ -78,7 +79,7 @@ warcraft_usemap_1208/
 │   │   ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
 │   │   ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
 │   │   ├── draw.ts               상태 → 화면: 사람·보스는 그림(없으면 도형), 장판 테두리는 그림 위 층, 탄은 이미지 400개 돌려 씀
-│   │   ├── art.ts                그림 불러오기 (art/{이름}.json + {이름}_{동작}.png, 없으면 그림 없음)
+│   │   ├── art.ts                그림 불러오기 (art/{이름}.json + {이름}_{동작}.webp, 없으면 그림 없음)
 │   │   ├── look.ts               그림의 동작·프레임 고르기 (걷기·대기·공격, 8방향)
 │   │   ├── input.ts              조이스틱(왼쪽 절반)·Q·W·E·R 버튼·아이템 4칸(스킬 위)·키보드
 │   │   ├── perf.ts               ?perf=1 성능 시험 (봇 3, 탄 300, 초당 프레임·가장 긴 프레임)
@@ -93,7 +94,7 @@ warcraft_usemap_1208/
 │   │   ├── room.ts               방: 자리 주기, 메시지에 from 붙여 돌리기, 방장 나가면 닫기
 │   │   ├── seats.ts              들어올 수 있는지 (taken·none·full·started)
 │   │   └── worker-configuration.d.ts   npx wrangler types 로 만듦
-│   ├── public/art/               게임용 그림 시트: {이름}.json, {이름}_{동작}.png (사람 idle·walk·attack·cast·death, 줄 = 방향 8, 칸 = 프레임)
+│   ├── public/art/               게임용 그림 시트: {이름}.json, {이름}_{동작}.webp, floor_{보스}.webp(바닥), arrow·star.webp(탄) (사람 idle·walk·attack·cast·death, 줄 = 방향 8, 칸 = 프레임)
 │   └── tools/
 │       ├── smoke.ts              방 서버 확인 (npm run smoke [-- 주소])
 │       ├── blend/common.py       Blender 공통: 모델 불러오기·원화 입히기·소품 떼기·살 붙이기·외곽선·8방향 찍기
@@ -102,7 +103,7 @@ warcraft_usemap_1208/
 │       ├── blend/queen.py        모래 여왕 뼈대·동작 (치마·몸·머리·왕관·팔, 대기 6·이동 8·공격 6)
 │       ├── blend/deep.py         심해 군주 뼈대·동작 (촉수 8, 대기 6·이동 8·공격 6, --thick 앞뒤 두께)
 │       ├── blend/beetle.py       풍뎅이 (뼈 없이 기어가기 4, --yaw 머리 방향)
-│       ├── shot2d.py             탄 원화 2D → 배경 투명·잘라 줄인 png (--glow 빛 그림, --crop)
+│       ├── shot2d.py             탄 원화 2D → 배경 투명·잘라 줄인 webp (--glow 빛 그림, --crop)
 │       ├── dirs.py               찍은 프레임 → 동작별 시트 + json (--height 대기 동작의 키 또는 --r 판정 반지름)
 │       ├── showcase.py           시트로 게임 규칙대로 보기용 GIF (--r 판정 원)
 │       ├── prev_sheet.py         --preview 로 찍은 프레임 한 장으로 (자세 확인용)
@@ -110,6 +111,7 @@ warcraft_usemap_1208/
 ├── data/art/{이름}/             원화(front.png), TripoSR 결과(tsr/0), 찍은 프레임(anim/), 보기용 GIF (git 제외)
 ├── repos/TripoSR, models/hf      3D 만들기 레포·가중치 (git 제외)
 ├── archive/tools/                안 쓰는 도구: sheet.py(픽셀 시트 자르기), render8.py(정지 8방향)
+├── archive/art_png/              webp 로 바꾸기 전 png 시트 (5a ~ 5c)
 ├── .superpowers/                 작업 기록 (git 제외)
 └── conversations/                대화 기록 ({날짜}.md 요약, raw/ 원문)
 ```
@@ -136,8 +138,8 @@ HF_HOME=models/hf PY repos/TripoSR/run.py data/art/{이름}/front.png --pretrain
 BL -b -t 10 -P src/tools/blend/{human|mushroom|queen|deep|beetle}.py -- data/art/{이름}/tsr/0 data/art/{이름}/front.png data/art/{이름}/anim [--preview 1] [--kind archer|guard|astro] [--bow x,y[,r];...] [--hands rx,ry;lx,ly]
 PY src/tools/dirs.py data/art/{이름}/anim --height 112 --out src/public/art/{이름}        (사람)
 PY src/tools/dirs.py data/art/{이름}/anim --r 70 --out src/public/art/{이름}             (보스·졸개·탄: 판정 반지름. 버섯왕 70, 여왕 75, 군주 85, 꼬마 버섯 22, 풍뎅이 26)
-PY src/tools/shot2d.py data/art/arrow/front.png src/public/art/arrow.png --width 64
-PY src/tools/shot2d.py data/art/star/front.png src/public/art/star.png --width 72 --crop 0,180,1344,560 --glow
+PY src/tools/shot2d.py data/art/arrow/front.png src/public/art/arrow.webp --width 64
+PY src/tools/shot2d.py data/art/star/front.png src/public/art/star.webp --width 72 --crop 0,180,1344,560 --glow
 PY src/tools/showcase.py src/public/art/{이름} data/art/{이름}/showcase.gif [--r 70]
 ```
 

@@ -12,9 +12,10 @@ import { PLAYER } from '../data/player';
 
 const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
+const BG = 0x0d1a12; // 게임 바탕색 (src/main.ts backgroundColor)
 type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look };
 const C = {
-  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0xc9a050, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
+  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0x9a5a1a, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
 };
 
@@ -30,7 +31,11 @@ export class Drawer {
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
   constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
     this.water = boss === 'deep'; // 끌림 장판을 물색으로 (심해 군주 소용돌이, 아니면 모래 늪 색)
-    scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
+    if (scene.textures.exists('floor_' + boss)) { // 바닥 그림 한 장을 투기장 크기로 깔고, 원 밖 네 귀퉁이는 바탕색 고리로 덮음
+      scene.add.image(0, 0, 'floor_' + boss).setDisplaySize(ARENA_R * 2, ARENA_R * 2);
+      scene.add.graphics().lineStyle(400, BG, 1).strokeCircle(0, 0, ARENA_R + 200);
+      scene.add.circle(0, 0, ARENA_R).setStrokeStyle(6, C.edge);
+    } else scene.add.circle(0, 0, ARENA_R, C.arena).setStrokeStyle(6, C.edge);
     if (!scene.textures.exists('bullet')) { // 다시 하기로 장면을 다시 열 때는 이미 있음
       const t = scene.make.graphics({}, false);
       t.fillStyle(C.bullet, 1).fillCircle(16, 16, 14).lineStyle(3, 0x6a3fb0, 1).strokeCircle(16, 16, 14);
@@ -142,9 +147,10 @@ export class Drawer {
     const alpha = active ? 0.55 : 0.12 + 0.3 * (1 - Math.min(1, h.warnUntil - w.t));
     const color = h.byPlayer ? C.mine : h.ink ? C.ink : h.pull ? (this.water ? C.water : C.sand) : h.chase ? C.wind : h.slow ? C.slow : C.danger;
     const s = h.shape;
+    const edge = (f: () => void) => { g.lineStyle(6, 0x000000, 0.35); f(); g.lineStyle(2, color, 0.9); f(); }; // 어두운 테두리 밑에 색 테두리: 어느 바닥 그림에서도 보이게
     if (s.k === 'circle') {
       if (!outline) g.fillStyle(color, alpha).fillCircle(s.x, s.y, s.r);
-      if (!active || outline) g.lineStyle(2, color, 0.9).strokeCircle(s.x, s.y, s.r);
+      if (!active || outline) edge(() => g.strokeCircle(s.x, s.y, s.r));
     } else if (s.k === 'rect') {
       const c = Math.cos(s.angle), n = Math.sin(s.angle), hw = s.w / 2;
       const pts = [
@@ -152,11 +158,11 @@ export class Drawer {
         new Phaser.Math.Vector2(s.x + c * s.len + n * hw, s.y + n * s.len - c * hw), new Phaser.Math.Vector2(s.x + c * s.len - n * hw, s.y + n * s.len + c * hw),
       ];
       if (!outline) g.fillStyle(color, alpha).fillPoints(pts, true);
-      if (!active || outline) g.lineStyle(2, color, 0.9).strokePoints(pts, true);
+      if (!active || outline) edge(() => g.strokePoints(pts, true));
     } else if (s.k === 'tri') {
       const pts = s.pts.map(p => new Phaser.Math.Vector2(p.x, p.y));
       if (!outline) g.fillStyle(color, alpha).fillPoints(pts, true);
-      g.lineStyle(2, color, 0.9).strokePoints(pts, true);
+      edge(() => g.strokePoints(pts, true));
     } else {
       if (!outline) g.fillStyle(color, alpha).fillCircle(0, 0, ARENA_R);
       for (const c of s.circles) {

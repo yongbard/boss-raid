@@ -1,4 +1,4 @@
-// 그림 불러오기: src/public/art/{이름}.json + {이름}_{동작}.png (src/tools/dirs.py 가 만듦). 없거나 실패하면 그림 없음 → 도형으로 그림
+// 그림 불러오기: src/public/art/{이름}.json + {이름}_{동작}.webp (src/tools/dirs.py 가 만듦). 없거나 실패하면 그림 없음 → 도형으로 그림
 import Phaser from 'phaser';
 
 /** 시트 한 장 = 한 동작, 줄 = 방향 0 ~ 7, 칸 = 프레임. origin = 발 자리(바닥 중심) */
@@ -11,7 +11,7 @@ export function loadArt(scene: Phaser.Scene, names: string[]): void {
     if (scene.cache.json.exists(key)) continue;
     scene.load.json(key, `art/${name}.json`);
     scene.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, m: ArtMeta) => {
-      for (const anim in m.anims) scene.load.spritesheet(`${name}_${anim}`, `art/${name}_${anim}.png`, { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
+      for (const anim in m.anims) scene.load.spritesheet(`${name}_${anim}`, `art/${name}_${anim}.webp`, { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
     });
   }
 }

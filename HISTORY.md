@@ -139,3 +139,10 @@
 - 크롬 확인: ?boss=queen&pattern=5 가짜 넷이 같은 그림, &pattern=4 풍뎅이 떼, ?boss=deep 군주, ?boss=mushroom&pattern=3 꼬마 버섯, 화살이 날아가는 쪽으로. 별똥은 점성술사 판에서 아직 못 봄. 시험 176개.
 
 - push(사용자 "push"): 5b·5c 를 main 에 합쳐 push(d5673c3..72c77c0), Actions 성공. 그 뒤 줄 끝(LF)·README Blender 경로 고친 커밋 ff9641a 는 로컬만.
+
+## 2026-12-10 12:45 ~ 13:10 5d 바닥·크기 줄이기·경고 표시 (가지 art-5d)
+
+- 바닥: 사용자 원화 data/art/floor_{mushroom, queen, deep}/front.png(1024 × 1024) → webp(화질 85) src/public/art/floor_{보스}.webp(100 ~ 320KB). 한 장을 투기장 지름(1200)으로 늘려 깔고 원 밖 귀퉁이는 바탕색 고리로 덮음(Gemini 반짝이 표시가 귀퉁이라 같이 가려짐, 잘라내지 않음). 이어 붙이지 않음.
+- 크기: 시트를 png 대신 webp(화질 85, method 6)로. 여왕 걷기 2.3MB → 585KB, 256색 png(500KB)와 webp 와 원본을 2배로 놓고 봐도 차이 없음. src/public/art 26MB → 7.9MB. 한 판에 불러오는 양: 버섯왕 판 2.0MB, 여왕 1.6MB, 군주 1.7MB(보스·졸개·바닥) + 캐릭터 0.8 ~ 1.1MB. dirs.py 가 이제 webp 로 냄. 바꾼 명령: PY -c "PIL Image.open(p).save(p.with_suffix('.webp'), quality=85, method=6)" (src/public/art/*.png 와 바닥 3장). 예전 png 는 archive/art_png/.
+- 경고 표시: 테두리 밑에 검은 6px(불투명 0.35)를 깔고 그 위에 색 2px. 모래 늪 색 0xc9a050 → 0x9a5a1a(모래 바닥에서 안 보였음).
+- 크롬 확인: 버섯왕 패턴 1(빨간 원), 여왕 패턴 1(모래 늪), 군주 패턴 1(촉수 선)·3(소용돌이) 모두 잘 보임. ?boss=queen&perf=1 탄 322개 데스크톱 fps 205, 20ms 넘은 프레임 0/903. 폰은 못 봄. 시험 176개.
