@@ -18,7 +18,7 @@ function hits(w: World, dmg: number, n: number) {
   const p = w.players[0];
   for (let i = 0; i < n; i++) {
     addHazard(w, { k: 'circle', x: p.x, y: p.y, r: 40 }, { warn: 0, active: 0.1, dmg });
-    for (let j = 0; j < 12; j++) step(w, DT, [{ id: 0, mx: 0, my: 0, q: false }], () => {});
+    for (let j = 0; j < 12; j++) step(w, DT, [{ id: 0, mx: 0, my: 0 }], () => {});
   }
 }
 

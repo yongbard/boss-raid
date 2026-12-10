@@ -14,7 +14,7 @@ function dummy(hp = 100): (w: World) => Boss[] {
 function run(w: World, seconds: number, input: Partial<PlayerInput> = {}) {
   const events = [];
   for (let i = 0; i < Math.round(seconds * 60); i++)
-    events.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, q: false, ...input }], idle));
+    events.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, ...input }], idle));
   return events;
 }
 
@@ -34,7 +34,7 @@ test('투기장 밖으로 못 나간다', () => {
 
 test('공격하면 탄 피해만큼 보스 체력이 준다', () => {
   const w = createWorld(1, 1, dummy(1000));
-  run(w, 2, { q: true });
+  run(w, 2, { cast: 'q' });
   const lost = 1000 - w.bosses[0].hp;
   expect(lost).toBeGreaterThan(0);
   expect(lost % PLAYER.shotDmg).toBe(0);
@@ -43,7 +43,7 @@ test('공격하면 탄 피해만큼 보스 체력이 준다', () => {
 test('보스 무적이면 체력이 그대로', () => {
   const w = createWorld(1, 1, dummy(1000));
   w.bossInvulnerable = true;
-  run(w, 2, { q: true });
+  run(w, 2, { cast: 'q' });
   expect(w.bosses[0].hp).toBe(1000);
 });
 
@@ -114,7 +114,7 @@ test('방패 돌진: 닿으면 한 번 맞히고 기절, 그 자리에서 멈춤
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
   const p = w.players[0], b = w.bosses[0];
   p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
-  run(w, 0.4, { q: true });
+  run(w, 0.4, { cast: 'q' });
   expect(b.hp).toBe(1000 - 94);
   expect(b.stunUntil).toBeGreaterThan(w.t);
   expect(p.y).toBeGreaterThan(b.y + b.r);
@@ -123,7 +123,7 @@ test('방패 돌진: 닿으면 한 번 맞히고 기절, 그 자리에서 멈춤
 test('돌진이 닿지 않으면 dist 만큼만 감', () => {
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
   const p = w.players[0], y0 = p.y;
-  run(w, 0.4, { q: true });
+  run(w, 0.4, { cast: 'q' });
   expect(y0 - p.y).toBeCloseTo(220, 0);
   expect(w.bosses[0].hp).toBe(1000);
 });
@@ -144,16 +144,8 @@ test('관통 화살: 줄 선 졸개 둘 다 한 번씩', () => {
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: pierceQ }] });
   const p = w.players[0];
   for (const dy of [100, 200]) w.adds.push({ id: w.nextId++, x: p.x, y: p.y - dy, r: 22, hp: 100, speed: 0, dmg: 0 });
-  run(w, 1, { q: true });
+  run(w, 1, { cast: 'q' });
   expect(w.adds.map(a => a.hp)).toEqual([70, 70]);
-});
-
-test('대상이 없으면 Q 를 쓰지 않음 (대기도 안 돎)', () => {
-  const w = createWorld(1, 1, () => []);
-  w.result = 'playing';
-  const p = w.players[0];
-  step(w, DT, [{ id: 0, mx: 0, my: 0, q: true }], idle);
-  expect(p.nextShotAt).toBe(0);
 });
 
 test('체력 물약 40%, 다 쓰면 칸이 빠짐', () => {
@@ -185,7 +177,7 @@ test('순간이동: 움직인 방향으로 180', () => {
 test('분노: Q 피해 1.25배', () => {
   const w = createWorld(1, 1, dummy(1000), { items: [[{ id: 'rage', n: 1 }]] });
   run(w, DT, { item: 0 });
-  run(w, 1.0, { q: true }); // 첫 탄만 닿는 시간
+  run(w, 1.0, { cast: 'q' }); // 첫 탄만 닿는 시간
   expect(w.bosses[0].hp).toBe(975);
 });
 
@@ -321,7 +313,7 @@ test('성좌: 대상 둘레 삼각형, 0.5초마다', () => {
   expect(w.bosses[0].hp).toBe(1000 - 30 * 3);
 });
 
-test('유성우: spread 0 이면 count 개 모두 맞음, 대상이 없으면 쓰지 않음', () => {
+test('유성우: spread 0 이면 count 개 모두 맞음, 대상이 없어도 보는 쪽에 씀', () => {
   const met = { kind: 'meteors', dmg: 50, cd: 60, mana: 40, count: 4, over: 1, spread: 0, r: 90, range: 2000 } as const;
   const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('r', met)] });
   run(w, DT, { cast: 'r' });
@@ -329,18 +321,18 @@ test('유성우: spread 0 이면 count 개 모두 맞음, 대상이 없으면 �
   expect(w.bosses[0].hp).toBe(800);
   const w2 = createWorld(1, 2, () => [], { specs: [withSkill('r', met)] });
   w2.result = 'playing';
-  step(w2, DT, [{ id: 0, mx: 0, my: 0, q: false, cast: 'r' }], idle);
-  expect(w2.players[0].mana).toBe(100);
+  step(w2, DT, [{ id: 0, mx: 0, my: 0, cast: 'r' }], idle);
+  expect(w2.players[0].mana).toBe(60);
 });
 
 test('쌓기: W 두 번 뒤 Q 피해 1.2배, keep 지나면 1배', () => {
   const spec: PlayerSpec = { ...withSkill('w', { kind: 'haste', cd: 0, mana: 0, time: 1, mul: 1 }), passive: { kind: 'stack', per: 0.1, max: 5, keep: 6 } };
   const w = createWorld(1, 1, dummy(1000), { specs: [spec] });
   run(w, DT, { cast: 'w' }); run(w, DT, { cast: 'w' });
-  run(w, DT, { q: true }); run(w, 1.0); // 한 발만 쏘고 닿을 때까지
+  run(w, DT, { cast: 'q' }); run(w, 1.0); // 한 발만 쏘고 닿을 때까지
   expect(w.bosses[0].hp).toBeCloseTo(1000 - 24);
   run(w, 7);
-  run(w, DT, { q: true }); run(w, 1.0);
+  run(w, DT, { cast: 'q' }); run(w, 1.0);
   expect(w.bosses[0].hp).toBeCloseTo(1000 - 24 - 20);
 });
 
@@ -359,10 +351,10 @@ test('움직이며 쏘면 Q 대기 0.8배, 서서 쏘면 그대로', () => {
   const spec: PlayerSpec = { ...DEFAULT_SPEC, passive: { kind: 'moveCd', mul: 0.8 } };
   const w = createWorld(1, 1, dummy(1000), { specs: [spec] });
   const p = w.players[0]; p.y = 200; // 옆으로 움직여도 사거리 안
-  run(w, DT, { q: true, mx: 1 });
+  run(w, DT, { cast: 'q', mx: 1 });
   expect(p.nextShotAt - w.t).toBeCloseTo(DEFAULT_SPEC.q.cd * 0.8);
   run(w, 1);
-  run(w, DT, { q: true });
+  run(w, DT, { cast: 'q' });
   expect(p.nextShotAt - w.t).toBeCloseTo(DEFAULT_SPEC.q.cd);
 });
 
@@ -408,8 +400,8 @@ test('숨은 보스: Q 표적이 아니고 탄도 지나감, 생각도 안 함',
   const w = createWorld(1, 1, dummy(1000));
   const b = w.bosses[0]; b.hiddenUntil = 5;
   let n = 0;
-  for (let i = 0; i < 60; i++) step(w, DT, [{ id: 0, mx: 0, my: 0, q: true }], () => { n++; });
-  expect([b.hp, n, w.players[0].nextShotAt]).toEqual([1000, 0, 0]);
+  for (let i = 0; i < 60; i++) step(w, DT, [{ id: 0, mx: 0, my: 0, cast: 'q' }], () => { n++; });
+  expect([b.hp, n]).toEqual([1000, 0]); // 숨은 동안 쏜 탄은 보는 쪽으로 지나감
   w.shots.push({ x: b.x, y: b.y + 5, vx: 0, vy: 0, dmg: 50, until: 10 });
   run(w, DT);
   expect(b.hp).toBe(1000);
@@ -463,7 +455,7 @@ test('물방울에 갇히면 움직이거나 뛰어도 그 자리, 4초 뒤 풀�
 test('물방울은 Q 표적: 때려서 터뜨리면 풀림', () => {
   const w = createWorld(1, 1, dummy()), p = w.players[0], x0 = p.x;
   bubble(w, 30);
-  run(w, 1, { q: true });
+  run(w, 1, { cast: 'q' });
   expect(w.adds.length).toBe(0);
   run(w, 0.5, { mx: 1 });
   expect(p.x).toBeGreaterThan(x0);
@@ -508,7 +500,7 @@ test('회피: 무적 검사 뒤에 굴리고 피해도 무적이 걸림, 회피 
 // 멀티 (3a): 준 피해 사건, 인형(remote), 따라 하는 폰(follower), 보이기만 하는 공격(ghost)
 test('쏜 탄이 보스 id 로 dmg 사건을 낸다', () => {
   const w = createWorld(1, 1, dummy(1000)), b = w.bosses[0];
-  const ev = run(w, 2, { q: true });
+  const ev = run(w, 2, { cast: 'q' });
   const d = ev.filter(e => e.type === 'dmg');
   expect(d.length).toBeGreaterThan(0);
   expect(d.every(e => e.type === 'dmg' && e.target === b.id && e.dmg > 0)).toBe(true);
@@ -518,7 +510,7 @@ test('방패 돌진의 dmg 사건에는 기절 시간', () => {
   const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, q: dashQ }] });
   const p = w.players[0], b = w.bosses[0];
   p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
-  const ev = run(w, 0.4, { q: true });
+  const ev = run(w, 0.4, { cast: 'q' });
   expect(ev).toContainEqual({ type: 'dmg', target: b.id, dmg: 94, stun: 0.5 });
 });
 
@@ -539,7 +531,7 @@ test('remote 인 사람은 이 폰에서 맞지 않고 회복하지 않는다', 
 
 test('follower 는 보스 체력이 0 아래로 가도 혼자 이기지 않는다', () => {
   const w = createWorld(1, 1, dummy(1)); w.follower = true;
-  const ev = run(w, 2, { q: true });
+  const ev = run(w, 2, { cast: 'q' });
   expect(w.result).toBe('playing');
   expect(w.bosses.length).toBe(1);
   expect(ev.some(e => e.type === 'bossDown' || e.type === 'win')).toBe(false);
@@ -571,4 +563,47 @@ test('정화 물약을 쓴 조각에 풀린 감옥이 닿기 피해를 주지 �
   const ev = run(w, DT, { item: 0 });
   expect(ev.some(e => e.type === 'hit')).toBe(false);
   expect(p.hp).toBe(PLAYER.hp);
+});
+
+test('Q 는 한 번 누르면 한 발', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  run(w, DT, { cast: 'q' });
+  expect(w.shots.length).toBe(1);
+  run(w, 1);
+  expect(w.shots.length).toBe(0);
+  expect(w.bosses[0].hp).toBe(1000 - PLAYER.shotDmg);
+});
+
+test('Q 는 마나를 쓰고, 모자라면 안 나감', () => {
+  const w = createWorld(1, 1, dummy(1000), { specs: [{ ...DEFAULT_SPEC, maxMana: 15, manaRegen: 0, q: { ...DEFAULT_SPEC.q, mana: 10 } }] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'q' });
+  expect([w.shots.length, p.mana]).toEqual([1, 5]);
+  run(w, 1);
+  run(w, DT, { cast: 'q' });
+  expect([w.shots.length, p.mana]).toEqual([0, 5]);
+});
+
+test('Q 는 겨눈 쪽으로 (보스가 반대쪽이어도)', () => {
+  const w = createWorld(1, 1, dummy(1000));
+  run(w, DT, { cast: 'q', aim: { x: 0, y: 300 } });
+  expect(w.shots[0].vy).toBeGreaterThan(0);
+  expect(w.shots[0].vx).toBeCloseTo(0);
+});
+
+test('대상이 없으면 Q 는 보는 쪽으로', () => {
+  const w = createWorld(1, 1, () => []);
+  w.result = 'playing';
+  run(w, DT, { cast: 'q' });
+  expect(w.shots[0].vy).toBeLessThan(0);
+});
+
+test('성좌는 겨눈 자리에', () => {
+  const zone = { kind: 'zone', dmg: 30, cd: 9, mana: 0, shape: 'tri', size: 130, time: 3, tick: 0.5, range: 2000 } as const;
+  const w = createWorld(1, 1, dummy(1000), { specs: [withSkill('w', zone)] });
+  const p = w.players[0];
+  run(w, DT, { cast: 'w', aim: { x: 200, y: -100 } });
+  const s = w.hazards[0].shape as { pts: { x: number; y: number }[] };
+  expect(s.pts.reduce((a, q) => a + q.x, 0) / 3).toBeCloseTo(p.x + 200);
+  expect(s.pts.reduce((a, q) => a + q.y, 0) / 3).toBeCloseTo(p.y - 100);
 });

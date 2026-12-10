@@ -11,7 +11,7 @@ const DT = 1 / 60;
 const noThink = () => {};
 function run(w: World, seconds: number, think: typeof thinkQueen | typeof noThink = noThink, input: Partial<PlayerInput> = {}) {
   for (let i = 0; i < Math.round(seconds * 60); i++)
-    step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, q: false, ...input })), think);
+    step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, ...input })), think);
 }
 const world = (players = 1) => createWorld(3, players, createQueen);
 
@@ -111,7 +111,7 @@ test('같은 시드면 같은 패턴 순서 (3구간)', () => {
     const w = world(); w.bosses[0].hp = w.bosses[0].hp * 0.2;
     const out: number[] = [];
     for (let i = 0; i < 60 * 30; i++) {
-      const ev = step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, q: false })), thinkQueen);
+      const ev = step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0 })), thinkQueen);
       for (const e of ev) if (e.type === 'pattern') out.push(e.pattern);
       w.players[0].hp = PLAYER.hp;
     }

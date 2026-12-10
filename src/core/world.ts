@@ -1,11 +1,12 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Add, Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
+import type { Add, Aim, Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
 import { DEFAULT_SPEC, PLAYER } from '../data/player';
 import { HARD_MODS } from '../data/difficulty';
 import { armorFactor } from './stats';
+import { aimAt, hidden, nearest, targets } from './aim';
 
 export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[],
   opts: { specs?: PlayerSpec[]; items?: Slot[][]; mods?: Mods } = {}): World {
@@ -98,24 +99,12 @@ export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stu
   ev?.push(stun ? { type: 'dmg', target: t.id, dmg, stun } : { type: 'dmg', target: t.id, dmg });
 }
 
-export const hidden = (w: World, b: Boss) => b.hiddenUntil !== undefined && w.t < b.hiddenUntil;
-/** 맞힐 수 있는 것: 땅속에 숨지 않은 보스 + 졸개 */
-const targets = (w: World): (Boss | Add)[] => [...w.bosses.filter(b => !hidden(w, b)), ...w.adds];
-
-/** range 안 가장 가까운 보스·졸개 */
-function nearest(w: World, p: Player, range: number): Boss | Add | undefined {
-  let best: Boss | Add | undefined, bd = range;
-  for (const t of targets(w)) {
-    const d = Math.hypot(t.x - p.x, t.y - p.y);
-    if (d <= bd) { bd = d; best = t; }
-  }
-  return best;
-}
+export { hidden };
 
 /** W·E·R: 배웠고, 대기가 끝났고, 마나가 있고, 효과를 냈을 때만 마나·대기를 쓴다 */
-function castSkill(w: World, p: Player, k: SkillKey) {
+function castSkill(w: World, p: Player, k: SkillKey, aim?: Aim) {
   const s = p.spec[k];
-  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s)) return;
+  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s, aim)) return;
   p.mana -= s.mana;
   p.cds[k] = w.t + s.cd;
   const pv = p.spec.passive;
@@ -125,8 +114,8 @@ function castSkill(w: World, p: Player, k: SkillKey) {
   }
 }
 
-/** 스킬 효과. 대상을 못 찾아 쓰지 못하면 false */
-function applySkill(w: World, p: Player, s: SkillSpec): boolean {
+/** 스킬 효과. 쓰지 못하면 false */
+function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
   switch (s.kind) {
     case 'guard': p.guard = { until: w.t + s.time, mul: s.mul }; return true;
     case 'invuln': p.shieldUntil = Math.max(p.shieldUntil, w.t + s.time); return true;
@@ -134,16 +123,14 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
     case 'counter': p.counter = { until: w.t + s.time, dmg: s.dmg * power(w, p), range: s.range }; return true;
     case 'wall': p.wall = { until: w.t + s.time, mul: s.mul, dmg: s.dmg * power(w, p), r: s.blastR, per: s.blastPer, taken: 0 }; return true;
     case 'zone': {
-      const t = nearest(w, p, s.range);
-      if (!t) return false;
+      const t = aimAt(w, p, s, aim);
       const shape: Shape = s.shape === 'circle' ? { k: 'circle', x: t.x, y: t.y, r: s.size }
         : { k: 'tri', pts: [0, 1, 2].map(i => ({ x: t.x + Math.cos(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size, y: t.y + Math.sin(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size })) };
       addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true });
       return true;
     }
     case 'meteors': {
-      const t = nearest(w, p, s.range);
-      if (!t) return false;
+      const t = aimAt(w, p, s, aim);
       for (let i = 0; i < s.count; i++) {
         const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * s.spread;
         addHazard(w, { k: 'circle', x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: s.r },
@@ -151,9 +138,8 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
       }
       return true;
     }
-    case 'backshot': { // 가장 가까운 적 반대쪽으로 뛰면서 그 적에게 화살을 부채꼴로
-      const t = nearest(w, p, s.range);
-      if (!t) return false;
+    case 'backshot': { // 겨눈 쪽 반대로 뛰면서 겨눈 쪽으로 화살을 부채꼴로
+      const t = aimAt(w, p, s, aim);
       const a = Math.atan2(t.y - p.y, t.x - p.x);
       p.dash = { dx: -Math.cos(a), dy: -Math.sin(a), left: s.dist, speed: s.speed, dmg: 0, stun: 0, noHit: true };
       for (let i = 0; i < s.arrows; i++) {
@@ -166,12 +152,12 @@ function applySkill(w: World, p: Player, s: SkillSpec): boolean {
   }
 }
 
-/** Q: 가장 가까운 보스·졸개 쪽으로 쏘기(사거리 안) 또는 돌진(거리 무관). 대상이 없으면 쓰지 않는다 */
-function castQ(w: World, p: Player, moving: boolean) {
+/** Q: 한 번 누르면 한 번. 겨눈 쪽으로 쏘기 또는 돌진, 마나가 모자라면 안 나감 */
+function castQ(w: World, p: Player, moving: boolean, aim?: Aim) {
   const q = p.spec.q;
-  const best = nearest(w, p, q.kind === 'shot' ? q.range : Infinity);
-  if (!best) return;
-  const a = Math.atan2(best.y - p.y, best.x - p.x);
+  if (p.mana < q.mana) return;
+  p.mana -= q.mana;
+  const t = aimAt(w, p, q, aim), a = Math.atan2(t.y - p.y, t.x - p.x);
   if (q.kind === 'shot')
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
       dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id });
@@ -199,7 +185,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     const inp = inputs.find(i => i.id === p.id);
     if (!p.alive || !inp) continue;
     if (inp.item !== undefined) useItem(w, p, inp.item, ev);
-    if (inp.cast) castSkill(w, p, inp.cast);
+    if (inp.cast && inp.cast !== 'q') castSkill(w, p, inp.cast, inp.aim);
     const len = Math.hypot(inp.mx, inp.my), k = len > 1 ? 1 / len : 1;
     if (len > 0) { p.dirX = inp.mx / len; p.dirY = inp.my / len; }
     const slow = w.t < p.cleanUntil ? 0 : Math.max(0, ...w.hazards
@@ -217,7 +203,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     }
     const bubble = w.adds.find(a => a.trap === p.id && a.hp > 0); // 물방울 감옥: 가운데에 묶임 (돌진·뒤로 뛰기도)
     if (bubble) { p.x = bubble.x; p.y = bubble.y; p.dash = undefined; }
-    if (inp.q && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0);
+    if (inp.cast === 'q' && w.t >= p.nextShotAt && !p.dash) castQ(w, p, len > 0, inp.aim);
   }
   for (const p of w.players) if (p.alive && !p.remote) {
     p.hp = Math.min(p.maxHp, p.hp + p.spec.hpRegen * dt);

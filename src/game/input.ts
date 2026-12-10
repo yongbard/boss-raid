@@ -104,8 +104,9 @@ export class Controls {
     const { item, cast } = this;
     this.item = undefined;
     this.cast = undefined;
-    if (this.blocked) return { id, mx: 0, my: 0, q: false };
-    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, q: this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown, cast, item };
+    if (this.blocked) return { id, mx: 0, my: 0 };
+    const q = this.attackId >= 0 || k.SPACE.isDown || k.Q.isDown;
+    return { id, mx: kx || this.stick.x, my: ky || this.stick.y, cast: cast ?? (q ? 'q' : undefined), item };
   }
 
   /** 바뀌지 않는 것(버튼 몸체·손 뗐을 때 조이스틱)은 그림으로 한 번 구워 둔다. Phaser 는 Graphics 를 매 프레임 다시 그려서 원·테두리를 그대로 두면 1.5ms 더 듦 (?perf=1, PC) */

@@ -50,8 +50,10 @@ export interface World {
   fogUntil: number; // 모래 폭풍: 이때까지 내 둘레 밖이 어두움 (보기만)
   follower?: boolean; // 방장 아닌 폰(멀티): 보스를 지우거나 승패를 정하지 않음 (방장이 알려 줌)
 }
-// mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. q = Q 를 누르고 있음(기본 공격 없음), cast = 이번 조각에 누른 스킬, item = 이번 조각에 쓸 칸 0 ~ 3
-export interface PlayerInput { id: number; mx: number; my: number; q: boolean; cast?: SkillKey; item?: number }
+// mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. cast = 이번 조각에 누른 스킬(Q 포함, 한 번 = 한 번), aim = 겨눈 곳(내 자리 기준 상대 좌표, 없으면 자동), item = 이번 조각에 쓸 칸 0 ~ 3
+export type Aim = { x: number; y: number };
+export type CastKey = 'q' | SkillKey;
+export interface PlayerInput { id: number; mx: number; my: number; cast?: CastKey; aim?: Aim; item?: number }
 export type GameEvent =
   | { type: 'hit'; playerId: number; dmg: number }
   | { type: 'pattern'; bossId: number; pattern: number }

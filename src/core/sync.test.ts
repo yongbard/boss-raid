@@ -14,7 +14,7 @@ function hostWithSpawns(): World {
   const w = createWorld(7, 2, BOSSES.mushroom.create);
   w.players[1].remote = { x: w.players[1].x, y: w.players[1].y };
   for (let i = 0; i < 60 * 20 && !(w.hazards.length + w.bullets.length); i++)
-    step(w, DT, [{ id: 0, mx: 0, my: 0, q: false }], BOSSES.mushroom.think);
+    step(w, DT, [{ id: 0, mx: 0, my: 0 }], BOSSES.mushroom.think);
   return w;
 }
 
@@ -42,7 +42,7 @@ test('follower 의 내 사람은 받은 탄에 맞고, 같은 자리의 인형�
   host.x = me.x; host.y = me.y;
   const s: HostSnap = { t: f.t, fogUntil: 0, bosses: f.bosses, adds: [], hazards: [], bullets: [{ x: me.x, y: me.y, vx: 0, vy: 0, r: 10, dmg: 40, until: 99 }] };
   applySnap(f, wire(s));
-  const ev = step(f, DT, [{ id: 1, mx: 0, my: 0, q: false }], idle);
+  const ev = step(f, DT, [{ id: 1, mx: 0, my: 0 }], idle);
   expect(ev.filter(e => e.type === 'hit').map(e => e.type === 'hit' && e.playerId)).toEqual([1]);
 });
 
@@ -61,7 +61,7 @@ test('감옥 풀림이 방장에게: follower 의 정화 → dmg 사건 → 방�
   f.follower = true;
   const me = f.players[1];
   for (const w of [h, f]) w.adds.push({ id: 50, x: me.x, y: me.y, r: 40, hp: 1e9, speed: 0, dmg: 0, trap: 1, until: 4 });
-  const dmg = step(f, DT, [{ id: 1, mx: 0, my: 0, q: false, item: 0 }], idle).filter(e => e.type === 'dmg');
+  const dmg = step(f, DT, [{ id: 1, mx: 0, my: 0, item: 0 }], idle).filter(e => e.type === 'dmg');
   applyDmg(h, wire(dmg));
   step(h, DT, [], idle);
   expect(h.adds.length).toBe(0);

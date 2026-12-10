@@ -13,7 +13,7 @@ const DT = 1 / 60;
 const noThink = () => {};
 function run(w: World, seconds: number, think: typeof thinkDeep | typeof noThink = noThink, input: Partial<PlayerInput> = {}) {
   for (let i = 0; i < Math.round(seconds * 60); i++)
-    step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, q: false, ...input })), think);
+    step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, ...input })), think);
 }
 const world = (players = 1, mods: Mods = DIFFICULTY.hard, seed = 3) => createWorld(seed, players, createDeep, { mods });
 type Rect = Extract<Shape, { k: 'rect' }>;
@@ -130,6 +130,6 @@ test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {
 });
 
 test('같은 시드면 같은 결과', () => {
-  const go = () => { const w = world(); run(w, 30, thinkDeep, { q: true }); return [w.players[0].hp, w.bosses[0]?.hp, w.hazards.length]; };
+  const go = () => { const w = world(); run(w, 30, thinkDeep, { cast: 'q' }); return [w.players[0].hp, w.bosses[0]?.hp, w.hazards.length]; };
   expect(go()).toEqual(go());
 });

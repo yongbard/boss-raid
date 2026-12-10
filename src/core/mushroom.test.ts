@@ -12,7 +12,7 @@ const noThink = () => {};
 function run(w: World, seconds: number, think: typeof thinkMushroom | typeof noThink = noThink, input: Partial<PlayerInput> = {}) {
   const ev = [];
   for (let i = 0; i < Math.round(seconds * 60); i++)
-    ev.push(...step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, q: false, ...input })), think));
+    ev.push(...step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0, ...input })), think));
   return ev;
 }
 const world = (players = 1) => createWorld(3, players, createMushroom);
@@ -80,7 +80,7 @@ test('패턴 3 졸개: 3마리가 다가와 닿으면 피해, 공격에 죽음',
   w.adds[0].x = p.x; w.adds[0].y = p.y - 200;
   w.adds[0].speed = 0;
   w.bosses[0].x = 0; w.bosses[0].y = -ARENA_R + 80; // 보스를 멀리 두어 졸개를 먼저 쏘게
-  run(w, 3, noThink, { q: true });
+  run(w, 3, noThink, { cast: 'q' });
   expect(w.adds).toHaveLength(0);
 });
 
