@@ -5,11 +5,11 @@ export const hidden = (w: World, b: Boss) => b.hiddenUntil !== undefined && w.t 
 /** 맞힐 수 있는 것: 땅속에 숨지 않은 보스 + 졸개 */
 export const targets = (w: World): (Boss | Add)[] => [...w.bosses.filter(b => !hidden(w, b)), ...w.adds];
 
-/** range 안 가장 가까운 보스·졸개 */
+/** range 안 가장 가까운 보스·졸개. 거리는 몸 가장자리까지 (큰 보스에 붙으면 근접 스킬도 겨눔) */
 export function nearest(w: World, p: Player, range: number): Boss | Add | undefined {
   let best: Boss | Add | undefined, bd = range;
   for (const t of targets(w)) {
-    const d = Math.hypot(t.x - p.x, t.y - p.y);
+    const d = Math.hypot(t.x - p.x, t.y - p.y) - t.r;
     if (d <= bd) { bd = d; best = t; }
   }
   return best;

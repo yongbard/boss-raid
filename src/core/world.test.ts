@@ -599,3 +599,11 @@ test('도약 중에 맞아도 도약은 끝까지 간다', () => {
   run(w, 0.5);
   expect([Math.round(p.x), Math.round(p.y)]).toEqual([300, 100]);
 });
+
+test('방패 강타: 큰 보스는 가운데가 밖이어도 몸이 닿으면 맞는다', () => {
+  const wave = { kind: 'wave', dmg: 50, cd: 0.7, mana: 0, len: 130, w: 160 } as const;
+  const w = createWorld(1, 1, w0 => [{ id: w0.nextId++, x: 0, y: 220, r: 85, hp: 1000, maxHp: 1000, nextPatternAt: Infinity, lastPattern: 0 }], { specs: [{ ...DEFAULT_SPEC, q: wave }] });
+  const p = w.players[0]; p.x = 0; p.y = 400; // 가운데까지 180, 몸까지 95
+  run(w, DT, { cast: 'q' }); run(w, 0.3);
+  expect(w.bosses[0].hp).toBe(950);
+});

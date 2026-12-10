@@ -25,3 +25,9 @@ test('자동: 적이 없으면(땅속) 보는 쪽으로 reach', () => {
   const p = w.players[0];
   expect(aimAt(w, p, shot)).toEqual({ x: p.x, y: p.y - 700 });
 });
+
+test('자동: 거리는 몸 가장자리까지 (가운데는 사거리 밖이어도)', () => {
+  const w = createWorld(1, 1, bosses([0, -330]));
+  const p = w.players[0]; p.x = 0; p.y = 400; // 가운데까지 730, 몸(r 50)까지 680
+  expect(aimAt(w, p, shot)).toEqual({ x: 0, y: -330 });
+});

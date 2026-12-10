@@ -189,6 +189,14 @@ function dashStep(w: World, p: Player, dt: number, ev: GameEvent[]) {
   }
 }
 
+/** 내 장판이 보스·졸개 몸(t.r)에 닿는지. 사각형은 길이·폭을 몸 반지름만큼 넓혀 봄 (모서리는 조금 후함) */
+function touches(s: Shape, t: { x: number; y: number; r: number }): boolean {
+  if (s.k === 'circle') return Math.hypot(t.x - s.x, t.y - s.y) <= s.r + t.r;
+  if (s.k !== 'rect') return contains(s, t.x, t.y);
+  const c = Math.cos(s.angle), n = Math.sin(s.angle), dx = t.x - s.x, dy = t.y - s.y, along = dx * c + dy * n;
+  return along >= -t.r && along <= s.len + t.r && Math.abs(-dx * n + dy * c) <= s.w / 2 + t.r;
+}
+
 /** 밀어내는 곳: 원 장판의 가운데 (사각형·안전 원·삼각형은 안 밀림) */
 const center = (h: Hazard) => h.shape.k === 'circle' ? h.shape : undefined;
 
@@ -279,12 +287,12 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (a.hp > 0 && Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true, a);
   }
 
-  // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원은 몸에 닿으면, 삼각형은 중심이 안에 있으면
+  // 내 스킬 장판 → 보스·졸개 (사람과 같은 tick / 한 번 규칙). 원·사각형은 몸에 닿으면, 삼각형은 중심이 안에 있으면
   for (const h of w.hazards) {
     if (!h.byPlayer || h.ghost || !isActive(w, h)) continue;
     const s = h.shape;
     for (const t of targets(w)) {
-      if (s.k === 'circle' ? Math.hypot(t.x - s.x, t.y - s.y) > s.r + t.r : !contains(s, t.x, t.y)) continue;
+      if (!touches(s, t)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev); }
