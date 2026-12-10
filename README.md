@@ -18,6 +18,7 @@
 - 2026-12-09: 2c-2 보스 3 심해 군주(가지 feat/phase2c2, 계획 docs/2026-12-08-phase2c2-plan.md): 3스테이지 = 심해 군주(패턴 8: 촉수·먹물·소용돌이·물방울 감옥·전기 뱀장어·해일·밀물·대소용돌이). expert 3구간 패턴 겹치기, expert 분노 시간(240초 뒤 받는 피해 증가), 상점 정화 물약. 첫 공개판 보스 3 완성. 시험 128개. 배포됨.
 - 2026-12-09: 2d 드랍·장비(가지 feat/phase2d, 계획 docs/2026-12-09-phase2d-plan.md): 보스를 잡으면 그 보스의 드랍표에서 장비 1개(30% 로 1개 더). 보스 3 × 장비 4 ~ 5(전설은 expert 만), 장비 6칸(가지면 낌), 겹치거나 가득 차면 골드, 캠프 "장비" 칸에서 팔기. 효과는 능력치형 + 신기루 망토 회피. 결과 화면에 얻은 장비. 2단계(한 판 돌기 솔로) 끝. 시험 141개. 배포됨.
 - 2026-12-09: 3a 멀티 한 판(가지 feat/phase3a, 계획 docs/2026-12-09-phase3a-plan.md): 제목 "같이 하기" → 방 만들기(코드 5자리, 링크 보내기) / 코드로 들어가기, 최대 4명, 각자 캐릭터, 방장 난이도. 1스테이지부터 같이, 이기면 각자 캠프 → 모두 준비하면 다음 스테이지. 방장 폰이 보스를 돌리고 각자 자기 캐릭터만 계산(초당 15번 주고받음), 다른 사람 공격은 보이기만. 목숨은 사람마다(팀이 이기면 죽은 사람도 다음 스테이지, 전멸 때 목숨 0 이면 구경). 방 서버 Cloudflare Durable Object(boss-raid). 보스전 중 화면이 10초 가려지면 연결을 끊음(죽은 것으로). 멀티는 저장 안 함. 시험 167개. 배포됨(서버 + 화면).
+- 2026-12-10: 5단계 그림 설계(docs/2026-12-10-art-design.md): 싸움 화면의 모든 것을 그림으로, 모양 있는 것은 Gemini 원화 → TripoSR 3D → Blender 뼈대·동작 → 35도 위 정사영 8방향, 경고 표시만 코드. 순서 5a ~ 5d. 5a(가지 art-5a, 계획 docs/2026-12-10-phase5a-plan.md): 버섯왕 3D(대기·돌진·공격), 궁수 그림(모든 사람이 궁수 그림, 캐릭터별은 5b), ?art 없이 기본으로 그림(없으면 도형), 장판 테두리는 그림 위. 시험 173개.
 
 ## 데이터
 
@@ -25,7 +26,9 @@
 
 ## 모델(출처)
 
-없음. 그림은 AI 원화 → 픽셀아트로 다듬기(설계 12절).
+- 그림 3D: TripoSR (MIT, stabilityai/TripoSR, 레포 repos/TripoSR, 가중치 캐시 models/hf, conda env triposr). repos/TripoSR 는 tsr/models/isosurface.py(PyMCubes 사용), tsr/bake_texture.py(GPU·CPU 두 줄)를 고쳐 씀.
+- Blender 5.3.1 휴대용: C:UsersUSERlenderlender-5.3.1-windows-x64
+- 원화: 사용자가 Gemini 로 만듦. data/art/{이름}/front.png (git 제외)
 
 ## 폴더 구조
 
@@ -43,7 +46,9 @@ warcraft_usemap_1208/
 │   ├── 2026-12-08-phase2c1-plan.md     2c-1단계(보스 2 모래 여왕) 구현 계획
 │   ├── 2026-12-08-phase2c2-plan.md     2c-2단계(보스 3 심해 군주, expert 겹치기·분노, 정화 물약) 구현 계획
 │   ├── 2026-12-09-phase2d-plan.md      2d단계(드랍·장비) 구현 계획
-│   └── 2026-12-09-phase3a-plan.md      3a단계(멀티 한 판) 구현 계획
+│   ├── 2026-12-09-phase3a-plan.md      3a단계(멀티 한 판) 구현 계획
+│   ├── 2026-12-10-art-design.md        5단계 그림 설계 (원래 설계 12절을 대신함)
+│   └── 2026-12-10-phase5a-plan.md      5a단계(버섯왕 시험·공통 틀) 구현 계획
 ├── src/                          Vite 루트
 │   ├── index.html, main.ts, style.css   화면 시작점, 세로 화면 안내
 │   ├── core/                     규칙 (순수 TypeScript, Phaser 모름, *.test.ts 는 vitest 시험)
@@ -70,7 +75,9 @@ warcraft_usemap_1208/
 │   │   ├── ui.ts                 글자 버튼
 │   │   ├── save.ts               로컬 저장 (localStorage, 키 boss-raid-run)
 │   │   ├── settings.ts           보는 사람 설정: 보스전 버튼 진하기 (키 boss-raid-ui-alpha)
-│   │   ├── draw.ts               상태 → 도형 (탄은 이미지 400개 돌려 씀)
+│   │   ├── draw.ts               상태 → 화면: 사람·보스는 그림(없으면 도형), 장판 테두리는 그림 위 층, 탄은 이미지 400개 돌려 씀
+│   │   ├── art.ts                그림 불러오기 (art/{이름}.json + {이름}_{동작}.png, 없으면 그림 없음)
+│   │   ├── look.ts               그림의 동작·프레임 고르기 (걷기·대기·공격, 8방향)
 │   │   ├── input.ts              조이스틱(왼쪽 절반)·Q·W·E·R 버튼·아이템 4칸(스킬 위)·키보드
 │   │   ├── perf.ts               ?perf=1 성능 시험 (봇 3, 탄 300, 초당 프레임·가장 긴 프레임)
 │   │   └── frames.ts             프레임 기록 (가장 긴 프레임, 20ms 넘은 수)
@@ -84,7 +91,18 @@ warcraft_usemap_1208/
 │   │   ├── room.ts               방: 자리 주기, 메시지에 from 붙여 돌리기, 방장 나가면 닫기
 │   │   ├── seats.ts              들어올 수 있는지 (taken·none·full·started)
 │   │   └── worker-configuration.d.ts   npx wrangler types 로 만듦
-│   └── tools/smoke.ts            방 서버 확인 (npm run smoke [-- 주소])
+│   ├── public/art/               게임용 그림 시트: {이름}.json, {이름}_{idle|walk|attack}.png (줄 = 방향 8, 칸 = 프레임)
+│   └── tools/
+│       ├── smoke.ts              방 서버 확인 (npm run smoke [-- 주소])
+│       ├── blend/common.py       Blender 공통: 모델 불러오기·원화 입히기·소품 떼기·살 붙이기·외곽선·8방향 찍기
+│       ├── blend/human.py        사람 뼈대·동작 (대기 6·걷기 12·공격 6, --bow 로 활 떼기)
+│       ├── blend/mushroom.py     버섯왕 뼈대·동작 (대기 6·돌진 8·공격 6)
+│       ├── dirs.py               찍은 프레임 → 동작별 시트 + json (--height 키 또는 --r 판정 반지름)
+│       ├── showcase.py           시트로 게임 규칙대로 보기용 GIF (--r 판정 원)
+│       └── check.py, strip.py    찍은 프레임 모아 보기 (확인용)
+├── data/art/{이름}/             원화(front.png), TripoSR 결과(tsr/0), 찍은 프레임(anim/), 보기용 GIF (git 제외)
+├── repos/TripoSR, models/hf      3D 만들기 레포·가중치 (git 제외)
+├── archive/tools/                안 쓰는 도구: sheet.py(픽셀 시트 자르기), render8.py(정지 8방향)
 ├── .superpowers/                 작업 기록 (git 제외)
 └── conversations/                대화 기록 ({날짜}.md 요약, raw/ 원문)
 ```
@@ -104,6 +122,16 @@ npm run smoke       방 서버 확인 (기본 ws://127.0.0.1:8787, 다른 주소
 - 주소 옵션(판 없이 바로 투기장): ?boss=queen 또는 ?boss=deep (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복, 확인용), ?perf=1 (성능 시험: 사람 4, 탄 300, 왼쪽 위에 초당 프레임·가장 긴 프레임·20ms 넘은 프레임 수)
 - PC 조작: 방향키 이동, Q(누르는 동안)·스페이스, W·E·R 스킬, 1 ~ 4 아이템
 - 같이 하기를 로컬에서: npm run dev:server 와 npm run dev 를 같이 켜고 같은 주소를 탭 둘(또는 폰)에서 연다.
+- 그림 만들기 (conda env triposr, PYTHONUTF8=1, PY = C:UsersUSERanaconda3envs	riposrpython.exe, BL = Blender 경로):
+
+```
+HF_HOME=models/hf PY repos/TripoSR/run.py data/art/{이름}/front.png --pretrained-model-name-or-path stabilityai/TripoSR --mc-resolution 384 --bake-texture --texture-resolution 2048 --output-dir data/art/{이름}/tsr
+BL -b -t 10 -P src/tools/blend/{human|mushroom}.py -- data/art/{이름}/tsr/0 data/art/{이름}/front.png data/art/{이름}/anim [--preview 1] [--bow x,y;...]
+PY src/tools/dirs.py data/art/{이름}/anim --height 112 --out src/public/art/{이름}        (사람)
+PY src/tools/dirs.py data/art/{이름}/anim --r 70 --out src/public/art/{이름}             (보스: 판정 반지름)
+PY src/tools/showcase.py src/public/art/{이름} data/art/{이름}/showcase.gif [--r 70]
+```
+
 - 앞으로: 계정 Supabase(jamo-word 프로젝트 공유, raid_ 표)
 
 ## 경로

@@ -10,6 +10,7 @@ import { loseStage, playerSpec, stageSeed, winDead, winStage, worldMods } from '
 import { applyPeer, applySnap, hostSnap, peerState, smoothRemotes, type Dmg } from '../core/sync';
 import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
+import { loadArt } from './art';
 import { Perf } from './perf';
 import { button, label } from './ui';
 import { clearRun, saveRun } from './save';
@@ -22,6 +23,9 @@ import type { InMsg, PeerMsg } from '../net/protocol';
 
 const params = new URLSearchParams(location.search);
 type Fight = Extract<PeerMsg, { t: 'fight' }>;
+type Data = { run?: RunState; session?: Session; fight?: Fight };
+const bossIdOf = ({ run: r, fight: f }: Data = {}): BossId =>
+  f ? STAGES[f.stage].boss : r ? STAGES[r.stage].boss : (params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom';
 const HIDDEN_MS = 10_000; // 보스전 중 화면이 이만큼 가려져 있으면 연결을 끊음
 
 export class ArenaScene extends Phaser.Scene {
@@ -49,13 +53,18 @@ export class ArenaScene extends Phaser.Scene {
 
   constructor() { super('arena'); }
 
-  create(data: { run?: RunState; session?: Session; fight?: Fight }) {
+  /** 사람(모두 궁수 그림)과 이 판 보스의 그림. 없으면 도형으로 그린다 */
+  preload() {
+    loadArt(this, ['archer', bossIdOf(this.scene.settings.data as Data)]);
+  }
+
+  create(data: Data) {
     const isPerf = params.get('perf') === '1';
     this.run = data?.run;
     this.session = data?.session;
     this.fight = data?.fight;
     const r = this.run, f = this.fight, s = this.session;
-    const id: BossId = f ? STAGES[f.stage].boss : r ? STAGES[r.stage].boss : (params.get('boss') as BossId) in BOSSES ? params.get('boss') as BossId : 'mushroom';
+    const id = bossIdOf(data);
     const boss = BOSSES[id];
     this.me = f && s ? f.fighters.indexOf(s.net.seat) : 0;
     if (r && f && s) {
@@ -91,7 +100,7 @@ export class ArenaScene extends Phaser.Scene {
       : only >= 1 && only <= 8
         ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
         : boss.think;
-    this.drawer = new Drawer(this, id === 'deep');
+    this.drawer = new Drawer(this, id);
     this.controls = this.me >= 0 ? new Controls(this) : undefined;
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
     this.hudText = this.add.text(276, 18, '', { fontSize: '22px', color: '#ffffff' }).setScrollFactor(0).setDepth(91);

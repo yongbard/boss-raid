@@ -1,0 +1,23 @@
+// 그림 불러오기: src/public/art/{이름}.json + {이름}_{동작}.png (src/tools/dirs.py 가 만듦). 없거나 실패하면 그림 없음 → 도형으로 그림
+import Phaser from 'phaser';
+
+/** 시트 한 장 = 한 동작, 줄 = 방향 0 ~ 7, 칸 = 프레임. origin = 발 자리(바닥 중심) */
+export interface ArtMeta { frameWidth: number; frameHeight: number; dirs: number; anims: Record<string, { frames: number }>; originX: number; originY: number }
+
+/** json 을 먼저 읽고 그 크기로 동작별 시트를 자른다. 이미 불러온 이름은 건너뜀 (다시 하기로 장면을 다시 열 때) */
+export function loadArt(scene: Phaser.Scene, names: string[]): void {
+  for (const name of names) {
+    const key = 'art:' + name;
+    if (scene.cache.json.exists(key)) continue;
+    scene.load.json(key, `art/${name}.json`);
+    scene.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, m: ArtMeta) => {
+      for (const anim in m.anims) scene.load.spritesheet(`${name}_${anim}`, `art/${name}_${anim}.png`, { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
+    });
+  }
+}
+
+/** 모든 동작 시트가 있을 때만 */
+export function artMeta(scene: Phaser.Scene, name: string): ArtMeta | undefined {
+  const m = scene.cache.json.get('art:' + name) as ArtMeta | undefined;
+  return m && Object.keys(m.anims).every(a => scene.textures.exists(`${name}_${a}`)) ? m : undefined;
+}
