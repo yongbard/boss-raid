@@ -31,7 +31,8 @@ export class Controls {
   private texts: Phaser.GameObjects.Text[] = [];
   private blocked = false; // 일시정지 메뉴가 열려 있는 동안
 
-  constructor(private scene: Phaser.Scene) {
+  /** names: 버튼 안에 쓸 기술 이름 (Q 는 한 줄, W·E·R 은 띄어쓰기에서 두 줄) */
+  constructor(private scene: Phaser.Scene, names: Record<'q' | SkillKey, string>) {
     this.keys = scene.input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,SPACE,Q,W,E,R,ONE,TWO,THREE,FOUR') as Record<string, Phaser.Input.Keyboard.Key>;
     this.gfx = scene.add.graphics().setScrollFactor(0).setDepth(100);
     const text = (x: number, y: number, s: string, size: number) => {
@@ -39,8 +40,13 @@ export class Controls {
       this.texts.push(t);
       return t;
     };
-    text(BTN.x, BTN.y, 'Q', 34);
-    for (const k of SKILL_KEYS) text(SKILL_BTN[k].x, SKILL_BTN[k].y, k.toUpperCase(), 26);
+    text(BTN.x, BTN.y, names.q, 20);
+    text(BTN.x + BTN.r * 0.62, BTN.y + BTN.r * 0.62, 'Q', 17);
+    for (const k of SKILL_KEYS) {
+      const b = SKILL_BTN[k];
+      text(b.x, b.y, names[k].replace(' ', '\n'), 15);
+      text(b.x + b.r * 0.68, b.y + b.r * 0.68, k.toUpperCase(), 14);
+    }
     this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18));
     ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
     for (const k of SKILL_KEYS) this.keys[k.toUpperCase()].on('down', () => { this.cast = k; });
@@ -113,18 +119,22 @@ export class Controls {
       if (left > 0) g.fillStyle(0x000000, 0.55).beginPath().moveTo(b.x, b.y)
         .arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).closePath().fillPath();
     };
-    g.fillStyle(0xd04a3a, this.attackId >= 0 ? 0.8 : 0.45).fillCircle(BTN.x, BTN.y, BTN.r);
+    // 워크풍 동그라미: 어두운 바탕 + 밝은 안쪽 + 금테. Q 는 붉게
+    const round = (b: { x: number; y: number; r: number }, out: number, inn: number, a: number) =>
+      g.fillStyle(out, a).fillCircle(b.x, b.y, b.r).fillStyle(inn, a).fillCircle(b.x, b.y - b.r * 0.08, b.r * 0.78)
+        .lineStyle(b.r > 40 ? 4 : 3, 0xc9a35a, a).strokeCircle(b.x, b.y, b.r);
+    round(BTN, 0x3a0d06, this.attackId >= 0 ? 0xc04a30 : 0x8a2a1a, 0.9);
     pie(BTN, qCd);
     for (const k of SKILL_KEYS) {
       const b = SKILL_BTN[k], s = skills[k];
-      g.fillStyle(0xd08a2a, s.learned ? 0.55 : 0.12).fillCircle(b.x, b.y, b.r);
-      if (s.learned && s.noMana) g.fillStyle(0x2a5ad0, 0.55).fillCircle(b.x, b.y, b.r);
+      round(b, 0x1b130b, 0x4a3a28, s.learned ? 0.9 : 0.3);
+      if (s.learned && s.noMana) g.fillStyle(0x2a5ad0, 0.5).fillCircle(b.x, b.y, b.r);
       if (s.learned) pie(b, s.cd);
     }
     ITEM_BTN.forEach((b, i) => {
       const s = items[i];
-      g.fillStyle(0x2f6fb0, s ? 0.6 : 0.2).fillCircle(b.x, b.y, b.r);
-      this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n${s.n}` : `${i + 1}`);
+      round(b, 0x1b130b, 0x4a3a28, s ? 0.9 : 0.35);
+      this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n×${s.n}` : `${i + 1}`);
     });
   }
 }

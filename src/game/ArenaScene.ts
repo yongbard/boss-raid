@@ -10,10 +10,11 @@ import { loseStage, playerSpec, stageSeed, winDead, winStage, worldMods } from '
 import { applyPeer, applySnap, hostSnap, peerState, smoothRemotes, type Dmg } from '../core/sync';
 import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
-import { loadArt } from './art';
+import { loadArt, portrait } from './art';
 import { Perf } from './perf';
 import { PauseMenu } from './pause';
-import { button, COLOR, label } from './ui';
+import { bar, button, COLOR, label } from './ui';
+import { CHARS } from '../data/characters';
 import { clearRun, saveRun } from './save';
 import { STAGES } from '../data/stages';
 import { EQUIP } from '../data/equip';
@@ -45,6 +46,7 @@ export class ArenaScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Graphics;
   private hudText!: Phaser.GameObjects.Text;
   private rageText!: Phaser.GameObjects.Text;
+  private heartText!: Phaser.GameObjects.Text;
   private bossFull = 1;
   private ended = false;
   private me = 0; // 내 사람 번호, 구경이면 -1
@@ -113,12 +115,16 @@ export class ArenaScene extends Phaser.Scene {
         ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
         : boss.think;
     this.drawer = new Drawer(this, id, charsOf(data));
-    this.controls = this.me >= 0 ? new Controls(this) : undefined;
+    const char = CHARS[charsOf(data)[Math.max(0, this.me)]];
+    this.controls = this.me >= 0 ? new Controls(this, { q: char.q.name, w: char.w.name, e: char.e.name, r: char.r.name }) : undefined;
+    // 위 HUD (설계 4.2): 왼쪽 위 초상화·체력·마나·Lv·♥, 가운데 보스 이름 → 체력바 → 분노. 보스 그림에 이름이 가리지 않게 바 위에 이름
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(90);
-    this.hudText = label(this, 276, 18, '', 22, '#ffffff').setDepth(91);
-    label(this, 640, 14, boss.name, 22, '#ffffff').setOrigin(0.5, 0).setDepth(91);
-    this.rageText = label(this, 640, 66, '', 22, COLOR.heart).setOrigin(0.5, 0).setDepth(91);
-    if (this.me < 0) label(this, 640, 100, '구경 중', 26).setOrigin(0.5, 0);
+    if (this.me >= 0) portrait(this, 58, 56, char.id, char.name[0], 84);
+    this.hudText = label(this, 110, 66, '', 20).setStroke('#000000', 4).setDepth(91);
+    this.heartText = label(this, 0, 66, '', 20, COLOR.heart).setDepth(91);
+    label(this, 640, 6, boss.name, 28).setStroke('#000000', 5).setOrigin(0.5, 0).setDepth(91); // 외곽선: 밝은 보스 그림 위에서도 읽히게 (판을 깔면 경고를 더 가림)
+    this.rageText = label(this, 640, 80, '', 18, COLOR.warn).setStroke('#000000', 4).setOrigin(0.5, 0).setDepth(91);
+    if (this.me < 0) label(this, 640, 110, '구경 중', 26).setOrigin(0.5, 0);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
     this.paused = false;
     // 혼자 전투에서 나가면 저장된 fighting 표시가 남아 제목의 이어 하기가 패배로 정리한다 (saveRun 을 부르지 않음)
@@ -208,18 +214,16 @@ export class ArenaScene extends Phaser.Scene {
   private drawHud() {
     const g = this.hud.clear();
     const hp = this.w.bosses.reduce((s, b) => s + Math.max(0, b.hp), 0);
-    g.fillStyle(0x000000, 0.6).fillRect(340, 44, 600, 16);
-    g.fillStyle(0xd04a3a, 1).fillRect(340, 44, (600 * hp) / this.bossFull, 16);
+    bar(g, 380, 46, 520, 24, hp / this.bossFull, 0xf0604a, 0x8a1c10);
     const me = this.w.players[this.me];
     if (me) {
-      g.fillStyle(0x000000, 0.6).fillRect(24, 24, 240, 14);
-      g.fillStyle(0x4fd07a, 1).fillRect(24, 24, (240 * me.hp) / me.maxHp, 14);
-      if (me.spec.maxMana > 0) {
-        g.fillStyle(0x000000, 0.6).fillRect(24, 42, 240, 8);
-        g.fillStyle(0x3a8fe0, 1).fillRect(24, 42, (240 * me.mana) / me.spec.maxMana, 8);
-      }
+      bar(g, 108, 24, 250, 20, me.hp / me.maxHp, 0x7ee07a, 0x2f8a2c);
+      if (me.spec.maxMana > 0) bar(g, 108, 48, 250, 13, me.mana / me.spec.maxMana, 0x7aaef0, 0x2c4f9a);
     }
-    if (this.run) this.hudText.setText(`Lv ${this.run.level}  ${'♥'.repeat(Math.max(0, this.run.lives))}`);
+    if (this.run) {
+      this.hudText.setText(`Lv ${this.run.level}`);
+      this.heartText.setText('♥ '.repeat(Math.max(0, this.run.lives))).setX(this.hudText.x + this.hudText.width + 14);
+    }
     const rage = enrageMul(this.w); // expert 분노 시간
     this.rageText.setText(rage > 1 ? `분노 ×${rage.toFixed(2)}` : '');
   }

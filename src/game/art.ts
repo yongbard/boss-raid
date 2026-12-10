@@ -1,5 +1,7 @@
 // 그림 불러오기: src/public/art/{이름}.json + {이름}_{동작}.webp (src/tools/dirs.py 가 만듦). 없거나 실패하면 그림 없음 → 도형으로 그림
 import Phaser from 'phaser';
+import { dir8 } from './look';
+import { label } from './ui';
 
 /** 시트 한 장 = 한 동작, 줄 = 방향 0 ~ 7, 칸 = 프레임. origin = 발 자리(바닥 중심) */
 export interface ArtMeta { frameWidth: number; frameHeight: number; dirs: number; anims: Record<string, { frames: number }>; originX: number; originY: number }
@@ -20,4 +22,14 @@ export function loadArt(scene: Phaser.Scene, names: string[]): void {
 export function artMeta(scene: Phaser.Scene, name: string): ArtMeta | undefined {
   const m = scene.cache.json.get('art:' + name) as ArtMeta | undefined;
   return m && Object.keys(m.anims).every(a => scene.textures.exists(`${name}_${a}`)) ? m : undefined;
+}
+
+/** 동그란 초상화 (가운데 x, y, 지름 d): 금테 원 안에 정면 대기 그림 첫 칸, 그림이 없으면 글자 하나 */
+export function portrait(scene: Phaser.Scene, x: number, y: number, name: string, fallback: string, d: number, depth = 91): void {
+  scene.add.graphics().setScrollFactor(0).setDepth(depth).fillStyle(0x1b130b, 1).fillCircle(x, y, d / 2);
+  const m = artMeta(scene, name);
+  if (m) scene.add.image(x, y + d * 0.04, `${name}_idle`, dir8(0, 1) * m.anims.idle.frames)
+    .setScale((d * 0.86) / m.frameHeight).setScrollFactor(0).setDepth(depth);
+  else label(scene, x, y, fallback, Math.round(d * 0.4)).setOrigin(0.5).setDepth(depth);
+  scene.add.graphics().setScrollFactor(0).setDepth(depth).lineStyle(3, 0xb48c4c, 1).strokeCircle(x, y, d / 2);
 }
