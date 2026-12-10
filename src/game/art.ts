@@ -6,15 +6,19 @@ import { label } from './ui';
 /** 시트 한 장 = 한 동작, 줄 = 방향 0 ~ 7, 칸 = 프레임. origin = 발 자리(바닥 중심) */
 export interface ArtMeta { frameWidth: number; frameHeight: number; dirs: number; anims: Record<string, { frames: number }>; originX: number; originY: number }
 
-/** json 을 먼저 읽고 그 크기로 동작별 시트를 자른다. 이미 불러온 이름은 건너뜀 (다시 하기로 장면을 다시 열 때) */
+/** json 을 먼저 읽고 그 크기로 동작별 시트를 자른다. 이미 있는 시트는 건너뜀 (다시 하기로 장면을 다시 열 때) */
 export function loadArt(scene: Phaser.Scene, names: string[]): void {
   for (const name of names) {
     const key = 'art:' + name;
-    if (scene.cache.json.exists(key)) continue;
+    const sheets = (m: ArtMeta) => {
+      for (const anim in m.anims) if (!scene.textures.exists(`${name}_${anim}`))
+        scene.load.spritesheet(`${name}_${anim}`, `art/${name}_${anim}.webp`, { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
+    };
+    // json 만 받고 장면이 바뀌어 시트를 못 받은 채면(제목에서 바로 시작) 빠진 시트만 다시
+    const have = scene.cache.json.get(key) as ArtMeta | undefined;
+    if (have) { sheets(have); continue; }
     scene.load.json(key, `art/${name}.json`);
-    scene.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, m: ArtMeta) => {
-      for (const anim in m.anims) scene.load.spritesheet(`${name}_${anim}`, `art/${name}_${anim}.webp`, { frameWidth: m.frameWidth, frameHeight: m.frameHeight });
-    });
+    scene.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, m: ArtMeta) => sheets(m));
   }
 }
 
