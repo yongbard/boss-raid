@@ -1,0 +1,111 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+  .cards { grid-template-columns: 1fr !important; }
+  .wrap { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; position: relative; border-radius: 6px; margin: 0 auto; }
+  .stage { width: 1280px; height: 720px; transform-origin: 0 0; position: absolute; left: 0; top: 0;
+    background: #0d1a12 url(floor.webp) center/1500px; overflow: hidden; }
+  .stage * { box-sizing: border-box; }
+  .abs { position: absolute; }
+  .c { transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+  .bar { position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+  .key { position: absolute; right: 8%; bottom: 4%; font-size: 15px; }
+  .cd::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(0,0,0,.62) 0 38%, transparent 0); }
+  .cd b { position: relative; z-index: 1; }
+  .dim { opacity: .35; }
+
+  /* A: 워크풍 — 돌·나무 틀, 금색 명조 */
+  .A { font-family: 'Gowun Batang', serif; color: #f2d98c; }
+  .A .frame { background: linear-gradient(#3b2b19, #1d140b); border: 3px solid #b48c4c; box-shadow: inset 0 0 0 2px #120c06, 0 3px 8px rgba(0,0,0,.7); }
+  .A .bar { border: 2px solid #b48c4c; background: #1a0f08; box-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  .A .hp i { background: linear-gradient(#7ee07a, #2f8a2c); }
+  .A .mp i { background: linear-gradient(#7aaef0, #2c4f9a); }
+  .A .boss i { background: linear-gradient(#f0604a, #8a1c10); }
+  .A .btn { background: radial-gradient(circle at 40% 35%, #5c4a36, #1b130b 75%); border: 4px solid #c9a35a; box-shadow: 0 3px 8px rgba(0,0,0,.7), inset 0 0 10px rgba(0,0,0,.8); }
+  .A .q { background: radial-gradient(circle at 40% 35%, #a83a24, #3a0d06 75%); }
+  .A .name { text-shadow: 0 2px 3px #000, 0 0 8px #000; }
+
+  /* B: 깔끔한 모바일풍 — 반투명 판, 고딕 */
+  .B { font-family: 'Noto Sans KR', sans-serif; color: #fff; }
+  .B .frame { background: rgba(8,12,10,.55); border: 1px solid rgba(255,255,255,.28); border-radius: 12px; }
+  .B .bar { background: rgba(0,0,0,.55); border-radius: 6px; }
+  .B .hp i { background: #4cd964; border-radius: 6px; }
+  .B .mp i { background: #3e8ef7; border-radius: 6px; }
+  .B .boss i { background: #ff4d3d; border-radius: 6px; }
+  .B .btn { background: rgba(10,14,12,.5); border: 2px solid rgba(255,255,255,.55); }
+  .B .q { background: rgba(220,60,40,.55); border-color: rgba(255,255,255,.8); }
+  .B .name { text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+</style>
+
+<h2>전투 화면: 어느 결이 맞나요?</h2>
+<p class="subtitle">배치는 둘이 같고(지금 게임의 버튼 자리 그대로), 틀·글꼴·색만 다릅니다. 기술 그림 칸은 나중에 그릴 자리라 지금은 글자로 둡니다.</p>
+
+<div class="cards">
+  <div class="card" data-choice="A-워크풍" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="wrap"><div class="stage A">
+        <img class="abs" src="mushroom.png" style="left:545px;top:110px;height:200px">
+        <img class="abs" src="archer.png" style="left:600px;top:520px;height:110px">
+        <!-- 내 정보 -->
+        <div class="abs frame c" style="left:58px;top:56px;width:84px;height:84px;transform:translate(-50%,-50%);overflow:hidden"><img src="archer.png" style="height:120px;margin-top:40px"></div>
+        <div class="abs bar hp" style="left:108px;top:24px;width:250px;height:20px"><i style="width:82%"></i></div>
+        <div class="abs bar mp" style="left:108px;top:50px;width:250px;height:13px"><i style="width:60%"></i></div>
+        <div class="abs name" style="left:110px;top:68px;font-size:20px">Lv 3 &nbsp; <span style="color:#ff6b5a">♥ ♥ ♥</span></div>
+        <!-- 보스 -->
+        <div class="abs name" style="left:640px;top:8px;transform:translateX(-50%);font-size:28px">버섯왕</div>
+        <div class="abs bar boss" style="left:380px;top:46px;width:520px;height:24px"><i style="width:64%"></i></div>
+        <div class="abs name" style="left:640px;top:84px;transform:translateX(-50%);font-size:18px;color:#ff8a70">격노까지 1:23</div>
+        <!-- 일시정지 -->
+        <div class="abs btn c" style="left:1236px;top:44px;width:64px;height:64px;border-radius:12px;font-size:26px">❚❚</div>
+        <!-- 조이스틱 (손 뗐을 때 흐리게) -->
+        <div class="abs c" style="left:200px;top:560px;width:180px;height:180px;border:3px solid rgba(201,163,90,.45);background:rgba(0,0,0,.18)"></div>
+        <div class="abs c" style="left:200px;top:560px;width:72px;height:72px;background:rgba(201,163,90,.35)"></div>
+        <!-- 기술 -->
+        <div class="abs btn q c" style="left:1140px;top:590px;width:140px;height:140px;font-size:22px"><b>관통 화살</b><span class="key" style="font-size:20px">Q</span></div>
+        <div class="abs btn c" style="left:985px;top:640px;width:88px;height:88px;font-size:15px"><b>바람<br>걸음</b><span class="key">W</span></div>
+        <div class="abs btn c cd" style="left:1015px;top:520px;width:88px;height:88px;font-size:15px"><b>뒤로<br>쏘기</b><span class="key">E</span></div>
+        <div class="abs btn c dim" style="left:1115px;top:455px;width:88px;height:88px;font-size:15px"><b>화살비</b><span class="key">R</span></div>
+        <!-- 아이템 -->
+        <div class="abs btn c" style="left:1020px;top:375px;width:60px;height:60px;font-size:15px">체력<br>×3</div>
+        <div class="abs btn c" style="left:1095px;top:375px;width:60px;height:60px;font-size:15px">마나<br>×2</div>
+        <div class="abs btn c dim" style="left:1170px;top:375px;width:60px;height:60px;font-size:18px">3</div>
+        <div class="abs btn c dim" style="left:1245px;top:375px;width:60px;height:60px;font-size:18px">4</div>
+      </div></div>
+    </div>
+    <div class="card-body"><h3>A. 워크풍 (추천)</h3><p>돌·나무 틀에 금테, 명조 글꼴, 금색 글자. 바닥·캐릭터 그림과 결이 같음. 틀이 두꺼워 화면을 조금 더 가림</p></div>
+  </div>
+
+  <div class="card" data-choice="B-모바일풍" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="wrap"><div class="stage B">
+        <img class="abs" src="mushroom.png" style="left:545px;top:110px;height:200px">
+        <img class="abs" src="archer.png" style="left:600px;top:520px;height:110px">
+        <div class="abs frame c" style="left:58px;top:56px;width:84px;height:84px;transform:translate(-50%,-50%);overflow:hidden;border-radius:50%"><img src="archer.png" style="height:120px;margin-top:40px"></div>
+        <div class="abs bar hp" style="left:108px;top:24px;width:250px;height:18px"><i style="width:82%"></i></div>
+        <div class="abs bar mp" style="left:108px;top:48px;width:250px;height:11px"><i style="width:60%"></i></div>
+        <div class="abs name" style="left:110px;top:64px;font-size:19px;font-weight:700">Lv 3 &nbsp; <span style="color:#ff6b5a">♥ ♥ ♥</span></div>
+        <div class="abs name" style="left:640px;top:8px;transform:translateX(-50%);font-size:24px;font-weight:700">버섯왕</div>
+        <div class="abs bar boss" style="left:380px;top:44px;width:520px;height:20px"><i style="width:64%"></i></div>
+        <div class="abs name" style="left:640px;top:76px;transform:translateX(-50%);font-size:17px;color:#ff8a70">격노까지 1:23</div>
+        <div class="abs btn c" style="left:1236px;top:44px;width:60px;height:60px;font-size:24px">❚❚</div>
+        <div class="abs c" style="left:200px;top:560px;width:180px;height:180px;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.15)"></div>
+        <div class="abs c" style="left:200px;top:560px;width:72px;height:72px;background:rgba(255,255,255,.3)"></div>
+        <div class="abs btn q c" style="left:1140px;top:590px;width:140px;height:140px;font-size:21px;font-weight:700"><b>관통 화살</b><span class="key" style="font-size:19px">Q</span></div>
+        <div class="abs btn c" style="left:985px;top:640px;width:88px;height:88px;font-size:14px;font-weight:700"><b>바람<br>걸음</b><span class="key">W</span></div>
+        <div class="abs btn c cd" style="left:1015px;top:520px;width:88px;height:88px;font-size:14px;font-weight:700"><b>뒤로<br>쏘기</b><span class="key">E</span></div>
+        <div class="abs btn c dim" style="left:1115px;top:455px;width:88px;height:88px;font-size:14px;font-weight:700"><b>화살비</b><span class="key">R</span></div>
+        <div class="abs btn c" style="left:1020px;top:375px;width:60px;height:60px;font-size:14px">체력<br>×3</div>
+        <div class="abs btn c" style="left:1095px;top:375px;width:60px;height:60px;font-size:14px">마나<br>×2</div>
+        <div class="abs btn c dim" style="left:1170px;top:375px;width:60px;height:60px;font-size:17px">3</div>
+        <div class="abs btn c dim" style="left:1245px;top:375px;width:60px;height:60px;font-size:17px">4</div>
+      </div></div>
+    </div>
+    <div class="card-body"><h3>B. 깔끔한 모바일풍</h3><p>반투명 검은 판에 흰 테두리, 고딕 글꼴. 바닥이 더 잘 보이고 가볍지만, 손그림 바닥과 따로 놀 수 있음</p></div>
+  </div>
+</div>
+
+<p class="subtitle">공통으로 바뀌는 것: 오른쪽 위 ❚❚(일시정지), 틀 있는 보스 체력바와 그 위 이름, 왼쪽 위 초상화, 손 뗐을 때도 흐리게 보이는 조이스틱, E 는 대기 중(어두운 부채꼴), R 은 아직 안 배움(흐림).</p>
+<script>
+  const fit = () => document.querySelectorAll('.wrap').forEach(w => w.firstElementChild.style.transform = `scale(${w.clientWidth / 1280})`);
+  new ResizeObserver(fit).observe(document.body); fit();
+</script>

@@ -1,0 +1,142 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+  .wrap { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; position: relative; border-radius: 6px; margin: 8px 0 28px; }
+  .stage { width: 1280px; height: 720px; transform-origin: 0 0; position: absolute; left: 0; top: 0; overflow: hidden;
+    font-family: 'Gowun Batang', serif; font-weight: 700; color: #f2d98c; background: #0d1a12; }
+  .stage * { box-sizing: border-box; }
+  .abs { position: absolute; }
+  .c { transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; }
+  .frame { background: linear-gradient(#3b2b19, #1d140b); border: 3px solid #b48c4c; box-shadow: inset 0 0 0 2px #120c06, 0 3px 10px rgba(0,0,0,.75); border-radius: 6px; }
+  .inset { background: rgba(0,0,0,.35); border: 1px solid #5a4426; border-radius: 4px; }
+  .btn { background: linear-gradient(#5c4a36, #2a1e12); border: 3px solid #c9a35a; border-radius: 6px; box-shadow: 0 3px 6px rgba(0,0,0,.7);
+    display: flex; align-items: center; justify-content: center; color: #f2d98c; }
+  .gold { background: linear-gradient(#f2cf6e, #a8741e); color: #2a1606; border-color: #fbe7a8; text-shadow: 0 1px 0 rgba(255,255,255,.4); }
+  .red { background: linear-gradient(#8a2a1a, #3a0d06); border-color: #d0805a; color: #ffd8c8; }
+  .rnd { background: radial-gradient(circle at 40% 35%, #5c4a36, #1b130b 75%); border: 3px solid #c9a35a; box-shadow: 0 3px 8px rgba(0,0,0,.7), inset 0 0 10px rgba(0,0,0,.8); }
+  .on { box-shadow: 0 0 0 3px #fbe7a8, 0 0 18px rgba(242,207,110,.7); }
+  .muted { color: #b9a678; font-weight: 400; }
+  .sh { text-shadow: 0 2px 3px #000, 0 0 8px #000; }
+  .bar { border: 2px solid #b48c4c; background: #1a0f08; position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+  .pip { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #c9a35a; margin: 0 2px; }
+  .pip.f { background: #f2cf6e; }
+  .card { width: 140px; height: 138px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .ico { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+</style>
+
+<h2>A 결로 나머지 화면</h2>
+<p class="subtitle">고를 것은 없고, 맞는지 보시고 고칠 곳을 말씀해 주세요. 아이템·기술의 동그란 그림 칸은 나중에 그릴 자리라 지금은 글자입니다.</p>
+
+<h3>1. 일시정지 메뉴 (전투·정비 화면 오른쪽 위 ❚❚)</h3>
+<div class="wrap"><div class="stage" style="background:#0d1a12 url(floor.webp) center/1500px">
+  <img class="abs" src="mushroom.png" style="left:545px;top:110px;height:200px">
+  <img class="abs" src="archer.png" style="left:600px;top:520px;height:110px">
+  <div class="abs" style="inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px)"></div>
+  <div class="abs frame" style="left:400px;top:90px;width:480px;height:540px;padding:28px 36px">
+    <div style="text-align:center;font-size:40px" class="sh">일시정지</div>
+    <div class="muted" style="text-align:center;font-size:17px;margin-top:4px">같이 하기 중에는 게임이 멈추지 않습니다</div>
+    <div class="btn gold" style="height:64px;font-size:28px;margin-top:22px">계속하기</div>
+    <div class="inset" style="margin-top:22px;padding:14px 18px;font-size:21px">
+      <div style="display:flex;justify-content:space-between;align-items:center">버튼 진하기
+        <span style="display:flex;gap:8px;align-items:center"><span class="btn" style="width:40px;height:40px">◀</span><span style="width:64px;text-align:center">75%</span><span class="btn" style="width:40px;height:40px">▶</span></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">조이스틱
+        <span style="display:flex"><span class="btn gold" style="width:96px;height:42px;border-radius:6px 0 0 6px;font-size:19px">떠다님</span><span class="btn" style="width:96px;height:42px;border-radius:0 6px 6px 0;font-size:19px">고정</span></span></div>
+    </div>
+    <div class="btn red" style="height:58px;font-size:24px;margin-top:26px">나가기</div>
+  </div>
+  <!-- 나가기 확인 -->
+  <div class="abs frame" style="left:920px;top:250px;width:330px;height:220px;padding:20px;font-size:20px;text-align:center">
+    <div class="muted" style="font-size:15px;margin-bottom:6px">나가기를 누르면 ↓</div>
+    나가면 이번 보스전은<br><span style="color:#ff8a70">패배 (♥ 하나 잃음)</span>입니다
+    <div style="display:flex;gap:12px;margin-top:18px"><div class="btn red" style="flex:1;height:50px">나가기</div><div class="btn" style="flex:1;height:50px">취소</div></div>
+  </div>
+</div></div>
+
+<h3>2. 정비 화면</h3>
+<p class="subtitle">한 화면에서 능력치를 찍으며 상점을 보는 흐름은 그대로 둡니다(왼쪽 = 캐릭터, 오른쪽 = 상점/장비 탭). 줄줄이 글 목록을 칸과 카드로 바꿨고, 버튼 진하기는 일시정지 메뉴로 옮겼습니다.</p>
+<div class="wrap"><div class="stage" style="background:radial-gradient(ellipse at center, #1f2a1c, #0a120c 80%)">
+  <!-- 위 띠 -->
+  <div class="abs frame" style="left:12px;top:10px;width:1256px;height:60px;display:flex;align-items:center;gap:34px;padding:0 24px;font-size:22px">
+    <span>스테이지 1 / 3 · 어려움</span><span class="muted">다음 보스</span><span style="margin-left:-24px">버섯왕</span>
+    <span style="color:#ff6b5a;margin-left:auto">♥ ♥ ♥</span><span>◉ 300</span>
+    <span class="btn" style="width:44px;height:44px;font-size:18px">❚❚</span>
+  </div>
+  <!-- 왼쪽: 캐릭터 -->
+  <div class="abs frame" style="left:12px;top:82px;width:620px;height:540px;padding:18px 22px">
+    <div style="display:flex;gap:16px;align-items:center">
+      <div class="rnd" style="width:84px;height:84px;border-radius:50%;overflow:hidden;display:flex;justify-content:center"><img src="archer.png" style="height:120px;margin-top:6px"></div>
+      <div style="flex:1"><div style="font-size:28px">바람 궁수 <span style="font-size:20px">Lv 1</span></div>
+        <div class="bar" style="height:14px;margin-top:8px"><i style="width:30%;background:linear-gradient(#e8d070,#9a7a20)"></i></div>
+        <div class="muted" style="font-size:15px;margin-top:4px">경험 30 / 100</div></div>
+    </div>
+    <div style="display:flex;gap:18px;margin-top:16px">
+      <div class="inset" style="flex:1;padding:10px 14px">
+        <div style="font-size:18px">능력치 <span class="muted">남은 점수 3</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:21px">힘 <span>14 <span class="btn gold" style="display:inline-flex;width:34px;height:34px;margin-left:10px">+</span></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:21px">지능 <span>12 <span class="btn gold" style="display:inline-flex;width:34px;height:34px;margin-left:10px">+</span></span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:21px">민첩 ★ <span>18 <span class="btn gold" style="display:inline-flex;width:34px;height:34px;margin-left:10px">+</span></span></div>
+      </div>
+      <div class="inset" style="width:200px;padding:10px 14px;font-size:18px;line-height:1.75">
+        <div>체력 <span style="float:right">480</span></div><div>방어 <span style="float:right">2.7</span></div>
+        <div>마나 <span style="float:right">204</span></div><div class="muted">초당 <span style="float:right">2.0</span></div>
+      </div>
+    </div>
+    <div style="font-size:18px;margin-top:14px">스킬 <span class="muted">포인트 1</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px">
+      <div style="width:132px;text-align:center"><div class="rnd ico" style="margin:0 auto;width:64px;height:64px;font-size:22px">Q</div><div style="font-size:16px;margin-top:4px">관통 화살</div><div><span class="pip f"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div></div>
+      <div style="width:132px;text-align:center"><div class="rnd ico" style="margin:0 auto;width:64px;height:64px;font-size:22px;opacity:.45">W</div><div style="font-size:16px;margin-top:4px">바람 걸음</div><span class="btn gold" style="display:inline-flex;width:34px;height:30px;margin-top:2px">+</span></div>
+      <div style="width:132px;text-align:center"><div class="rnd ico" style="margin:0 auto;width:64px;height:64px;font-size:22px;opacity:.45">E</div><div style="font-size:16px;margin-top:4px">뒤로 뛰며 쏘기</div><span class="btn gold" style="display:inline-flex;width:34px;height:30px;margin-top:2px">+</span></div>
+      <div style="width:132px;text-align:center"><div class="rnd ico" style="margin:0 auto;width:64px;height:64px;font-size:22px;opacity:.3">R</div><div style="font-size:16px;margin-top:4px">폭풍 화살비</div><div class="muted" style="font-size:14px;margin-top:6px">5레벨부터</div></div>
+    </div>
+    <div class="muted" style="font-size:15px;margin-top:12px">지속 · 움직이는 동안 Q 대기 20% 빨라짐</div>
+  </div>
+  <!-- 오른쪽: 상점/장비 -->
+  <div class="abs frame" style="left:644px;top:82px;width:624px;height:540px;padding:14px 16px">
+    <div style="display:flex;gap:6px"><div class="btn gold" style="width:120px;height:42px;font-size:20px">상점</div><div class="btn" style="width:140px;height:42px;font-size:20px">장비 0 / 6</div></div>
+    <div style="display:grid;grid-template-columns:repeat(4,140px);gap:8px;margin-top:10px">
+      <div class="inset card"><div class="rnd ico">체</div><div style="font-size:16px">체력 물약</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 50</div></div>
+      <div class="inset card"><div class="rnd ico">마</div><div style="font-size:16px">마나 물약</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 50</div></div>
+      <div class="inset card"><div class="rnd ico">정</div><div style="font-size:16px">정화 물약</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 60</div></div>
+      <div class="inset card"><div class="rnd ico">보</div><div style="font-size:16px">보호막 물약</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 80</div></div>
+      <div class="inset card"><div class="rnd ico">분</div><div style="font-size:16px">분노 물약</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 120</div></div>
+      <div class="inset card"><div class="rnd ico">순</div><div style="font-size:16px">순간이동</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 70</div></div>
+      <div class="inset card"><div class="rnd ico">힘</div><div style="font-size:16px">비약 (힘)</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 200</div></div>
+      <div class="inset card"><div class="rnd ico">지</div><div style="font-size:16px">비약 (지능)</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 200</div></div>
+      <div class="inset card"><div class="rnd ico">민</div><div style="font-size:16px">비약 (민첩)</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 200</div></div>
+      <div class="inset card"><div class="rnd ico">책</div><div style="font-size:16px">경험의 책</div><div class="btn gold" style="width:96px;height:30px;font-size:16px">◉ 150</div></div>
+      <div class="inset card" style="opacity:.5"><div class="rnd ico">깃</div><div style="font-size:16px">생명의 깃털</div><div class="btn" style="width:96px;height:30px;font-size:16px">◉ 600</div></div>
+    </div>
+  </div>
+  <!-- 아래: 가방 + 출발 -->
+  <div class="abs" style="left:24px;top:640px;display:flex;gap:14px;align-items:center;font-size:20px">가방
+    <div class="rnd ico" style="width:58px;height:58px;font-size:16px">체<br>×2</div><div class="rnd ico" style="width:58px;height:58px;opacity:.4">2</div><div class="rnd ico" style="width:58px;height:58px;opacity:.4">3</div><div class="rnd ico" style="width:58px;height:58px;opacity:.4">4</div>
+    <span class="muted" style="font-size:16px;margin-left:12px">카드를 길게 누르면 설명</span>
+  </div>
+  <div class="abs btn gold" style="left:1040px;top:636px;width:228px;height:72px;font-size:32px">출발 ▶</div>
+</div></div>
+
+<h3>3. 제목 화면</h3>
+<div class="wrap"><div class="stage" style="background:#0d1a12 url(floor.webp) center/1400px">
+  <div class="abs" style="inset:0;background:radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.85) 75%)"></div>
+  <div class="abs sh" style="left:640px;top:40px;transform:translateX(-50%);font-size:84px;letter-spacing:6px;color:#f6dc8a">보스 레이드</div>
+  <div class="abs" style="left:640px;top:170px;transform:translateX(-50%);display:flex">
+    <div class="btn" style="width:150px;height:48px;border-radius:6px 0 0 6px;font-size:21px">쉬움</div>
+    <div class="btn gold" style="width:150px;height:48px;border-radius:0;font-size:21px">어려움</div>
+    <div class="btn" style="width:150px;height:48px;border-radius:0 6px 6px 0;font-size:21px">전문가</div>
+  </div>
+  <div class="abs" style="left:640px;top:250px;transform:translateX(-50%);display:flex;gap:34px">
+    <div class="frame" style="width:250px;height:270px;text-align:center;padding-top:10px"><img src="guard.png" style="height:150px"><div style="font-size:24px;margin-top:6px">강철 수문장</div><div class="muted" style="font-size:16px;margin-top:4px">힘 · 초반 · 방패 돌진</div></div>
+    <div class="frame" style="width:250px;height:270px;text-align:center;padding-top:10px"><img src="astro.png" style="height:150px"><div style="font-size:24px;margin-top:6px">별빛 점성술사</div><div class="muted" style="font-size:16px;margin-top:4px">지능 · 후반 · 별똥 화살</div></div>
+    <div class="frame on" style="width:250px;height:270px;text-align:center;padding-top:10px"><img src="archer.png" style="height:150px"><div style="font-size:24px;margin-top:6px">바람 궁수</div><div class="muted" style="font-size:16px;margin-top:4px">민첩 · 중반 · 관통 화살</div></div>
+  </div>
+  <div class="abs" style="left:640px;top:560px;transform:translateX(-50%);display:flex;gap:20px;align-items:center">
+    <div class="btn" style="width:200px;height:60px;font-size:24px">이어 하기</div>
+    <div class="btn gold" style="width:260px;height:76px;font-size:34px">시작</div>
+    <div class="btn" style="width:200px;height:60px;font-size:24px">같이 하기</div>
+  </div>
+</div></div>
+
+<script>
+  const fit = () => document.querySelectorAll('.wrap').forEach(w => w.firstElementChild.style.transform = `scale(${w.clientWidth / 1280})`);
+  new ResizeObserver(fit).observe(document.body); fit();
+</script>
