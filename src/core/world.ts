@@ -129,7 +129,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
       const t = aimAt(w, p, s, aim);
       const shape: Shape = s.shape === 'circle' ? { k: 'circle', x: t.x, y: t.y, r: s.size }
         : { k: 'tri', pts: [0, 1, 2].map(i => ({ x: t.x + Math.cos(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size, y: t.y + Math.sin(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size })) };
-      addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true });
+      addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true, fx: s.shape === 'tri' ? 'stars' : s.tick ? 'rain' : 'blast' });
       return true;
     }
     case 'meteors': {
@@ -137,7 +137,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
       for (let i = 0; i < s.count; i++) {
         const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * s.spread;
         addHazard(w, { k: 'circle', x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: s.r },
-          { warn: s.over * i / s.count, active: 0.2, dmg: s.dmg * power(w, p), byPlayer: true });
+          { warn: s.over * i / s.count, active: 0.2, dmg: s.dmg * power(w, p), byPlayer: true, fx: 'meteor' });
       }
       return true;
     }
@@ -159,7 +159,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
 function wave(w: World, p: Player, s: Extract<SkillSpec, { kind: 'wave' }>, aim?: Aim) {
   const t = aimAt(w, p, s, aim);
   addHazard(w, { k: 'rect', x: p.x, y: p.y, angle: Math.atan2(t.y - p.y, t.x - p.x), len: s.len, w: s.w },
-    { warn: 0, active: 0.1, dmg: s.dmg * power(w, p), byPlayer: true });
+    { warn: 0, active: 0.1, dmg: s.dmg * power(w, p), byPlayer: true, fx: s.len <= 200 ? 'slash' : 'fissure' });
 }
 
 /** Q: 한 번 누르면 한 번. 겨눈 쪽으로 쏘기 또는 강타, 마나가 모자라면 안 나감 */
@@ -185,7 +185,7 @@ function dashStep(w: World, p: Player, dt: number, ev: GameEvent[]) {
   if (hit) hurt(w, hit, d.dmg, ev, d.stun);
   if (hit || d.left <= 1e-9) {
     p.dash = undefined;
-    if (d.land) addHazard(w, { k: 'circle', x: p.x, y: p.y, r: d.land.r }, { warn: 0, active: 0.1, dmg: d.land.dmg, byPlayer: true, stun: d.land.stun });
+    if (d.land) addHazard(w, { k: 'circle', x: p.x, y: p.y, r: d.land.r }, { warn: 0, active: 0.1, dmg: d.land.dmg, byPlayer: true, stun: d.land.stun, fx: 'shock' });
   }
 }
 

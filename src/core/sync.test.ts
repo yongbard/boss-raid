@@ -73,12 +73,13 @@ test('다른 사람 탄·장판은 ghost 로 받고 보스를 안 깎는다. 같
   const a = createWorld(1, 2, dummy()), b = createWorld(1, 2, dummy()), sent = new WeakSet<object>();
   const boss = b.bosses[0];
   a.shots.push({ x: boss.x, y: boss.y, vx: 0, vy: 0, dmg: 50, until: 99 });
-  addHazard(a, { k: 'circle', x: boss.x, y: boss.y, r: 50 }, { warn: 0, active: 1, dmg: 25, byPlayer: true });
+  addHazard(a, { k: 'circle', x: boss.x, y: boss.y, r: 50 }, { warn: 0, active: 1, dmg: 25, byPlayer: true, fx: 'blast' });
   const st = peerState(a, 0, sent, []);
   expect([st.shots.length, st.zones.length]).toEqual([1, 1]);
   applyPeer(b, 0, wire(st), true);
   expect(b.shots[0].ghost).toBe(true);
   expect(b.hazards[0].ghost).toBe(true);
+  expect(b.hazards[0].fx).toBe('blast'); // 연출 이름도 그대로 (다른 사람 화면에서도 같은 연출)
   step(b, 0.5, [], idle);
   expect(boss.hp).toBe(1000);
   const again = peerState(a, 0, sent, []);

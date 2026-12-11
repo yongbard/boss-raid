@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
 import { addHazard, createWorld, enrageMul, step } from './world';
-import type { Boss, PlayerInput, PlayerSpec, SkillSpec, World } from './types';
+import type { Boss, CharId, PlayerInput, PlayerSpec, SkillSpec, World } from './types';
 import { ARENA_R } from '../data/arena';
 import { DEFAULT_SPEC, PLAYER } from '../data/player';
-import { armorFactor } from './stats';
+import { armorFactor, specOf, statsOf } from './stats';
+import { CHARS } from '../data/characters';
 import { HARD_MODS } from '../data/difficulty';
 
 const DT = 1 / 60;
@@ -606,4 +607,22 @@ test('방패 강타: 큰 보스는 가운데가 밖이어도 몸이 닿으면 �
   const p = w.players[0]; p.x = 0; p.y = 400; // 가운데까지 180, 몸까지 95
   run(w, DT, { cast: 'q' }); run(w, 0.3);
   expect(w.bosses[0].hp).toBe(950);
+});
+
+test('내 스킬 장판에는 연출 이름(fx)이 붙는다', () => {
+  const fxOf = (c: CharId, k: 'q' | 'w' | 'e' | 'r') => {
+    const spec = { ...specOf(CHARS[c], statsOf(CHARS[c], 5, { str: 0, int: 0, agi: 0 }), { q: 1, w: 1, e: 1, r: 1 }), maxMana: 1e4 };
+    const w = createWorld(1, 1, dummy(1e9), { specs: [spec] });
+    const seen = new Set<string | undefined>(); // 장판은 금방 사라지니 프레임마다 모음
+    run(w, DT, { cast: k, aim: { x: 0, y: -150 } });
+    for (let i = 0; i < 60; i++) { run(w, DT); for (const h of w.hazards) if (h.byPlayer) seen.add(h.fx); }
+    return [...seen];
+  };
+  expect(fxOf('guard', 'q')).toEqual(['slash']);
+  expect(fxOf('guard', 'e')).toEqual(['fissure']);
+  expect(fxOf('guard', 'r')).toEqual(['shock']);
+  expect(fxOf('archer', 'w')).toEqual(['blast']);
+  expect(fxOf('archer', 'r')).toEqual(['rain']);
+  expect(fxOf('astro', 'w')).toEqual(['stars']);
+  expect(fxOf('astro', 'r')).toEqual(['meteor']);
 });

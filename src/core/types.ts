@@ -6,7 +6,8 @@ export type Shape =
   | { k: 'safe'; circles: { x: number; y: number; r: number }[] }             // 투기장에서 원들 밖이 모두 위험
   | { k: 'tri'; pts: { x: number; y: number }[] };                              // 꼭짓점 3개 (성좌)
 
-export type Fx = 'root' | 'drop' | 'puddle' | 'pillar' | 'rise' | 'tentacle' | 'bolt'; // 장판 연출 이름 (그리기만)
+export type Fx = 'root' | 'drop' | 'puddle' | 'pillar' | 'rise' | 'tentacle' | 'bolt' // 보스 장판 연출 이름 (그리기만)
+  | 'slash' | 'fissure' | 'shock' | 'blast' | 'meteor' | 'rain' | 'stars'; // 내 스킬 연출: 강타·대지 가르기·도약 착지·폭발 화살·유성·화살비·성좌
 export interface Hazard {
   id: number; shape: Shape; warnFrom: number; warnUntil: number; activeUntil: number; dmg: number;
   tick?: number; slow?: number; hit: Set<number>; lastTick: Map<number, number>;

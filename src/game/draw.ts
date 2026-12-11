@@ -18,6 +18,11 @@ const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
 const PEOPLE_SCALE = 1.2; // 사람 그림만 크게 (맞는 범위 PLAYER.r 는 그대로)
 const RING = { me: 0x50ff90, ally: 0x50a8ff }; // 발밑 고리
+type Show = 'slash' | 'fissure' | 'shock' | 'blast' | 'boom' | 'trail' | 'spark';
+const SHOW_LIFE: Record<Show, number> = { slash: 0.25, fissure: 0.5, shock: 0.45, blast: 0.35, boom: 0.35, trail: 0.25, spark: 0.4 };
+const GOLD = 0xffc860, BLAST = 0xffa040, PALE = 0x9fd0ff;
+/** 장판 id 마다 같은 무작위 0 ~ 1 (화살비 줄기 자리) */
+const rnd = (id: number, j: number) => { const v = Math.sin(id * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
 const BG = 0x0d1a12; // 게임 바탕색 (src/main.ts backgroundColor)
 type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look; glow?: Phaser.Filters.Glow };
 const C = {
@@ -40,6 +45,9 @@ export class Drawer {
   private burst: Phaser.GameObjects.Particles.ParticleEmitter;
   private burstSeen = new Set<number>(); // 이미 터짐 입자를 낸 장판 id (지금 있는 것만)
   private decals: Decals;
+  private shows: { kind: Show; x: number; y: number; a: number; len: number; w: number; t0: number }[] = []; // 한 번 띄우는 연출 (장판·움직임이 끝난 뒤에도 잠깐)
+  private shown = new WeakSet<Hazard>(); // 이미 한 번 연출을 띄운 내 스킬 장판 (같이 하기 id 겹침 없이 객체로)
+  private lastPos = new Map<number, { x: number; y: number; t: number }>(); // 사람마다 지난 프레임 자리 (빠른 움직임·순간이동)
   private marks: { s: Hazard['shape']; t0: number; crack: boolean; tint: number }[] = []; // 터진 자리: 번쩍임 0.15초, 금 자국 0.6초 (장판이 사라진 뒤에도)
 
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
@@ -77,11 +85,13 @@ export class Drawer {
     const g = this.g.clear(), top = this.top.clear();
     this.decals.begin();
     for (const h of w.hazards) {
+      if (h.byPlayer && h.fx && this.skill(g, w, h)) continue;
       if (this.decal(g, w, h)) { if (h.fx) drawFx(top, w, h); continue; }
       this.hazard(g, w, h); this.hazard(top, w, h, true); // 그림을 못 받았으면 도형
     }
     this.bursts(w, me);
     this.drawMarks(w);
+    this.drawShows(w);
     for (const p of this.puppets.values()) p.sprite.setVisible(false); // 이번에 그린 것만 보임 (땅속·쓰러진 보스)
 
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
@@ -112,6 +122,7 @@ export class Drawer {
       const m = this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r);
       const pp = this.puppets.get('p' + p.id);
       if (m && pp) { this.move(pp, p.id, w.t, p.x, gy, p.dirX, p.alive); this.glow(pp, p.id === me, p.alive); }
+      this.motion(w, p.id, p.x, gy, p.alive);
       if (m) { // 발밑 그림자 + 빛나는 고리 (나 초록, 같은 편 파랑, 무적 중 옅게)
         g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
         if (p.alive) this.decals.img('fx_ring', p.x, gy - 3, PLAYER.r * 4.4, PLAYER.r * 1.9, { tint: p.id === me ? RING.me : RING.ally, alpha: w.t < p.invulnUntil ? 0.4 : 0.95, depth: 3 });
@@ -315,5 +326,103 @@ export class Drawer {
       pp.glow.setPaddingOverride(null);
     }
     pp.glow.outerStrength = alive ? (me ? 2 : 1) : 0;
+  }
+
+  /** 내 스킬 장판: 범위 대신 연출. 한 번 띄우는 것(베기·갈라짐·충격파·폭발·유성 떨어짐)은 shows 에, 남는 것(화살비·성좌·유성 예고)은 매 프레임 */
+  private skill(g: Phaser.GameObjects.Graphics, w: World, h: Hazard): boolean {
+    const s = h.shape, D = this.decals, c = TONE.mine;
+    if (!this.scene.textures.exists('fx_tele_circle')) return false;
+    const once = (kind: Show, x: number, y: number, a: number, len: number, wd: number) => {
+      if (this.shown.has(h)) return;
+      this.shown.add(h);
+      this.shows.push({ kind, x, y, a, len, w: wd, t0: w.t });
+    };
+    if (s.k === 'rect' && (h.fx === 'slash' || h.fx === 'fissure')) {
+      if (h.fx === 'fissure' && !this.shown.has(h)) // 처음 볼 때만 줄을 따라 돌가루
+        for (let j = 1; j <= 5; j++) this.dust.emitParticleAt(s.x + Math.cos(s.angle) * s.len * j / 6, s.y + Math.sin(s.angle) * s.len * j / 6, 2);
+      once(h.fx, s.x, s.y, s.angle, s.len, s.w);
+      return true;
+    }
+    if (s.k === 'tri' && h.fx === 'stars') { // 세 별 + 잇는 빛줄 + 옅은 채움
+      const [a, b, cc] = s.pts;
+      g.fillStyle(c, 0.14).fillTriangle(a.x, a.y, b.x, b.y, cc.x, cc.y);
+      s.pts.forEach((p, i) => {
+        const q = s.pts[(i + 1) % 3];
+        D.img('fx_streak', p.x, p.y, Math.hypot(q.x - p.x, q.y - p.y), 16, { rot: Math.atan2(q.y - p.y, q.x - p.x), ox: 0, tint: c, alpha: 0.8, add: true, depth: 2.3 });
+        const k = 46 + 8 * Math.sin(w.t * 6 + i * 2);
+        D.img('fx_spark', p.x, p.y, k, k, { rot: w.t * 1.5 + i, tint: 0xffffff, add: true, depth: 2.4 });
+      });
+      return true;
+    }
+    if (s.k !== 'circle') return false;
+    const d = s.r * 2;
+    if (h.fx === 'rain') { // 청록 바탕 + 도는 룬 + 떨어지는 화살 줄기
+      D.img('fx_tele_circle', s.x, s.y, d, d, { tint: c, alpha: 0.75 });
+      D.img('fx_rune', s.x, s.y, d * 0.9, d * 0.9, { rot: -w.t * 1.2, tint: c, alpha: 0.6 });
+      for (let j = 0; j < 8; j++) {
+        const ph = (w.t * 3 + rnd(h.id, j)) % 1, a = rnd(h.id, j + 9) * Math.PI * 2, r = Math.sqrt(rnd(h.id, j + 19)) * s.r * 0.85;
+        D.img('fx_streak', s.x + Math.cos(a) * r, s.y + Math.sin(a) * r - 70 * (1 - ph), 60, 10, { rot: Math.PI / 2, tint: 0xffffff, alpha: 0.9 * (1 - ph), add: true, depth: 2.3 });
+      }
+      return true;
+    }
+    if (h.fx === 'meteor') { // 떨어질 자리: 옅은 청록 원 + 차오름, 떨어지면 번쩍임 + 충격파
+      if (w.t < h.warnUntil) {
+        D.img('fx_tele_circle', s.x, s.y, d, d, { tint: c, alpha: 0.55 });
+        const p = progress(w, h);
+        D.img('fx_tele_fill', s.x, s.y, d * p, d * p, { tint: c, alpha: 0.4 });
+      } else once('boom', s.x, s.y, 0, s.r, 0);
+      return true;
+    }
+    if (h.fx === 'shock' || h.fx === 'blast') { once(h.fx, s.x, s.y, 0, s.r, 0); return true; }
+    return false;
+  }
+
+  /** 빠르게 움직이면(초당 600 넘게) 뒤에 바람 줄기, 한 번에 150 넘게 옮기면 떠난·도착한 자리에 반짝임 */
+  private motion(w: World, id: number, x: number, y: number, alive: boolean) {
+    const last = this.lastPos.get(id);
+    this.lastPos.set(id, { x, y, t: w.t });
+    if (!last || !alive || w.t <= last.t) return;
+    const d = Math.hypot(x - last.x, y - last.y);
+    if (d > 150) { this.shows.push({ kind: 'spark', x: last.x, y: last.y, a: 0, len: 0, w: 0, t0: w.t }, { kind: 'spark', x, y, a: 0, len: 0, w: 0, t0: w.t }); return; }
+    if (d / (w.t - last.t) > 600) this.shows.push({ kind: 'trail', x, y: y - PLAYER.r, a: Math.atan2(y - last.y, x - last.x), len: 0, w: 0, t0: w.t });
+  }
+
+  private drawShows(w: World) {
+    const D = this.decals;
+    this.shows = this.shows.filter(o => w.t - o.t0 < SHOW_LIFE[o.kind]);
+    for (const o of this.shows) {
+      const k = (w.t - o.t0) / SHOW_LIFE[o.kind], c = Math.cos(o.a), n = Math.sin(o.a);
+      switch (o.kind) {
+        case 'slash': { // 앞쪽 초승달 (흰빛 두 겹)
+          const d = o.len * (0.45 + 0.25 * k);
+          for (let j = 0; j < 2; j++) D.img('fx_slash', o.x + c * d, o.y + n * d, o.len * 1.1, o.w * (1.2 + 0.2 * k), { rot: o.a, tint: j ? 0xffffff : PALE, alpha: 1 - k * k, add: true, depth: 5 });
+          break;
+        }
+        case 'fissure': { // 앞으로 0.2초 동안 뻗는 금빛 땅 갈라짐
+          const L = o.len * Math.min(1, k / 0.4);
+          D.img('fx_fissure', o.x, o.y, L, o.w * 0.9, { rot: o.a, ox: 0, tint: GOLD, alpha: k < 0.6 ? 1 : (1 - k) / 0.4, add: true, depth: 2.3 });
+          break;
+        }
+        case 'shock': // 심판의 일격 착지: 퍼지는 금빛 고리 + 빛나는 금
+          D.img('fx_shock', o.x, o.y, o.len * 2 * (0.4 + 0.8 * k), o.len * 2 * (0.4 + 0.8 * k), { tint: GOLD, alpha: 1 - k, add: true, depth: 2.4 });
+          D.img('fx_crack', o.x, o.y, o.len * 1.8, o.len * 1.8, { tint: GOLD, alpha: 0.8 * (1 - k), add: true, depth: 1.9 });
+          break;
+        case 'blast': // 폭발 화살: 주황 번쩍임 + 고리
+        case 'boom': { // 유성: 청록 번쩍임 + 고리
+          const t = o.kind === 'blast' ? BLAST : PALE, d = o.len * 2;
+          D.img('fx_tele_fill', o.x, o.y, d * (0.6 + 0.5 * k), d * (0.6 + 0.5 * k), { tint: t, alpha: 0.9 * (1 - k), add: true, depth: 2.4 });
+          D.img('fx_shock', o.x, o.y, d * (0.5 + 0.7 * k), d * (0.5 + 0.7 * k), { tint: t, alpha: 1 - k, add: true, depth: 2.4 });
+          break;
+        }
+        case 'trail': // 지나간 뒤쪽 바람 줄기 (사람 아래)
+          D.img('fx_streak', o.x, o.y, 80, 18, { rot: o.a, ox: 1, tint: 0xffffff, alpha: 0.7 * (1 - k), add: true, depth: 3.5 });
+          break;
+        case 'spark': { // 순간이동 별가루
+          const z = 60 * (0.6 + 0.6 * k);
+          D.img('fx_spark', o.x, o.y - PLAYER.r, z, z, { rot: k * 2, tint: PALE, alpha: 1 - k, add: true, depth: 5 });
+          break;
+        }
+      }
+    }
   }
 }
