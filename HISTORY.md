@@ -189,3 +189,12 @@
 - 확인: Chrome(localhost:5199, 지난 세션의 vite 잠금이 남아 --bypass-lock) 보스마다 패턴을 불러 사진 → 포자 비 그림자가 안 그려지던 것(예고 중 일찍 return) 고침, 그림자·뿌리 진하게, 여왕 색 진하게, 물 벽 빨간 테두리. 프레임(game.step, 전문가 3구간 30초, 중앙값/상위 5%): 버섯왕 4.1/7.2, 여왕 2.9/5.3, 군주 3.0/6.9ms (패턴 없으면 1.9ms).
 - 시험 199 → 215개(boss.test.ts 새로). 글꼴 다시 만듦(한글 567자, 97KB).
 - push: main 8cedc50..459f2af(6b), Actions 성공, 사이트 200.
+
+## 2026-12-11 6c 아이템 그림 (가지 items-6c)
+
+- 요청: "아이템마다 이미지 필요(조그마하니까 너가 만들어도 될 듯)". 짧은 설계 docs/2026-12-11-phase6c-design.md 사용자 "네", 계획 docs/2026-12-11-phase6c-plan.md "진행". 이 세션에서 직접.
+- 그림: src/public/art/items/{아이디}.svg 25개(상점 hp·mana·cleanse·shield·rage·blink·elixirStr·elixirInt·elixirAgi·book·feather, 장비 14). viewBox 0 0 96 96, 어두운 동그란 바탕 + 물건 하나. 물약 5개는 같은 병에 액체 색, 보호막 반짝이·분노 불꽃 표시. 비약은 빨강·파랑·초록 결정. 장비 테두리는 등급 색(일반 e8f0e0, 희귀 6ab0ff, 영웅 c08aff, 전설 ffb040). 만든 스크립트는 세션 임시 폴더(남기지 않음), 다시 그릴 때는 SVG 를 직접 고침.
+- 불러오기(src/game/art.ts): itemKey = item_{아이디}, loadItems 는 없는 텍스처만 load.image 로. load.svg 는 파일이 없을 때 개발 서버가 주는 index.html 에 예외를 내 정비 화면이 안 떴음(Chrome 에서 확인) → load.image 는 실패해도 첫 글자로 돌아감.
+- 자리: 정비 상점 카드(48px), 가방 4칸(44px, ×n 오른쪽 아래), 장비 줄 왼쪽(48px, 이름·설명 x 724 로), 전투 아이템 4칸(44px, ×n). 결과 화면은 안 바꿈.
+- 확인: Chrome(localhost:5199) 물약 5개를 먼저 보여 줌 → 사용자 "계속". 25개 큰 그림·44px 나란히, 상점 11 카드, 장비 6줄(시험용 장비 넣음), 탭 바꾸기. 삼지창 물결이 테두리 밖으로 나가 줄임.
+- 시험 215 → 219개(src/game/items.test.ts).
