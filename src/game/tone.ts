@@ -23,4 +23,5 @@ export function toneOf(h: Hazard, water: boolean): Tone {
 
 /** 효과 그림 이름 (src/public/art/fx/{이름}.svg, 텍스처 키 'fx_' + 이름) */
 export const FX_ART = ['tele_circle', 'tele_fill', 'tele_rect', 'arrows', 'rune', 'crack', 'skull', 'ring',
-  'slash', 'fissure', 'shock', 'spark', 'streak'] as const;
+  'slash', 'fissure', 'shock', 'spark', 'streak',
+  'root', 'blob', 'puddle', 'pillar', 'shard', 'tentacle', 'bolt', 'wave'] as const;

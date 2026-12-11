@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 const CAP = 600; // 종류마다 칸 상한 (넘으면 그리지 않음)
 const EDGE = 24; // tele_rect NineSlice 가장자리 (늘리지 않는 부분)
 
-export interface DecalOpt { rot?: number; tint?: number; alpha?: number; depth?: number; ox?: number; add?: boolean }
+export interface DecalOpt { rot?: number; tint?: number; alpha?: number; depth?: number; ox?: number; oy?: number; add?: boolean }
 
 export class Decals {
   private imgs: Phaser.GameObjects.Image[] = [];
@@ -17,11 +17,13 @@ export class Decals {
 
   begin() { this.ni = this.ns = this.nt = 0; }
 
+  has(key: string) { return this.scene.textures.exists(key); }
+
   /** 가운데(ox 0.5) 또는 왼쪽(ox 0) 기준 w × h 이미지 */
   img(key: string, x: number, y: number, w: number, h: number, o: DecalOpt = {}): boolean {
     if (!this.scene.textures.exists(key) || this.ni >= CAP) return false;
     if (this.ni === this.imgs.length) this.imgs.push(this.scene.add.image(0, 0, key));
-    this.imgs[this.ni++].setTexture(key).setOrigin(o.ox ?? 0.5, 0.5).setPosition(x, y).setDisplaySize(w, h).setRotation(o.rot ?? 0)
+    this.imgs[this.ni++].setTexture(key).setOrigin(o.ox ?? 0.5, o.oy ?? 0.5).setPosition(x, y).setDisplaySize(w, h).setRotation(o.rot ?? 0)
       .setTint(o.tint ?? 0xffffff).setAlpha(o.alpha ?? 1).setDepth(o.depth ?? 2)
       .setBlendMode(o.add ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL).setVisible(true);
     return true;

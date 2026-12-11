@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import type { Bullet, Hazard, World } from '../core/types';
 import type { BossId } from '../core/bosses';
 import { HIT } from '../data/hit';
+import type { Decals } from './decal';
 
 export const THEME: Record<BossId, number> = { mushroom: 0xa060d0, queen: 0xe0601a, deep: 0x30b0c0 }; // 보스 장판 색
 export const LETHAL = 0xff2020;
@@ -74,6 +75,55 @@ export function drawFx(g: G, w: World, h: Hazard) {
       g.lineStyle(9, 0xfff080, 0.6 * (1 - k)).strokePoints(pts).lineStyle(3, 0xffffff, 1 - k).strokePoints(pts);
     }
   }
+}
+
+/** drawFx 의 그림판 (흰·회색 그림에 보스 색). 같은 시간표, 그림이 없으면 false → drawFx 도형 */
+export function fxArt(D: Decals, w: World, h: Hazard): boolean {
+  if (!D.has('fx_root')) return false;
+  const s = h.shape, k = (w.t - h.warnUntil) / BURST;
+  if (s.k === 'circle') {
+    const { x, y, r } = s;
+    if (h.fx === 'drop') {
+      if (k < 0) { // 커지는 그림자 + 위에서 떨어지는 덩어리
+        const p = progress(w, h);
+        D.img('fx_tele_fill', x, y, r * 2 * p, r * 0.8 * p, { tint: 0x000000, alpha: 0.6, depth: 2.4 });
+        D.img('fx_blob', x, y - 320 * (1 - p), r * 0.9, r * 0.9, { tint: 0xb070e0, depth: 5 });
+      } else if (k < 1) D.img('fx_shock', x, y, r * 2 * (0.6 + 0.7 * k), r * 2 * (0.6 + 0.7 * k), { tint: THEME.mushroom, alpha: 1 - k, add: true, depth: 2.4 });
+    } else if (h.fx === 'puddle' && k >= 0 && w.t < h.activeUntil) // 일렁이는 독 웅덩이
+      D.img('fx_puddle', x, y, r * 2.1, r * 2.1, { rot: w.t * 0.4 + h.id, tint: 0x9a48c8, alpha: 0.75, depth: 2.3 });
+    else if (h.fx === 'root' && k >= 0 && k < 1) { // 솟았다 들어가는 뿌리 가시 넷
+      const u = up(k);
+      for (let j = 0; j < 4; j++) {
+        const a = rnd(h.id, j) * Math.PI * 2, d = r * 0.5 * rnd(h.id, j + 9), bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * 0.5;
+        D.img('fx_root', bx, by, r * 0.6, r * 1.9 * u, { oy: 1, tint: 0xa0703a, depth: 4 + by / 10000 });
+      }
+    } else if (h.fx === 'pillar' && k >= 0 && k < 1) { // 솟는 모래 기둥
+      D.img('fx_pillar', x, y + r * 0.2, r * 0.95, r * 2 * up(k), { oy: 1, tint: 0xd8a860, depth: 4 + y / 10000 });
+    } else if (h.fx === 'rise') {
+      if (k < 0) D.img('fx_puddle', x, y, r * 1.8 * (0.9 + 0.1 * Math.sin(w.t * 14)), r * 1.8, { rot: w.t * 2, tint: 0xd09a50, alpha: 0.85, depth: 2.3 }); // 들끓는 모래
+      else if (k < 1) for (let j = 0; j < 10; j++) { // 사방으로 튀는 파편
+        const a = (j / 10) * Math.PI * 2 + rnd(h.id, j), d = r * (0.3 + 0.9 * k);
+        D.img('fx_shard', x + Math.cos(a) * d, y + Math.sin(a) * d - 40 * Math.sin(k * Math.PI), 22, 22, { rot: k * 6 + j, tint: 0xd8a860, alpha: 1 - k * k, depth: 5 });
+      }
+    }
+  } else if (s.k === 'rect' && k >= 0 && k < 1) {
+    if (h.fx === 'tentacle') { // 굵은 촉수가 끝까지 뻗었다가 흐려짐
+      D.img('fx_tentacle', s.x, s.y, s.len * Math.min(1, k / 0.2), s.w * 0.75, { rot: s.angle, ox: 0, tint: 0x8a3a6a, alpha: 1 - Math.max(0, k - 0.5) * 2, depth: 2.6 });
+    } else if (h.fx === 'bolt') { // 깜빡이는 번개 (프레임마다 굵기·밝기 흔들림)
+      const f = Math.floor(w.t * 30) % 3;
+      D.img('fx_bolt', s.x, s.y, s.len, s.w * (0.7 + 0.15 * f), { rot: s.angle, ox: 0, tint: 0xfff080, alpha: (1 - k) * (f ? 1 : 0.6), add: true, depth: 5 });
+    }
+  }
+  return true;
+}
+
+/** drawWall 의 그림판: 조각이 겹쳐 한 벽처럼 보이는 물 덩어리 + 앞쪽 거품, 즉사는 밑에 빨간 빛 */
+export function wallArt(D: Decals, b: Bullet): boolean {
+  const a = Math.atan2(b.vy, b.vx), d = b.r * 2.3;
+  if (!D.has('fx_wave')) return false;
+  if (b.dmg >= HIT.lethal) D.img('fx_tele_fill', b.x, b.y, d * 1.25, d * 1.25, { tint: LETHAL, alpha: 0.55, add: true, depth: 4.9 });
+  D.img('fx_wave', b.x, b.y, d * 0.9, d, { rot: a, tint: 0x3a8ad8, depth: 5 });
+  return true;
 }
 
 /** 해일 벽 조각: 나아가는 쪽에 직각인 파란 덩어리 + 앞쪽 흰 거품, 즉사는 빨간 테두리 */

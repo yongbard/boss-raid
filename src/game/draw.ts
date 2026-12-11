@@ -10,7 +10,7 @@ import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 import { HIT } from '../data/hit';
-import { BURST, THEME, drawFx, drawWall, progress } from './fx';
+import { BURST, THEME, drawFx, drawWall, fxArt, progress, wallArt } from './fx';
 import { Decals } from './decal';
 import { LETHAL_BLINK, TONE, toneOf } from './tone';
 
@@ -86,7 +86,7 @@ export class Drawer {
     this.decals.begin();
     for (const h of w.hazards) {
       if (h.byPlayer && h.fx && this.skill(g, w, h)) continue;
-      if (this.decal(g, w, h)) { if (h.fx) drawFx(top, w, h); continue; }
+      if (this.decal(g, w, h)) { if (h.fx && !fxArt(this.decals, w, h)) drawFx(top, w, h); continue; }
       this.hazard(g, w, h); this.hazard(top, w, h, true); // 그림을 못 받았으면 도형
     }
     this.bursts(w, me);
@@ -145,7 +145,7 @@ export class Drawer {
     const beetle = this.boss === 'queen' ? artMeta(this.scene, 'beetle') : undefined; // 모래 여왕 탄 = 풍뎅이 (기어가는 쪽을 봄)
     for (const b of w.bullets) {
       if (!started(w, b)) continue;
-      if (b.fx === 'water') { drawWall(top, b); continue; }
+      if (b.fx === 'water') { if (!wallArt(this.decals, b)) drawWall(top, b); continue; }
       if (i >= POOL) continue;
       const img = this.bullets[i++].setPosition(b.x, b.y).setVisible(true);
       if (beetle) img.setTexture('beetle_walk', dir8(b.vx, b.vy) * beetle.anims.walk.frames + Math.floor(w.t * 12) % beetle.anims.walk.frames).setOrigin(beetle.originX, beetle.originY).setScale(1);
