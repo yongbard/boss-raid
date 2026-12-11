@@ -101,3 +101,11 @@ test('완벽: 공략 장판에 안 닿고 끝나면 perfect 1, 닿으면 0', () 
   run(near.w, 1.5);
   expect(near.p.perfect ?? 0).toBe(0);
 });
+
+test('손님 폰(follower)은 자기 피해로 게이지를 채우지 않음 (방장 값을 받음, 가짜 그로기 알림 방지)', () => {
+  const { w, b } = world();
+  w.follower = true;
+  hurt(w, b, 5000);
+  expect(groggy(w, b)).toBe(false);
+  expect(b.gauge ?? 0).toBe(0);
+});

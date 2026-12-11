@@ -98,7 +98,7 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
 export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean) {
   const isBoss = w.bosses.includes(t as Boss);
   if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg * (isBoss && groggy(w, t as Boss) ? GROGGY.dmgMul : 1); // 그로기 중 2배 (사건은 곱하기 전 값: 방장이 다시 곱함)
-  if (isBoss) addGauge(w, t as Boss, dmg, stun);
+  if (isBoss && !w.follower) addGauge(w, t as Boss, dmg, stun); // 손님은 방장 값을 받음
   if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
   ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}) });
 }
