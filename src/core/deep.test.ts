@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createWorld, step } from './world';
+import { createWorld, spinAngle, step } from './world';
 import { contains } from './geom';
 import { availableDeep, createDeep, runDeep, thinkDeep } from './deep';
 import type { Bullet, Mods, PlayerInput, Shape, World } from './types';
@@ -28,13 +28,15 @@ test('구간별 패턴, 바로 전·물방울 남음·안전 원 남음·easy 8 
   b.lastPattern = 2;
   expect(availableDeep(w, b)).toEqual([1, 3, 4]);
   b.lastPattern = 0; b.hp = b.maxHp * 0.2;
-  expect(availableDeep(w, b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(availableDeep(w, b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   runDeep(w, b, 4);
   runDeep(w, b, 7);
   expect(availableDeep(w, b)).toEqual([1, 2, 3, 5]);
   const e = world(1, DIFFICULTY.easy), eb = e.bosses[0];
   eb.hp = eb.maxHp * 0.2;
   expect(availableDeep(e, eb)).not.toContain(8);
+  expect(availableDeep(e, eb)).not.toContain(10);
+  expect(availableDeep(e, eb)).toContain(9);
 });
 
 test('1 촉수: 직사각형 3개가 대상 자리를 지나고 하나씩 늦게', () => {
@@ -78,7 +80,11 @@ test('4 물방울 감옥: 대상 자리, 체력 × 보스 체력 배율, 갇힌 
 test('5 전기 뱀장어: 선 3개가 투기장을 끝에서 끝까지 가로지르고 하나씩 늦게', () => {
   const w = world();
   runDeep(w, w.bosses[0], 5);
-  expect(w.hazards.length).toBe(D.p5.count);
+  expect(w.hazards.length).toBe(D.p5.count * 2);
+  const two = w.hazards.slice(D.p5.count);
+  expect(two.every(h => (h.shape as Rect).angle === (w.hazards[0].shape as Rect).angle)).toBe(true); // 두 번째 묶음은 같은 방향, 엇갈린 줄
+  expect(two[0].warnUntil - w.hazards[0].warnUntil).toBeCloseTo(D.p5.again);
+  w.hazards = w.hazards.slice(0, D.p5.count);
   for (const h of w.hazards) {
     const s = h.shape as Rect;
     expect(s.len).toBe(2 * ARENA_R);
@@ -147,17 +153,18 @@ test('8 대소용돌이: 소용돌이 + 뱀장어 + 해일 벽', () => {
   const w = world();
   const busy = runDeep(w, w.bosses[0], 8);
   expect(w.hazards.filter(h => h.pull).length).toBe(1);
-  expect(w.hazards.filter(h => h.shape.k === 'rect').length).toBe(D.p5.count);
+  expect(w.hazards.filter(h => h.shape.k === 'rect').length).toBe(D.p5.count * 2);
   expect(w.bullets.filter(b => b.fx === 'water').length).toBe(2 * (D.p6.count - D.p6.gaps * D.p6.gapCount));
   expect(busy).toBe(Math.max(D.p3.busy, D.p5.busy, D.p6.busy));
 });
 
-test('해일 벽이 남아 있으면 6·8 을 고르지 않는다', () => {
+test('해일 벽이 남아 있으면 6·8·10 을 고르지 않는다', () => {
   const w = world(), b = w.bosses[0];
   b.hp = b.maxHp * 0.2;
   runDeep(w, b, 6);
   expect(availableDeep(w, b)).not.toContain(6);
   expect(availableDeep(w, b)).not.toContain(8);
+  expect(availableDeep(w, b)).not.toContain(10);
 });
 
 test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {
@@ -167,7 +174,7 @@ test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {
     b.hp = b.maxHp * 0.2; b.nextPatternAt = 0; b.finaleDone = true; b.mech1Done = true; // 3구간 첫 즉사는 따로 시험(boss.test)
     thinkDeep(w, b);
     const ns = w.pendingEvents.map(e => (e as { pattern: number }).pattern);
-    if (ns.length === 2) { twos++; expect(ns.some(n => [4, 6, 7, 8].includes(n))).toBe(false); }
+    if (ns.length === 2) { twos++; expect(ns.some(n => [4, 6, 7, 8, 9, 10].includes(n))).toBe(false); }
   }
   expect(twos).toBeGreaterThan(0);
 });
@@ -175,4 +182,62 @@ test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {
 test('같은 시드면 같은 결과', () => {
   const go = () => { const w = world(); run(w, 30, thinkDeep, { cast: 'q' }); return [w.players[0].hp, w.bosses[0]?.hp, w.hazards.length]; };
   expect(go()).toEqual(go());
+});
+
+test('9 회전 촉수: 보스에서 마주 본 사각형 둘이 돌고 flip 뒤 반대로, 각도는 시각으로만 (JSON 으로 받은 손님도 같음)', () => {
+  const w = world(), b = w.bosses[0];
+  runDeep(w, b, 9);
+  const beams = w.hazards.filter(h => h.spin);
+  expect(beams).toHaveLength(2);
+  for (const h of beams) expect(h.shape).toMatchObject({ k: 'rect', x: b.x, y: b.y, len: D.p9.len, w: D.p9.w });
+  expect(Math.cos((beams[1].shape as Rect).angle - (beams[0].shape as Rect).angle)).toBeCloseTo(-1);
+  const h = beams[0], s = h.spin!, copy = JSON.parse(JSON.stringify(h));
+  expect(spinAngle(h, s.t0 + 2) - s.a0).toBeCloseTo(D.p9.v * 2);
+  expect(spinAngle(h, s.flip + 1)).toBeCloseTo(spinAngle(h, s.flip - 1)); // 반대로 같은 만큼
+  expect(spinAngle(copy, s.t0 + 3.3)).toBe(spinAngle(h, s.t0 + 3.3));
+  run(w, 2);
+  expect((h.shape as Rect).angle).toBeCloseTo(spinAngle(h, w.t));
+});
+
+test('9 회전 촉수: 촉수와 직각 자리를 따라 돌면 안 맞음 (물방울 빼고)', () => {
+  const w = world(), b = w.bosses[0], p = w.players[0];
+  runDeep(w, b, 9);
+  w.hazards = w.hazards.filter(h => h.spin);
+  const h = w.hazards[0], end = h.activeUntil;
+  while (w.t < end + 0.1) {
+    const a = spinAngle(h, w.t + DT) + Math.PI / 2;
+    p.x = b.x + Math.cos(a) * 250; p.y = b.y + Math.sin(a) * 250;
+    step(w, DT, [{ id: 0, mx: 0, my: 0 }], noThink);
+  }
+  expect(p.hp).toBe(p.maxHp);
+  const v = world(), q = v.players[0];
+  runDeep(v, v.bosses[0], 9);
+  v.hazards = v.hazards.filter(x => x.spin);
+  const hv = v.hazards[0], a = spinAngle(hv, hv.warnUntil + 0.05); // 예고 동안에도 돌므로 터질 때 각도
+  q.x = v.bosses[0].x + Math.cos(a) * 250; q.y = v.bosses[0].y + Math.sin(a) * 250;
+  run(v, D.p9.warn + 0.1);
+  expect(q.hp).toBeLessThan(q.maxHp); // 촉수 위면 맞음
+});
+
+test('9 회전 촉수 물방울: 사람을 따라오다 굳음, 절반, 떨어지는 그림', () => {
+  const w = world();
+  runDeep(w, w.bosses[0], 9);
+  const drops = w.hazards.filter(h => !h.spin);
+  expect(drops).toHaveLength(D.p9.drops.count);
+  for (const h of drops) {
+    expect([h.dmg, h.fx]).toEqual([HIT.half, 'drop']);
+    expect(h.stalk?.until).toBeCloseTo(h.warnUntil - D.p9.drops.lock);
+  }
+});
+
+test('10 해일 네 번: 물 벽 네 줄, 방향이 모두 다름, 틈 2·2·2·1, 시작 간격 1.2·1.0·0.9, 모두 즉사', () => {
+  const w = world(), t0 = w.t;
+  runDeep(w, w.bosses[0], 10);
+  const starts = [...new Set(w.bullets.map(b => b.from!))].sort((a, b) => a - b);
+  expect(starts.map(s => s - t0)).toEqual(D.p10.starts.map(s => expect.closeTo(s)));
+  const lines = starts.map(s => w.bullets.filter(b => b.from === s));
+  expect(lines.map(l => gapCenters(l).length)).toEqual(D.p10.gaps);
+  const dirs = lines.map(l => Math.atan2(l[0].vy, l[0].vx));
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) expect(Math.cos(dirs[i] - dirs[j])).toBeLessThan(0.99);
+  expect(w.bullets.every(b => b.dmg === HIT.lethal && b.fx === 'water')).toBe(true);
 });

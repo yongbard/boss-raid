@@ -41,6 +41,12 @@ export function addHazard(w: World, shape: Shape,
   return h;
 }
 
+/** 도는 사각형(회전 촉수)의 t 시각 각도: 시각으로만 계산해 폰마다 같다 */
+export const spinAngle = (h: Hazard, t: number) => {
+  const s = h.spin!;
+  return s.a0 + s.v * (Math.min(t, s.flip) - s.t0) - s.v * Math.max(0, t - s.flip);
+};
+
 /** 늦게 시작하는 탄(from)은 그 전에는 멈춰 있고 맞지 않는다 */
 export const started = (w: World, b: Bullet) => b.from === undefined || b.from <= w.t;
 export const isActive = (w: World, h: Hazard) => w.t >= h.warnUntil && w.t < h.activeUntil;
@@ -220,6 +226,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   if (w.result !== 'playing') return [];
   const ev: GameEvent[] = [];
   w.t += dt;
+  for (const h of w.hazards) if (h.spin && h.shape.k === 'rect') h.shape.angle = spinAngle(h, w.t);
 
   for (const p of w.players) {
     const inp = inputs.find(i => i.id === p.id);
