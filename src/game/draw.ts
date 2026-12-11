@@ -109,7 +109,7 @@ export class Drawer {
       // 신기루 가짜: 진짜와 똑같이 (보스 그림, 진짜가 공격하면 같이, 체력 막대도 진짜 비율)
       const face = this.faceNear(w, a.x, a.y);
       const m = this.puppet('a' + a.id, this.boss, w, a.x, a.y, real?.nextPatternAt ?? 0, 0.6, face, face, true);
-      this.struck(w, 'a' + a.id, a.hp, a.x, a.y);
+      this.struck(w, me, 'a' + a.id, a.hp, a.x, a.y);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(a.x, a.y, a.r * 2, a.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
       const barY = m ? a.y - m.frameHeight * m.originY - 10 : a.y - a.r - 18;
@@ -120,7 +120,7 @@ export class Drawer {
       if (hidden(w, b)) continue; // 땅속
       const face = b.charge ? { x: b.charge.vx, y: b.charge.vy } : this.faceNear(w, b.x, b.y); // 돌진 중이면 돌진 쪽
       const m = this.puppet('b' + b.id, this.boss, w, b.x, b.y, b.nextPatternAt, 0.6, face, face, true);
-      this.struck(w, 'b' + b.id, b.hp, b.x, b.y);
+      this.struck(w, me, 'b' + b.id, b.hp, b.x, b.y);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(b.x, b.y, b.r * 2, b.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
       const barY = m ? b.y - m.frameHeight * m.originY - 10 : b.y - b.r - 18;
@@ -207,12 +207,12 @@ export class Drawer {
     return true;
   }
 
-  /** 체력이 줄었으면 흰 번쩍임 + 내 반대쪽으로 밀렸다 돌아옴 (누가 때렸든). puppet 다음에 부름 */
-  private struck(w: World, key: string, hp: number, x: number, y: number) {
+  /** 체력이 줄었으면 흰 번쩍임 + 나(meId, 구경이면 위쪽)의 반대쪽으로 밀렸다 돌아옴 (누가 때렸든). puppet 다음에 부름 */
+  private struck(w: World, meId: number, key: string, hp: number, x: number, y: number) {
     const last = this.lastHp.get(key), pp = this.puppets.get(key);
     this.lastHp.set(key, hp);
     if (last !== undefined && hp < last) {
-      const me = w.players.find(p => p.alive), d = me ? Math.hypot(x - me.x, y - me.y) || 1 : 1;
+      const me = w.players[meId], d = me ? Math.hypot(x - me.x, y - me.y) || 1 : 1;
       this.flashAt.set(key, { t: w.t, dx: me ? (x - me.x) / d : 0, dy: me ? (y - me.y) / d : -1 });
     }
     const f = this.flashAt.get(key);
