@@ -93,6 +93,7 @@ export class Drawer {
     const g = this.g.clear(), top = this.top.clear();
     this.decals.begin();
     for (const h of w.hazards) {
+      if (w.t < h.warnFrom) continue; // 공략 패턴의 다음 조각: 앞 조각이 터질 때 보임
       if (h.byPlayer && h.fx && this.skill(g, w, h)) continue;
       if (this.decal(g, w, h)) { if (h.fx && !fxArt(this.decals, w, h)) drawFx(top, w, h); continue; }
       this.hazard(g, w, h); this.hazard(top, w, h, true); // 그림을 못 받았으면 도형

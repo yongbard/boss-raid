@@ -19,7 +19,7 @@ export function availableDeep(w: World, b: Boss): number[] {
     && !(n === 4 && trapped) && !((n === 6 || n === 7 || n === 8) && safeUp) && !((n === 6 || n === 8) && wall) && !(n === 8 && !w.mods.finale));
 }
 
-export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase2: D.phase2, phase3: D.phase3, solo: [4, 6, 7, 8], cd: D.cd, finale: 8 });
+export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase2: D.phase2, phase3: D.phase3, solo: [4, 6, 7, 8], cd: D.cd, mech: [9, 10] });
 
 const alive = (w: World) => w.players.filter(p => p.alive);
 

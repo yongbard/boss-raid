@@ -185,7 +185,7 @@ test('4 풍뎅이 떼: 투기장 밖 멀리서 나와 다가오는 게 보임 (e
 const SOLO = [3, 5, 8];
 const firstThink = (seed: number, mods: typeof DIFFICULTY.expert, ratio: number) => {
   const w = createWorld(seed, 1, createQueen, { mods }), b = w.bosses[0];
-  b.hp = b.maxHp * ratio; b.nextPatternAt = 0; b.finaleDone = true; // 3구간 첫 즉사는 따로 시험(boss.test)
+  b.hp = b.maxHp * ratio; b.nextPatternAt = 0; b.finaleDone = true; b.mech1Done = true; // 3구간 첫 즉사는 따로 시험(boss.test)
   thinkQueen(w, b);
   return w.pendingEvents.map(e => (e as { pattern: number }).pattern);
 };

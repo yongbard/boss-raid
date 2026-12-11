@@ -30,10 +30,11 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
 }
 
 export function addHazard(w: World, shape: Shape,
-  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number; byPlayer?: boolean; stun?: number; fx?: Fx }): Hazard {
-  const warn = o.byPlayer ? o.warn : o.warn * w.mods.warn; // 난이도 예고 배율은 보스 장판만
+  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number; byPlayer?: boolean; stun?: number; fx?: Fx; delay?: number }): Hazard {
+  const k = o.byPlayer ? 1 : w.mods.warn, warn = o.warn * k; // 난이도 예고 배율은 보스 장판만
+  const from = w.t + (o.delay ?? 0) * k; // delay = 예고가 보이기 시작할 때까지 (공략 패턴의 다음 조각)
   const h: Hazard = {
-    id: w.nextId++, shape, warnFrom: w.t, warnUntil: w.t + warn, activeUntil: w.t + warn + o.active, dmg: o.dmg, byPlayer: o.byPlayer,
+    id: w.nextId++, shape, warnFrom: from, warnUntil: from + warn, activeUntil: from + warn + o.active, dmg: o.dmg, byPlayer: o.byPlayer,
     tick: o.tick, slow: o.slow, stun: o.stun, fx: o.fx, hit: new Set(), lastTick: new Map(),
   };
   w.hazards.push(h);

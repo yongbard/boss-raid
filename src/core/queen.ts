@@ -19,7 +19,7 @@ export function availableQueen(w: World, b: Boss): number[] {
     && !(n === 3 && hidden(w, b)) && !(n === 5 && decoys) && !(n === 8 && (safeUp || !w.mods.finale)));
 }
 
-export const thinkQueen = (w: World, b: Boss): void => thinkWith(w, b, availableQueen, runQueen, Q.gap, { phase2: Q.phase2, phase3: Q.phase3, solo: [3, 5, 8], cd: Q.cd, finale: 8 });
+export const thinkQueen = (w: World, b: Boss): void => thinkWith(w, b, availableQueen, runQueen, Q.gap, { phase2: Q.phase2, phase3: Q.phase3, solo: [3, 5, 8], cd: Q.cd, mech: [9, 8] });
 
 const alive = (w: World) => w.players.filter(p => p.alive);
 

@@ -7,10 +7,10 @@ import { hidden } from './aim';
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-export interface ThinkOpts { phase2: number; phase3: number; solo: number[]; cd: Record<number, number>; finale: number }
+export interface ThinkOpts { phase2: number; phase3: number; solo: number[]; cd: Record<number, number>; mech: [number, number] } // mech = [공략 1(2구간 진입), 공략 2(3구간 진입)]
 
 /** 쉴 차례가 끝났으면 available 중 쿨이 끝난 것 하나를 골라 run 하고(다 쿨이면 가장 먼저 끝나는 것), busy × 예고 배율 + gap 뒤에 다음 패턴.
- *  3구간에 처음 들어가면 즉사 패턴(o.finale)을 먼저. mods.overlap 구간부터는 solo 가 아닌 패턴 하나를 같이 쓴다
+ *  2구간에 처음 들어가면 공략 1, 3구간에 처음 들어가면 공략 2 를 먼저 (한 번에 둘 다 넘으면 1 다음 2), 공략은 runMech. mods.overlap 구간부터는 solo 가 아닌 패턴 하나를 같이 쓴다
  *  (solo = 보스 자리를 바꾸거나 안전 원이 겹치거나 못 피하게 묶는 것). 보스가 둘(분열)이면 겹치지 않음 */
 export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => number[],
   run: (w: World, b: Boss, n: number) => number, gap: number, o: ThinkOpts): void {
@@ -18,9 +18,11 @@ export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => n
   const avail = available(w, b), ratio = b.hp / b.maxHp;
   const ready = (b.readyAt ??= {}), at = (n: number) => ready[n] ?? 0;
   const free = (xs: number[]) => xs.filter(n => w.t >= at(n));
-  const use = (n: number) => { ready[n] = w.t + (o.cd[n] ?? 0); w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n }); return run(w, b, n); };
+  const use = (n: number) => { ready[n] = w.t + (o.cd[n] ?? 0); w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n }); return o.mech.includes(n) ? runMech(w, b, n, run) : run(w, b, n); };
+  const [m1, m2] = o.mech;
   let n: number;
-  if (ratio <= o.phase3 && !b.finaleDone && avail.includes(o.finale)) { n = o.finale; b.finaleDone = true; }
+  if (ratio <= o.phase2 && !b.mech1Done && avail.includes(m1)) { n = m1; b.mech1Done = true; }
+  else if (ratio <= o.phase3 && !b.finaleDone && avail.includes(m2)) { n = m2; b.finaleDone = true; }
   else n = free(avail).length ? pick(w, free(avail)) : avail.reduce((m, x) => (at(x) < at(m) ? x : m));
   let busy = use(n);
   b.lastPattern = n;
