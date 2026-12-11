@@ -41,7 +41,7 @@ export interface Boss {
   readyAt?: Record<number, number>; // 패턴 → 다시 쓸 수 있는 시각 (쿨)
   finaleDone?: boolean; // 3구간 들어가며 즉사 패턴을 한 번 썼음
 }
-export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
+export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water' } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
 export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
 export interface World {

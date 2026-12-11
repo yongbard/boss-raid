@@ -8,6 +8,6 @@ export const DEEP = {
   p3: { r: 450, pull: 80, core: 90, warn: 0.8, active: 4, tick: 0.4, dmg: HIT.small, busy: 1.5 },                    // 소용돌이 (가운데 core 원은 계속 아픔)
   p4: { r: 40, hp: 200, life: 4, dmg: HIT.small / 4, busy: 1.5 },                                                      // 물방울 감옥 (hp × 보스 체력 배율)
   p5: { count: 3, w: 50, spacing: 240, jitter: 40, delay: 0.35, warn: 1.0, active: 0.3, dmg: HIT.normal, busy: 2.0 }, // 전기 뱀장어
-  p6: { count: 2, r: 90, within: 400, apart: 250, reach: 300, anchorJitter: 60, warn: 2.2, active: 1.0, dmg: HIT.lethal, busy: 3.4 }, // 해일 (바위 뒤 = 안전 원). reach 는 소용돌이에 끌려도 닿게((220-80)×2.2 + r 보다 작게)
+  p6: { count: 17, spacing: 75, r: 45, speed: 330, gapCount: 2, gaps: 2, second: 0.9, lead: 1.0, dmg: HIT.lethal, fx: 'water' as const, busy: 3.0 }, // 해일: 틈 둘 있는 물 벽이 두 번(직각). 탄 하나가 즉사
   p7: { rs: [450, 320, 200], every: 2, warn: 1.5, tick: 0.5, dmg: HIT.small, busy: 3.0 },                           // 밀물 (가운데 안전 원이 every 초마다 좁아짐)
 };

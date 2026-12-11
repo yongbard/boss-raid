@@ -1,5 +1,6 @@
 // 보스 공통: 패턴 고르기·쉬는 시간, 안전 원 고르기
 import type { Boss, World } from './types';
+import { ARENA_R } from '../data/arena';
 
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
@@ -26,6 +27,28 @@ export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => n
   if (w.mods.overlap && w.bosses.length === 1 && ratio <= from && !o.solo.includes(n) && rest.length)
     busy = Math.max(busy, use(pick(w, rest)));
   b.nextPatternAt = w.t + busy * w.mods.warn + gap; // easy 는 예고가 길어서 쉬는 시간도 같이 늘림
+}
+
+export interface LineOpts { count: number; spacing: number; r: number; speed: number; gapCount: number; gaps: number; lead: number; dmg: number; fx?: 'water' }
+
+/** 투기장 한쪽 밖에서 반대쪽으로 지나가는 탄 한 줄 (풍뎅이 떼, 해일). gaps 개의 틈이 각각 연속 gapCount 칸.
+ *  틈 가운데는 투기장 가운데에서 ARENA_R - 100 안, 틈끼리는 한 칸 이상 떨어짐.
+ *  lead × 예고 배율 초만큼 밖에서 시작해 다가오는 게 보이게 한다(가장자리에 선 사람이 바로 맞지 않게) */
+export function bulletLine(w: World, angle: number, from: number, o: LineOpts) {
+  const dx = Math.cos(angle), dy = Math.sin(angle), n = o.count, mid = (n - 1) / 2;
+  const start = ARENA_R + o.speed * o.lead * w.mods.warn;
+  const ok = Array.from({ length: n - o.gapCount + 1 }, (_, g) => g).filter(g => Math.abs((g + (o.gapCount - 1) / 2 - mid) * o.spacing) <= ARENA_R - 100);
+  const gaps: number[] = [];
+  while (gaps.length < o.gaps) {
+    const g = ok[Math.floor(w.rng() * ok.length)];
+    if (gaps.every(x => Math.abs(g - x) > o.gapCount)) gaps.push(g);
+  }
+  for (let i = 0; i < n; i++) {
+    if (gaps.some(g => i >= g && i < g + o.gapCount)) continue;
+    const off = (i - mid) * o.spacing;
+    w.bullets.push({ x: -dx * start - dy * off, y: -dy * start + dx * off, vx: dx * o.speed, vy: dy * o.speed,
+      r: o.r, dmg: o.dmg, from, until: from + (start + ARENA_R) / o.speed, ...(o.fx ? { fx: o.fx } : {}) });
+  }
 }
 
 /** 체력 구간별로 쓸 수 있는 패턴 수: 1구간 4, 2구간 6, 3구간 8 */

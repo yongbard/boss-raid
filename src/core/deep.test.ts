@@ -2,10 +2,10 @@ import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { contains } from './geom';
 import { availableDeep, createDeep, runDeep, thinkDeep } from './deep';
-import type { Mods, PlayerInput, Shape, World } from './types';
+import type { Bullet, Mods, PlayerInput, Shape, World } from './types';
+import { HIT } from '../data/hit';
 import { DEEP as D } from '../data/deep';
 import { ARENA_R } from '../data/arena';
-import { PLAYER } from '../data/player';
 import { DIFFICULTY } from '../data/difficulty';
 import { STAGES } from '../data/stages';
 
@@ -88,14 +88,50 @@ test('5 전기 뱀장어: 선 3개가 투기장을 끝에서 끝까지 가로지
   expect(w.hazards[2].warnUntil - w.hazards[0].warnUntil).toBeCloseTo(D.p5.delay * 2);
 });
 
-test('6 해일: 안전 원 2개, expert 에서도 닿는 곳에', () => {
-  for (const mods of [DIFFICULTY.hard, DIFFICULTY.expert]) {
-    const w = world(1, mods, 5), p = w.players[0];
+/** 한 줄 탄의 옆 방향 자리(가운데 0) — 줄이 날아가는 쪽에 직각 */
+const lateral = (b: Bullet) => { const v = Math.hypot(b.vx, b.vy); return (-b.x * b.vy + b.y * b.vx) / v; };
+/** 줄의 빈 칸 가운데들 */
+function gapCenters(line: Bullet[]) {
+  const n = D.p6.count, has = new Set(line.map(b => Math.round(lateral(b) / D.p6.spacing + (n - 1) / 2)));
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (!has.has(i) && has.has(i - 1)) out.push((i + (D.p6.gapCount - 1) / 2 - (n - 1) / 2) * D.p6.spacing);
+  return out;
+}
+
+test('6 해일: 벽 두 줄(직각), 줄마다 틈 2개, 탄 하나가 즉사, fx water', () => {
+  const w = world(), t0 = w.t;
+  runDeep(w, w.bosses[0], 6);
+  const first = w.bullets.filter(b => b.from === t0), second = w.bullets.filter(b => b.from !== t0);
+  for (const line of [first, second]) {
+    expect(line).toHaveLength(D.p6.count - D.p6.gaps * D.p6.gapCount);
+    expect(gapCenters(line)).toHaveLength(D.p6.gaps);
+    for (const b of line) expect([b.dmg, b.fx, b.r]).toEqual([HIT.lethal, 'water', D.p6.r]);
+  }
+  expect(second[0].from! - t0).toBeCloseTo(D.p6.second);
+  const dot = first[0].vx * second[0].vx + first[0].vy * second[0].vy;
+  expect(Math.abs(dot)).toBeLessThan(1e-6);
+});
+
+test('6 해일: 틈 가운데는 투기장 안(ARENA_R - 100)', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const w = world(1, DIFFICULTY.hard, seed), t0 = w.t;
     runDeep(w, w.bosses[0], 6);
-    const s = w.hazards[0].shape as Safe;
-    expect(s.circles.length).toBe(D.p6.count);
-    const reach = (D.p6.reach - D.p6.r) * Math.min(1, mods.warn) + D.p6.r;
-    expect(s.circles.some(c => Math.hypot(c.x - p.x, c.y - p.y) <= reach)).toBe(true);
+    for (const line of [w.bullets.filter(b => b.from === t0), w.bullets.filter(b => b.from !== t0)])
+      for (const c of gapCenters(line)) expect(Math.abs(c)).toBeLessThanOrEqual(ARENA_R - 100);
+  }
+});
+
+test('6 해일: 첫 벽의 틈에 서 있으면 첫 벽에 안 맞고, 벽 위면 즉사', () => {
+  for (const inGap of [true, false]) {
+    const w = world(), p = w.players[0], t0 = w.t;
+    runDeep(w, w.bosses[0], 6);
+    w.bullets = w.bullets.filter(b => b.from === t0);
+    const b0 = w.bullets[0], v = Math.hypot(b0.vx, b0.vy), o = inGap ? gapCenters(w.bullets)[0] : lateral(b0);
+    p.x = -b0.vy / v * o; p.y = b0.vx / v * o;
+    w.bosses[0].x = 0; w.bosses[0].y = -ARENA_R + 90; // 보스 몸에 닿지 않게
+    if (Math.hypot(p.x - w.bosses[0].x, p.y - w.bosses[0].y) < 200) w.bosses[0].y = ARENA_R - 90;
+    run(w, 2 * ARENA_R / D.p6.speed + D.p6.lead + 0.2);
+    expect(p.alive).toBe(inGap);
   }
 });
 
@@ -107,14 +143,21 @@ test('7 밀물: 가운데 안전 원이 450 → 320 → 200, 앞 것이 끝나�
   for (let k = 1; k < hs.length; k++) expect(hs[k].warnUntil).toBeCloseTo(hs[k - 1].activeUntil);
 });
 
-test('8 대소용돌이: 소용돌이 + 뱀장어 + 해일, 끌리면서도 안전 원에 닿는 수치', () => {
+test('8 대소용돌이: 소용돌이 + 뱀장어 + 해일 벽', () => {
   const w = world();
   const busy = runDeep(w, w.bosses[0], 8);
   expect(w.hazards.filter(h => h.pull).length).toBe(1);
   expect(w.hazards.filter(h => h.shape.k === 'rect').length).toBe(D.p5.count);
-  expect(w.hazards.filter(h => h.shape.k === 'safe').length).toBe(1);
+  expect(w.bullets.filter(b => b.fx === 'water').length).toBe(2 * (D.p6.count - D.p6.gaps * D.p6.gapCount));
   expect(busy).toBe(Math.max(D.p3.busy, D.p5.busy, D.p6.busy));
-  expect(D.p6.reach - D.p6.r).toBeLessThanOrEqual((PLAYER.speed - D.p3.pull) * D.p6.warn);
+});
+
+test('해일 벽이 남아 있으면 6·8 을 고르지 않는다', () => {
+  const w = world(), b = w.bosses[0];
+  b.hp = b.maxHp * 0.2;
+  runDeep(w, b, 6);
+  expect(availableDeep(w, b)).not.toContain(6);
+  expect(availableDeep(w, b)).not.toContain(8);
 });
 
 test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {

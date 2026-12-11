@@ -1,7 +1,7 @@
 // 보스 3 심해 군주: 촉수·먹물·소용돌이·물방울 감옥·전기 뱀장어·해일·밀물·대소용돌이
 import type { Boss, Player, World } from './types';
 import { addHazard } from './world';
-import { phaseMax, safeSpots, thinkWith } from './boss';
+import { bulletLine, phaseMax, thinkWith } from './boss';
 import { DEEP as D } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 
@@ -14,8 +14,9 @@ export function availableDeep(w: World, b: Boss): number[] {
   const max = phaseMax(b, D.phase2, D.phase3);
   const safeUp = w.hazards.some(h => h.shape.k === 'safe');
   const trapped = w.adds.some(a => a.trap !== undefined);
+  const wall = w.bullets.some(b => b.fx === 'water'); // 해일 벽이 지나가는 중
   return Array.from({ length: max }, (_, i) => i + 1).filter(n => n !== b.lastPattern
-    && !(n === 4 && trapped) && !((n === 6 || n === 7 || n === 8) && safeUp) && !(n === 8 && !w.mods.finale));
+    && !(n === 4 && trapped) && !((n === 6 || n === 7 || n === 8) && safeUp) && !((n === 6 || n === 8) && wall) && !(n === 8 && !w.mods.finale));
 }
 
 export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase2: D.phase2, phase3: D.phase3, solo: [4, 6, 7, 8], cd: D.cd, finale: 8 });
@@ -55,9 +56,12 @@ export function runDeep(w: World, b: Boss, n: number): number {
       }
       return D.p5.busy;
     }
-    case 6:
-      addHazard(w, { k: 'safe', circles: safeSpots(w, D.p6) }, { warn: D.p6.warn, active: D.p6.active, dmg: D.p6.dmg });
+    case 6: {
+      const a = w.rng() * Math.PI * 2;
+      bulletLine(w, a, w.t, D.p6);
+      bulletLine(w, a + Math.PI / 2, w.t + D.p6.second, D.p6);
       return D.p6.busy;
+    }
     case 7: // 예고 배율은 첫 원에만: 다음 원은 앞 원이 끝나는 순간 시작
       D.p7.rs.forEach((r, k) => addHazard(w, { k: 'safe', circles: [{ x: 0, y: 0, r }] },
         { warn: D.p7.warn + (D.p7.every * k) / w.mods.warn, active: D.p7.every, dmg: D.p7.dmg, tick: D.p7.tick }));

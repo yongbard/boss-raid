@@ -2,10 +2,9 @@
 import type { Boss, Player, World } from './types';
 import { addHazard, hidden } from './world';
 import { clampToArena } from './geom';
-import { phaseMax, thinkWith } from './boss';
+import { bulletLine, phaseMax, thinkWith } from './boss';
 import { HIT } from '../data/hit';
 import { QUEEN as Q } from '../data/queen';
-import { ARENA_R } from '../data/arena';
 
 export function createQueen(w: World): Boss[] {
   const hp = Q.hp * w.mods.bossHp;
@@ -24,19 +23,8 @@ export const thinkQueen = (w: World, b: Boss): void => thinkWith(w, b, available
 
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-/** 투기장 한쪽 밖에서 반대쪽으로 지나가는 풍뎅이 한 줄. 연속 gapCount 칸이 빈다.
- *  lead × 예고 배율 초만큼 밖에서 시작해 다가오는 게 보이게 한다(가장자리에 선 사람이 바로 맞지 않게) */
-function beetles(w: World, angle: number, from: number) {
-  const dx = Math.cos(angle), dy = Math.sin(angle), n = Q.p4.count;
-  const start = ARENA_R + Q.p4.speed * Q.p4.lead * w.mods.warn;
-  const gap = Math.floor(w.rng() * (n - Q.p4.gapCount + 1));
-  for (let i = 0; i < n; i++) {
-    if (i >= gap && i < gap + Q.p4.gapCount) continue;
-    const off = (i - (n - 1) / 2) * Q.p4.spacing;
-    w.bullets.push({ x: -dx * start - dy * off, y: -dy * start + dx * off, vx: dx * Q.p4.speed, vy: dy * Q.p4.speed,
-      r: Q.p4.r, dmg: Q.p4.dmg, from, until: from + (start + ARENA_R) / Q.p4.speed });
-  }
-}
+/** 풍뎅이 한 줄: 틈 하나 */
+const beetles = (w: World, angle: number, from: number) => bulletLine(w, angle, from, { ...Q.p4, gaps: 1 });
 
 /** 패턴 n 을 시작하고 보스가 묶이는 시간(초)을 돌려준다 */
 export function runQueen(w: World, b: Boss, n: number): number {
