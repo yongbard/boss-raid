@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { createWorld, step } from './world';
 import { availableQueen, createQueen, runQueen, thinkQueen } from './queen';
+import { hidden } from './world';
+import { HIT } from '../data/hit';
 import type { PlayerInput, World } from './types';
 import { QUEEN as Q } from '../data/queen';
 import { ARENA_R } from '../data/arena';
@@ -95,20 +97,69 @@ test('7 회오리: 둘이 사람 쪽으로 다가옴', () => {
   expect(w.hazards.every(h => h.chase === Q.p7.speed)).toBe(true);
 });
 
-test('8 매장: expert 에서도 사람마다 닿는 안전 원', () => {
-  const reach = (Q.p8.reach - Q.p8.r) * DIFFICULTY.expert.warn + Q.p8.r;
-  for (let seed = 1; seed <= 100; seed++) {
-    const w = createWorld(seed, 3, createQueen, { mods: DIFFICULTY.expert });
-    w.players.forEach(p => { const a = w.rng() * Math.PI * 2, d = w.rng() * (ARENA_R - PLAYER.r); p.x = Math.cos(a) * d; p.y = Math.sin(a) * d; });
+test('8 매장: 숨고, 솟음 3개가 every 간격, 마지막만 lastR 즉사, fx rise, 쫓다가 lock 초 전에 굳음', () => {
+  const w = world(), b = w.bosses[0];
+  runQueen(w, b, 8);
+  const hs = w.hazards.filter(h => h.fx === 'rise');
+  expect(hs).toHaveLength(Q.p8.count);
+  hs.forEach((h, i) => {
+    const last = i === hs.length - 1, s = h.shape as { r: number };
+    expect([s.r, h.dmg]).toEqual(last ? [Q.p8.lastR, HIT.lethal] : [Q.p8.r, Q.p8.dmg]);
+    expect(h.warnUntil - w.t).toBeCloseTo(Q.p8.warn + Q.p8.every * i);
+    expect(h.stalk?.until).toBeCloseTo(h.warnUntil - (last ? Q.p8.lastLock : Q.p8.lock));
+    expect(h.carry).toBe(last ? b.id : undefined);
+  });
+  expect(b.hiddenUntil).toBeCloseTo(hs[hs.length - 1].warnUntil);
+});
+
+/** 투기장 가운데를 도는 방향 입력 (계속 움직이기) */
+const circling = (w: World, seconds: number) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++)
+    step(w, DT, w.players.map(p => { const d = Math.hypot(p.x, p.y) || 1; return { id: p.id, mx: -p.y / d, my: p.x / d }; }), noThink);
+};
+
+test('8 매장: 가만히 서 있으면 죽는다', () => {
+  const w = world();
+  runQueen(w, w.bosses[0], 8);
+  run(w, Q.p8.warn + Q.p8.every * 2 + 0.5);
+  expect(w.players[0].alive).toBe(false);
+});
+
+test('8 매장: 계속 움직이면 산다 (expert 도)', () => {
+  for (const mods of [DIFFICULTY.hard, DIFFICULTY.expert]) {
+    const w = createWorld(3, 1, createQueen, { mods });
     runQueen(w, w.bosses[0], 8);
-    const s = w.hazards[0].shape as { circles: { x: number; y: number }[] };
-    for (const p of w.players) expect(Math.min(...s.circles.map(c => Math.hypot(c.x - p.x, c.y - p.y)))).toBeLessThanOrEqual(reach + 1e-6);
+    circling(w, Q.p8.warn + Q.p8.every * 2 + 0.5);
+    expect(w.players[0].alive).toBe(true);
+    expect(w.players[0].hp).toBe(w.players[0].maxHp);
   }
+});
+
+test('8 매장: 끝나면 보스는 마지막 솟음 자리에서 보인다', () => {
+  const w = world(), b = w.bosses[0];
+  runQueen(w, b, 8);
+  const last = w.hazards.filter(h => h.fx === 'rise').pop()!, s = last.shape as { x: number; y: number };
+  circling(w, Q.p8.warn + Q.p8.every * 2 + 0.1);
+  expect(hidden(w, b)).toBe(false);
+  expect([b.x, b.y]).toEqual([s.x, s.y]);
+});
+
+test('8 매장: 쫓던 사람이 쓰러지면 남은 사람을 쫓고, 보스는 마지막 솟음 자리로', () => {
+  const w = world(2), b = w.bosses[0], [p0, p1] = w.players;
+  p0.x = -300; p0.y = 0; p1.x = 300; p1.y = 0;
+  runQueen(w, b, 8);
+  p0.alive = false; // 모두 쓰러지면 판이 끝나므로 한 명만
+  const rises = w.hazards.filter(h => h.fx === 'rise'), last = rises[rises.length - 1].shape as { x: number; y: number };
+  const d0 = rises.map(h => { const s = h.shape as { x: number; y: number }; return Math.hypot(s.x - p1.x, s.y - p1.y); });
+  run(w, Q.p8.warn + Q.p8.every * 2 + 0.1);
+  rises.forEach((h, i) => { const s = h.shape as { x: number; y: number }; expect(Math.hypot(s.x - p1.x, s.y - p1.y)).toBeLessThan(Math.max(1, d0[i] - 200)); });
+  expect([b.x, b.y]).toEqual([last.x, last.y]);
 });
 
 test('같은 시드면 같은 패턴 순서 (3구간)', () => {
   const seq = () => {
     const w = world(); w.bosses[0].hp = w.bosses[0].hp * 0.2;
+    w.players[0].shieldUntil = Infinity; // 즉사(매장)에 쓰러지면 패턴이 멈춤
     const out: number[] = [];
     for (let i = 0; i < 60 * 30; i++) {
       const ev = step(w, DT, w.players.map(p => ({ id: p.id, mx: 0, my: 0 })), thinkQueen);

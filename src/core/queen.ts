@@ -2,7 +2,8 @@
 import type { Boss, Player, World } from './types';
 import { addHazard, hidden } from './world';
 import { clampToArena } from './geom';
-import { phaseMax, safeSpots, thinkWith } from './boss';
+import { phaseMax, thinkWith } from './boss';
+import { HIT } from '../data/hit';
 import { QUEEN as Q } from '../data/queen';
 import { ARENA_R } from '../data/arena';
 
@@ -91,9 +92,17 @@ export function runQueen(w: World, b: Boss, n: number): number {
         addHazard(w, { k: 'circle', ...c, r: Q.p7.r }, { warn: Q.p7.warn, active: Q.p7.time, dmg: Q.p7.dmg, tick: Q.p7.tick }).chase = Q.p7.speed;
       }
       return Q.p7.busy;
-    case 8:
-      addHazard(w, { k: 'safe', circles: safeSpots(w, Q.p8) }, { warn: Q.p8.warn, active: Q.p8.active, dmg: Q.p8.dmg });
+    case 8: { // 매장: 숨고, 사람 발밑에서 시작해 쫓아오는 솟음 셋. 마지막에 그 자리로 나옴
+      b.charge = undefined;
+      for (let i = 0; i < Q.p8.count; i++) {
+        const last = i === Q.p8.count - 1, p = ps[i % ps.length];
+        const h = addHazard(w, { k: 'circle', x: p.x, y: p.y, r: last ? Q.p8.lastR : Q.p8.r },
+          { warn: Q.p8.warn + Q.p8.every * i, active: Q.p8.active, dmg: last ? HIT.lethal : Q.p8.dmg, fx: 'rise' });
+        h.stalk = { v: Q.p8.stalk, until: h.warnUntil - (last ? Q.p8.lastLock : Q.p8.lock) };
+        if (last) { h.carry = b.id; b.hiddenUntil = h.warnUntil; }
+      }
       return Q.p8.busy;
+    }
   }
   throw new Error(`모래 여왕 패턴 ${n} 없음`);
 }

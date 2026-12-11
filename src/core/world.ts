@@ -234,6 +234,11 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     p.mana = Math.min(p.spec.maxMana, p.mana + p.spec.manaRegen * dt);
   }
 
+  for (const h of w.hazards) if (h.carry !== undefined && w.t >= h.warnUntil && h.shape.k === 'circle') {
+    const b = w.bosses.find(x => x.id === h.carry);
+    if (b) { b.x = h.shape.x; b.y = h.shape.y; clampToArena(b, b.r); }
+    h.carry = undefined;
+  }
   for (const b of w.bosses) {
     if (b.move && w.t >= b.move.at) { b.x = b.move.x; b.y = b.move.y; b.move = undefined; clampToArena(b, b.r); }
     if (hidden(w, b) || (b.stunUntil !== undefined && w.t < b.stunUntil)) continue;
@@ -252,12 +257,13 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   }
   for (const b of w.bullets) if (started(w, b)) { b.x += b.vx * dt; b.y += b.vy * dt; }
   for (const s of w.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
-  for (const h of w.hazards) { // 회오리: 가장 가까운 산 사람 쪽으로
-    if (!h.chase || h.shape.k !== 'circle') continue;
+  for (const h of w.hazards) { // 회오리·매장: 가장 가까운 산 사람 쪽으로
+    const v = h.chase ?? (h.stalk && w.t < h.stalk.until ? h.stalk.v : 0);
+    if (!v || h.shape.k !== 'circle') continue;
     const c = h.shape;
     let near: Player | undefined, nd = Infinity;
     for (const p of w.players) { const d = Math.hypot(p.x - c.x, p.y - c.y); if (p.alive && d < nd) { nd = d; near = p; } }
-    if (near && nd > 0) { const s = Math.min(h.chase * dt, nd); c.x += (near.x - c.x) / nd * s; c.y += (near.y - c.y) / nd * s; clampToArena(c, c.r); }
+    if (near && nd > 0) { const s = Math.min(v * dt, nd); c.x += (near.x - c.x) / nd * s; c.y += (near.y - c.y) / nd * s; clampToArena(c, c.r); }
   }
 
   // 내 탄 → 보스·졸개

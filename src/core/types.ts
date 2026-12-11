@@ -17,6 +17,8 @@ export interface Hazard {
   ink?: number;       // 한 번 맞으면 이 초만큼 내 둘레만 보임 (먹물)
   ghost?: boolean;    // 다른 사람의 장판(멀티): 보이기만
   fx?: Fx;            // 연출 이름: 터질 때 뿌리·기둥 등을 그림
+  stalk?: { v: number; until: number }; // until 까지 가장 가까운 산 사람 쪽으로 초당 v 만큼 (원만, 매장). 그 뒤 굳음
+  carry?: number;     // 보스 id: 이 장판이 터지는 순간 그 보스가 가운데로 옮김 (매장 마지막 솟음)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;

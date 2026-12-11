@@ -61,8 +61,8 @@ test('보스 패턴 피해는 등급표대로 (계획 6a 과제 1)', () => {
   const { small, normal, half, lethal } = HIT;
   expect([MUSHROOM.p1.dmg, MUSHROOM.p2.dmg, MUSHROOM.p3.dmg, MUSHROOM.p4.dmg, MUSHROOM.p6.dmg, MUSHROOM.p8.dmg])
     .toEqual([small, normal, normal, half, small, lethal]);
-  expect([QUEEN.p1.dmg, QUEEN.p2.dmg, QUEEN.p3.dmg, QUEEN.p4.dmg, QUEEN.p7.dmg, QUEEN.p8.dmg])
-    .toEqual([small, normal, half, small, small, lethal]);
+  expect([QUEEN.p1.dmg, QUEEN.p2.dmg, QUEEN.p3.dmg, QUEEN.p4.dmg, QUEEN.p7.dmg, QUEEN.p8.dmg]) // 매장 p8.dmg 는 앞 두 솟음, 마지막은 HIT.lethal (queen.test)
+    .toEqual([small, normal, half, small, small, half]);
   expect([DEEP.p1.dmg, DEEP.p2.dmg, DEEP.p3.dmg, DEEP.p4.dmg, DEEP.p5.dmg, DEEP.p6.dmg, DEEP.p7.dmg])
     .toEqual([half, small, small, small / 4, normal, lethal, small]);
   expect(DIFFICULTY.hard.name).toBe('보통');
