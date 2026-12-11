@@ -299,7 +299,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (p.remote) continue; // 인형은 그 사람 폰이 판정
     for (const h of w.hazards) {
       if (h.byPlayer || !isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
-      if (h.mech) p.mechHit = true;
+      if (h.mech && h.dmg > 0) p.mechHit = true; // 끌림만 하는 장판은 맞음이 아님
       if (h.tick) {
         const last = h.lastTick.get(p.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); } // 계속 아픈 장판은 안 밀림 (끌어당기는 늪과 싸움)
