@@ -41,7 +41,7 @@ export function runQueen(w: World, b: Boss, n: number): number {
         const p = ps[i % ps.length], a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * Q.p2.within;
         const c = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
         clampToArena(c);
-        addHazard(w, { k: 'circle', ...c, r: Q.p2.r }, { warn: Q.p2.warn + Q.p2.delay * i, active: Q.p2.active, dmg: Q.p2.dmg });
+        addHazard(w, { k: 'circle', ...c, r: Q.p2.r }, { warn: Q.p2.warn + Q.p2.delay * i, active: Q.p2.active, dmg: Q.p2.dmg, fx: 'pillar' });
       }
       return Q.p2.busy;
     case 3: { // 숨는 동안 대상 발밑에 예고, 끝나는 순간 그 자리로 나오며 피해
@@ -51,7 +51,7 @@ export function runQueen(w: World, b: Boss, n: number): number {
       b.hiddenUntil = at;
       b.charge = undefined;
       b.move = { ...spot, at };
-      addHazard(w, { k: 'circle', ...spot, r: Q.p3.r }, { warn: Q.p3.hide, active: Q.p3.active, dmg: Q.p3.dmg });
+      addHazard(w, { k: 'circle', ...spot, r: Q.p3.r }, { warn: Q.p3.hide, active: Q.p3.active, dmg: Q.p3.dmg, fx: 'rise' });
       return Q.p3.busy;
     }
     case 4: {

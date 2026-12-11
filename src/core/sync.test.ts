@@ -136,3 +136,14 @@ test('즉사 장판은 방장 → 손님 통신을 거쳐도 즉사', () => {
   step(f, DT, [{ id: 1, mx: 0, my: 0 }], idle);
   expect(me.alive).toBe(false);
 });
+
+test('보스 장판의 fx·stalk·carry·warnFrom 과 탄의 fx 가 손님에게 간다', () => {
+  const h = createWorld(7, 2, BOSSES.queen.create), f = follower();
+  const z = addHazard(h, { k: 'circle', x: 0, y: 0, r: 90 }, { warn: 1, active: 0.3, dmg: HIT.half, fx: 'rise' });
+  z.stalk = { v: 400, until: h.t + 0.4 }; z.carry = h.bosses[0].id;
+  h.bullets.push({ x: 0, y: 0, vx: 1, vy: 0, r: 45, dmg: HIT.lethal, until: 9, fx: 'water' });
+  applySnap(f, wire(hostSnap(h, new WeakSet())));
+  const g = f.hazards[f.hazards.length - 1];
+  expect([g.fx, g.stalk, g.carry, g.warnFrom]).toEqual(['rise', z.stalk, z.carry, z.warnFrom]);
+  expect(f.bullets[f.bullets.length - 1].fx).toBe('water');
+});

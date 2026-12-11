@@ -32,7 +32,7 @@ export function runDeep(w: World, b: Boss, n: number): number {
       for (let i = 0; i < D.p1.count; i++) {
         const a = w.rng() * Math.PI * 2, x = Math.cos(a) * ARENA_R, y = Math.sin(a) * ARENA_R;
         addHazard(w, { k: 'rect', x, y, angle: Math.atan2(target.y - y, target.x - x), len: D.p1.len, w: D.p1.w },
-          { warn: D.p1.warn + D.p1.delay * i, active: D.p1.active, dmg: D.p1.dmg });
+          { warn: D.p1.warn + D.p1.delay * i, active: D.p1.active, dmg: D.p1.dmg, fx: 'tentacle' });
       }
       return D.p1.busy;
     case 2:
@@ -52,7 +52,7 @@ export function runDeep(w: World, b: Boss, n: number): number {
       for (let i = 0; i < D.p5.count; i++) {
         const o = (i - (D.p5.count - 1) / 2) * D.p5.spacing + (w.rng() * 2 - 1) * D.p5.jitter;
         addHazard(w, { k: 'rect', x: -c * ARENA_R - s * o, y: -s * ARENA_R + c * o, angle: a, len: 2 * ARENA_R, w: D.p5.w },
-          { warn: D.p5.warn + D.p5.delay * i, active: D.p5.active, dmg: D.p5.dmg });
+          { warn: D.p5.warn + D.p5.delay * i, active: D.p5.active, dmg: D.p5.dmg, fx: 'bolt' });
       }
       return D.p5.busy;
     }

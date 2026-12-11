@@ -9,6 +9,8 @@ import { QUEEN } from '../data/queen';
 import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
+import { HIT } from '../data/hit';
+import { BURST, LETHAL, THEME, drawFx, drawWall, progress } from './fx';
 
 const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
@@ -30,9 +32,13 @@ export class Drawer {
   private dust: Phaser.GameObjects.Particles.ParticleEmitter;
   private dustAt = new Map<number, number>(); // 사람마다 마지막 먼지 시각
   private hurtUntil = new Map<number, number>(); // 사람마다 빨갛게 보일 때까지
+  private theme: number;
+  private burst: Phaser.GameObjects.Particles.ParticleEmitter;
+  private burstSeen = new Set<number>(); // 이미 터짐 입자를 낸 장판 id (지금 있는 것만)
 
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
   constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
+    this.theme = THEME[boss];
     this.water = boss === 'deep'; // 끌림 장판을 물색으로 (심해 군주 소용돌이, 아니면 모래 늪 색)
     if (scene.textures.exists('floor_' + boss)) { // 바닥 그림 한 장을 투기장 크기로 깔고, 원 밖 네 귀퉁이는 바탕색 고리로 덮음
       scene.add.image(0, 0, 'floor_' + boss).setDisplaySize(ARENA_R * 2, ARENA_R * 2);
@@ -52,6 +58,7 @@ export class Drawer {
       t.destroy();
     }
     this.dust = scene.add.particles(0, 0, 'dust', { lifespan: 400, speed: { min: 10, max: 35 }, scale: { start: 0.9, end: 0.2 }, alpha: { start: 0.45, end: 0 }, emitting: false }).setDepth(3);
+    this.burst = scene.add.particles(0, 0, 'dust', { lifespan: 500, speed: { min: 80, max: 220 }, scale: { start: 1.6, end: 0.3 }, alpha: { start: 0.8, end: 0 }, tint: this.theme, emitting: false }).setDepth(6);
     this.g = scene.add.graphics();
     this.top = scene.add.graphics().setDepth(6); // 장판 테두리: 키 큰 그림이 뒤쪽 장판을 가리지 않게 그림 위에
     this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍·먹물: 탄·장판 위, 화면 버튼 아래
@@ -62,6 +69,7 @@ export class Drawer {
   draw(w: World, me: number) {
     const g = this.g.clear(), top = this.top.clear();
     for (const h of w.hazards) { this.hazard(g, w, h); this.hazard(top, w, h, true); }
+    this.bursts(w, me);
     for (const p of this.puppets.values()) p.sprite.setVisible(false); // 이번에 그린 것만 보임 (땅속·쓰러진 보스)
 
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
@@ -113,7 +121,9 @@ export class Drawer {
     i = 0;
     const beetle = this.boss === 'queen' ? artMeta(this.scene, 'beetle') : undefined; // 모래 여왕 탄 = 풍뎅이 (기어가는 쪽을 봄)
     for (const b of w.bullets) {
-      if (!started(w, b) || i >= POOL) continue;
+      if (!started(w, b)) continue;
+      if (b.fx === 'water') { drawWall(top, b); continue; }
+      if (i >= POOL) continue;
       const img = this.bullets[i++].setPosition(b.x, b.y).setVisible(true);
       if (beetle) img.setTexture('beetle_walk', dir8(b.vx, b.vy) * beetle.anims.walk.frames + Math.floor(w.t * 12) % beetle.anims.walk.frames).setOrigin(beetle.originX, beetle.originY).setScale(1);
       else img.setScale(b.r / 14);
@@ -124,6 +134,22 @@ export class Drawer {
     // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
     if (m && w.t < m.inkUntil) f.lineStyle(3000, 0x050c1a, 0.9).strokeCircle(m.x, m.y, DEEP.p2.sight + 1500);
     else if (m && w.t < w.fogUntil) f.lineStyle(3000, 0x1a1208, 0.88).strokeCircle(m.x, m.y, QUEEN.p6.sight + 1500);
+  }
+
+  /** 보스 장판이 터지는 순간 한 번: 연출 있는 것은 입자, 절반 이상이 내 근처면 화면 흔들림 */
+  private bursts(w: World, me: number) {
+    const seen = new Set<number>(), m = w.players[me];
+    for (const h of w.hazards) {
+      if (h.byPlayer || h.ghost || w.t < h.warnUntil || w.t > h.warnUntil + BURST) continue;
+      seen.add(h.id);
+      if (this.burstSeen.has(h.id)) continue;
+      const s = h.shape;
+      const at = s.k === 'circle' ? { x: s.x, y: s.y, r: s.r } : s.k === 'rect' ? { x: s.x + Math.cos(s.angle) * s.len / 2, y: s.y + Math.sin(s.angle) * s.len / 2, r: s.len / 2 } : undefined;
+      if (!at) continue;
+      if (h.fx && h.fx !== 'puddle') this.burst.emitParticleAt(at.x, at.y, 14);
+      if (m && h.dmg >= HIT.half && Math.hypot(m.x - at.x, m.y - at.y) < 300 + at.r) this.scene.cameras.main.shake(180, 0.008);
+    }
+    this.burstSeen = seen;
   }
 
   /** 맞았을 때 잠깐 빨갛게 (ArenaScene 이 내 hit 사건에서 부름) */
@@ -162,35 +188,48 @@ export class Drawer {
     return m;
   }
 
-  /** outline = 채우기 없이 테두리만 (그림 위 층) */
+  /** outline = 채우기 없이 테두리만 (그림 위 층). 예고는 옅은 바닥 + 안에서 차오르는 채움(다 차면 터짐), 보스 장판은 보스 색, 즉사는 빨강 깜빡임 */
   private hazard(g: Phaser.GameObjects.Graphics, w: World, h: Hazard, outline = false) {
     const active = isActive(w, h);
-    // 예고는 끝나 갈수록 진해진다 (마지막 1초 동안)
-    const alpha = active ? 0.55 : 0.12 + 0.3 * (1 - Math.min(1, h.warnUntil - w.t));
-    const color = h.byPlayer ? C.mine : h.ink ? C.ink : h.pull ? (this.water ? C.water : C.sand) : h.chase ? C.wind : h.slow ? C.slow : C.danger;
-    const s = h.shape;
+    if (!active && h.fx === 'puddle') return; // 포자 비 독 장판: 덩어리 예고와 겹침
+    const lethal = h.dmg >= HIT.lethal, blink = Math.floor(w.t / 0.15) % 2 === 0;
+    const color = lethal ? (blink ? LETHAL : 0x901010) : h.byPlayer ? C.mine : h.ink ? C.ink : h.pull ? (this.water ? C.water : C.sand) : h.chase ? C.wind : h.slow ? C.slow : this.theme;
+    const p = progress(w, h), fill = active ? 0.45 : 0.12, s = h.shape;
     const edge = (f: () => void) => { g.lineStyle(6, 0x000000, 0.35); f(); g.lineStyle(2, color, 0.9); f(); }; // 어두운 테두리 밑에 색 테두리: 어느 바닥 그림에서도 보이게
     if (s.k === 'circle') {
-      if (!outline) g.fillStyle(color, alpha).fillCircle(s.x, s.y, s.r);
-      if (!active || outline) edge(() => g.strokeCircle(s.x, s.y, s.r));
+      if (h.fx === 'drop' && !active) { if (outline) { edge(() => g.strokeCircle(s.x, s.y, s.r)); drawFx(g, w, h); } return; } // 예고는 그림자(fx)
+      if (!outline) {
+        g.fillStyle(color, fill).fillCircle(s.x, s.y, s.r);
+        if (!active) g.fillStyle(color, 0.35).fillCircle(s.x, s.y, s.r * p);
+      }
+      if (outline) edge(() => g.strokeCircle(s.x, s.y, s.r));
+      if (outline && active && h.tick && h.fx !== 'puddle') for (let j = 0; j < 3; j++) { // 계속 장판: 천천히 도는 호 (독 장판은 얼룩이 대신)
+        const a = w.t * 1.5 * (j % 2 ? 1 : -1) + j * 2;
+        g.lineStyle(3, color, 0.6).beginPath().arc(s.x, s.y, s.r * (0.35 + 0.25 * j), a, a + 1.3).strokePath();
+      }
     } else if (s.k === 'rect') {
       const c = Math.cos(s.angle), n = Math.sin(s.angle), hw = s.w / 2;
-      const pts = [
+      const box = (len: number) => [
         new Phaser.Math.Vector2(s.x - n * hw, s.y + c * hw), new Phaser.Math.Vector2(s.x + n * hw, s.y - c * hw),
-        new Phaser.Math.Vector2(s.x + c * s.len + n * hw, s.y + n * s.len - c * hw), new Phaser.Math.Vector2(s.x + c * s.len - n * hw, s.y + n * s.len + c * hw),
+        new Phaser.Math.Vector2(s.x + c * len + n * hw, s.y + n * len - c * hw), new Phaser.Math.Vector2(s.x + c * len - n * hw, s.y + n * len + c * hw),
       ];
-      if (!outline) g.fillStyle(color, alpha).fillPoints(pts, true);
-      if (!active || outline) edge(() => g.strokePoints(pts, true));
+      const pts = box(s.len);
+      if (!outline) {
+        g.fillStyle(color, fill).fillPoints(pts, true);
+        if (!active) g.fillStyle(color, 0.35).fillPoints(box(s.len * p), true);
+      }
+      if (outline) edge(() => g.strokePoints(pts, true));
     } else if (s.k === 'tri') {
       const pts = s.pts.map(p => new Phaser.Math.Vector2(p.x, p.y));
-      if (!outline) g.fillStyle(color, alpha).fillPoints(pts, true);
+      if (!outline) g.fillStyle(color, fill).fillPoints(pts, true);
       edge(() => g.strokePoints(pts, true));
     } else {
-      if (!outline) g.fillStyle(color, alpha).fillCircle(0, 0, ARENA_R);
+      if (!outline) g.fillStyle(color, active ? 0.55 : 0.12 + 0.3 * p).fillCircle(0, 0, ARENA_R);
       for (const c of s.circles) {
-        if (!outline) g.fillStyle(C.safe, 0.6).fillCircle(c.x, c.y, c.r);
+        if (!outline) g.fillStyle(C.safe, 0.6).fillCircle(c.x, c.y, c.r).fillStyle(0xffffff, 0.15 + 0.15 * Math.sin(w.t * 6)).fillCircle(c.x, c.y, c.r * 0.6); // 빛나는 피할 곳
         g.lineStyle(3, 0xffffff, 0.9).strokeCircle(c.x, c.y, c.r);
       }
     }
+    if (outline && h.fx) drawFx(g, w, h);
   }
 }

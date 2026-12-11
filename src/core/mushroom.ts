@@ -53,7 +53,7 @@ export function runPattern(w: World, b: Boss, n: number): number {
       for (let i = 0; i < M.p2.count; i++) {
         const d = b.r + M.p2.spacing * (i + 1);
         addHazard(w, { k: 'circle', x: b.x + Math.cos(aim) * d, y: b.y + Math.sin(aim) * d, r: M.p2.r },
-          { warn: M.p2.warn + M.p2.delay * i, active: M.p2.active, dmg: M.p2.dmg });
+          { warn: M.p2.warn + M.p2.delay * i, active: M.p2.active, dmg: M.p2.dmg, fx: 'root' });
       }
       return M.p2.busy;
     case 3: { // 포자 비: 사람 둘레에 덩어리가 하나씩 떨어지고, 그 자리에 독 장판
