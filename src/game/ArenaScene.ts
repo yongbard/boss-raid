@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import type { Boss, CharId, PlayerInput, RunState, SkillKey, World } from '../core/types';
 import { createWorld, enrageMul, step } from '../core/world';
+import { runMech } from '../core/boss';
 import { BOSSES, type BossId } from '../core/bosses';
 import { advanceFrame, STEP } from '../core/clock';
 import { loseStage, playerSpec, stageSeed, winDead, winStage, worldMods } from '../core/run';
@@ -49,6 +50,11 @@ export class ArenaScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Graphics;
   private hudText!: Phaser.GameObjects.Text;
   private rageText!: Phaser.GameObjects.Text;
+  private banner!: Phaser.GameObjects.Text;
+  private small!: Phaser.GameObjects.Text;
+  private bannerUntil = 0; private smallUntil = 0;
+  private seenMech?: number; private seenGroggy?: number; private seenPerfect = 0;
+  private mechNames: Record<number, string> = {}; private bossName = '';
   private heartText!: Phaser.GameObjects.Text;
   private bossFull = 1;
   private ended = false;
@@ -116,8 +122,8 @@ export class ArenaScene extends Phaser.Scene {
     this.ended = false; this.endSent = false;
     const only = Number(params.get('pattern'));
     this.think = this.w.follower ? () => {} // 보스는 방장 폰이 돌림
-      : only >= 1 && only <= 8
-        ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + boss.runPattern(w, b, only) + boss.gap; } }
+      : only >= 1 && only <= 10 // 확인용: 그 패턴만 (공략이면 판정까지)
+        ? (w, b) => { if (w.t >= b.nextPatternAt) { b.nextPatternAt = w.t + (only in boss.mechs ? runMech(w, b, only, boss.runPattern) : boss.runPattern(w, b, only)) * w.mods.warn + boss.gap; } }
         : boss.think;
     this.drawer = new Drawer(this, id, charsOf(data));
     const char = CHARS[charsOf(data)[Math.max(0, this.me)]];
@@ -130,6 +136,11 @@ export class ArenaScene extends Phaser.Scene {
     this.heartText = label(this, 0, 66, '', 20, COLOR.heart).setDepth(91);
     label(this, 640, 6, boss.name, 28).setStroke('#000000', 5).setOrigin(0.5, 0).setDepth(91); // 외곽선: 밝은 보스 그림 위에서도 읽히게 (판을 깔면 경고를 더 가림)
     this.rageText = label(this, 640, 80, '', 18, COLOR.warn).setStroke('#000000', 4).setOrigin(0.5, 0).setDepth(91);
+    // 알림 (설계 8단계 4절): 공략 이름, 그로기!, 완벽!. 보스 값(mech·groggyUntil)을 보므로 손님 폰도 같음
+    this.banner = label(this, 640, 170, '', 40, COLOR.gold).setStroke('#000000', 6).setOrigin(0.5).setDepth(92).setVisible(false);
+    this.small = label(this, 640, 228, '', 26, COLOR.gold).setStroke('#000000', 5).setOrigin(0.5).setDepth(92).setVisible(false);
+    this.bannerUntil = this.smallUntil = 0; this.seenMech = this.seenGroggy = undefined; this.seenPerfect = 0;
+    this.mechNames = boss.mechs; this.bossName = boss.name;
     if (this.me < 0) label(this, 640, 110, '구경 중', 26).setOrigin(0.5, 0);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
     this.paused = false;
@@ -165,6 +176,7 @@ export class ArenaScene extends Phaser.Scene {
       }
       smoothRemotes(this.w, STEP);
     }
+    this.alerts();
     if (this.session) this.netSend(delta / 1000);
     this.perf?.update();
     const me = this.w.players[this.me];
@@ -245,6 +257,29 @@ export class ArenaScene extends Phaser.Scene {
     this.rageText.setText(rage > 1 ? `분노 ×${rage.toFixed(2)}` : '');
   }
 
+  /** 공략 시작 이름, 그로기!(번쩍임·진동), 완벽! — 보스 값이 새로 바뀐 것을 보고 띄움 (시각은 화면 시계: 일시정지 중에도 사라짐) */
+  private alerts() {
+    const now = this.time.now / 1000, m = this.w.bosses.find(b => b.mech)?.mech;
+    if (m && m.t0 !== this.seenMech) {
+      this.seenMech = m.t0;
+      this.banner.setText(`${this.bossName}의 ${this.mechNames[m.n] ?? '공략'}!`).setColor(COLOR.warn).setFontSize(36).setVisible(true);
+      this.bannerUntil = now + 1.2;
+    }
+    const g = this.w.bosses.find(b => b.groggyUntil !== undefined && this.w.t < b.groggyUntil)?.groggyUntil;
+    if (g !== undefined && g !== this.seenGroggy) {
+      this.seenGroggy = g;
+      this.banner.setText('그로기!').setColor(COLOR.gold).setFontSize(56).setVisible(true);
+      this.bannerUntil = now + 1;
+      this.cameras.main.flash(150, 255, 230, 160);
+      if (vibeOn()) navigator.vibrate?.(60);
+    }
+    const perfect = this.w.players[this.me]?.perfect ?? 0;
+    if (perfect > this.seenPerfect) { this.small.setText('완벽!').setVisible(true); this.smallUntil = now + 0.8; }
+    this.seenPerfect = perfect;
+    if (now >= this.bannerUntil) this.banner.setVisible(false);
+    if (now >= this.smallUntil) this.small.setVisible(false);
+  }
+
   private showResult() {
     this.ended = true;
     this.pause?.destroy();
@@ -252,13 +287,13 @@ export class ArenaScene extends Phaser.Scene {
     let title = win ? '승리' : '패배', next = '다시 하기', go = (): void => { this.scene.restart(); };
     if (r && s) { // 멀티: 저장 없음, 구경(목숨 0)은 판을 바꾸지 않음
       if (me) r.items = me.items.map(x => ({ ...x }));
-      if (r.state !== 'over') { if (!win) loseStage(r); else if (me?.alive) winStage(r); else winDead(r); }
+      if (r.state !== 'over') { if (!win) loseStage(r); else if (me?.alive) winStage(r, me.perfect); else winDead(r); }
       if (r.state === 'cleared') { title = '클리어!'; next = '처음으로'; go = () => { s.net.close(); this.scene.start('title'); }; }
       else { next = '캠프로'; go = () => this.scene.start('camp', { run: r, session: s }); }
     } else if (r) {
       r.fighting = false;
       r.items = this.w.players[0].items.map(x => ({ ...x }));
-      if (win) winStage(r); else loseStage(r);
+      if (win) winStage(r, this.w.players[0].perfect); else loseStage(r);
       if (r.state === 'camp') {
         saveRun(r); // 결과 화면에서 창이 닫혀도 승패가 남게
         next = '캠프로'; go = () => this.scene.start('camp', { run: r });
@@ -274,6 +309,8 @@ export class ArenaScene extends Phaser.Scene {
     label(this, 640, 280, title, 72, win ? COLOR.gold : COLOR.heart)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     const got = r?.last?.win ? [...(r.last.drops ?? []).map(id => EQUIP[id].name), ...(r.last.dropGold ? [`+${r.last.dropGold} 골드(겹친 장비)`] : [])] : [];
+    if (r?.last?.win && r.last.perfect) label(this, 640, 322, `완벽 공략 ×${r.last.perfect}: 장비 ${r.last.perfect}개 더`, 20, COLOR.gold)
+      .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     if (got.length) label(this, 640, 356, `얻은 장비: ${got.join(', ')}`, 22).setAlign('center').setWordWrapWidth(500)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     button(this, 640, 420, next, go, 34, 'gold');

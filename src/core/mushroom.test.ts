@@ -6,6 +6,7 @@ import { MUSHROOM as M } from '../data/mushroom';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 import { DIFFICULTY } from '../data/difficulty';
+import { HIT } from '../data/hit';
 
 const DT = 1 / 60;
 const noThink = () => {};
@@ -23,11 +24,11 @@ test('체력 구간별 패턴, 바로 전 패턴과 분열 뒤 7 제외', () => 
   expect(availablePatterns(w, b)).toEqual([1, 3, 4]);
   b.lastPattern = 0;
   b.hp = b.maxHp * 0.5;
-  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6, 9]);
   b.hp = b.maxHp * 0.2;
-  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   w.split = true;
-  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6, 8]);
+  expect(availablePatterns(w, b)).toEqual([1, 2, 3, 4, 5, 6, 8, 9]);
 });
 
 test('패턴 1 포자 구름: 원 3개, 예고 뒤 tick 마다', () => {
@@ -48,10 +49,21 @@ test('패턴 1 포자 구름: 원 3개, 예고 뒤 tick 마다', () => {
   expect(p.hp).toBe(PLAYER.hp - 2 * M.p1.dmg);
 });
 
+test('패턴 2 뿌리 두 번: 두 번째 줄은 첫 줄과 30도 다른 각도, 0.6초 뒤', () => {
+  const w = world(), b = w.bosses[0];
+  runPattern(w, b, 2);
+  expect(w.hazards).toHaveLength(14);
+  const ang = (i: number) => { const s = w.hazards[i].shape as { x: number; y: number }; return Math.atan2(s.y - b.y, s.x - b.x); };
+  const d = Math.abs(Math.atan2(Math.sin(ang(7) - ang(0)), Math.cos(ang(7) - ang(0))));
+  expect(d).toBeCloseTo(Math.PI / 6);
+  expect(w.hazards[7].warnUntil - w.hazards[0].warnUntil).toBeCloseTo(M.p2.again);
+  expect(w.hazards[7].warnFrom).toBeGreaterThan(w.hazards[0].warnFrom); // 두 번째 줄 예고는 나중에 보임
+});
+
 test('패턴 2 뿌리: 원 7개가 보스 → 대상 직선 위 80 간격, 0.12씩 늦게', () => {
   const w = world(), b = w.bosses[0], p = w.players[0];
   runPattern(w, b, 2);
-  expect(w.hazards).toHaveLength(7);
+  w.hazards = w.hazards.slice(0, 7);
   const a = Math.atan2(p.y - b.y, p.x - b.x);
   w.hazards.forEach((h, i) => {
     const s = h.shape as { x: number; y: number; r: number };
@@ -280,5 +292,51 @@ test('expert 분열 뒤 두 버섯왕이 같이 생각해도 한 번에 패턴�
     w.pendingEvents.length = 0;
     for (const x of w.bosses) thinkMushroom(w, x);
     expect(w.pendingEvents.length).toBeLessThanOrEqual(2);
+  }
+});
+
+test('공략 9 포자 심장: 보스 둘레 원과 도넛(보스 곁만 안전)이 번갈아 4번, 뿌리 십자 두 번(45도), 모두 절반, 예고는 앞 조각이 터질 때 보임', () => {
+  const w = world(), b = w.bosses[0];
+  runPattern(w, b, 9);
+  const hs = [...w.hazards].sort((x, y) => x.warnUntil - y.warnUntil);
+  expect(hs.map(h => h.shape.k)).toEqual(['circle', 'safe', 'circle', 'safe', 'rect', 'rect', 'rect', 'rect', 'rect', 'rect', 'rect', 'rect']);
+  expect(hs.every(h => h.dmg === HIT.half)).toBe(true);
+  const c = hs[0].shape as { x: number; y: number; r: number }, s = hs[1].shape as { circles: { x: number; y: number; r: number }[] };
+  expect([c.x, c.y, c.r]).toEqual([b.x, b.y, M.p9.r]);
+  expect(s.circles).toEqual([{ x: b.x, y: b.y, r: M.p9.safe }]);
+  const boom = [...new Set(hs.map(h => +h.warnUntil.toFixed(3)))];
+  expect(boom.slice(1, 5).map((t, i) => t - boom[i])).toEqual(M.p9.gaps.map(g => expect.closeTo(g)));
+  for (let i = 1; i < 4; i++) expect(hs[i].warnFrom).toBeCloseTo(hs[i - 1].warnUntil);
+  const a1 = (hs[4].shape as { angle: number }).angle, a2 = (hs[8].shape as { angle: number }).angle;
+  expect(Math.abs(Math.cos(2 * (a2 - a1)))).toBeLessThan(1e-6); // 45도 (십자라 90도 돌리면 같음)
+});
+
+test('공략 9: 안 → 밖 → 안 → 밖 차례로 서면 안 맞는다', () => {
+  const w = world(), b = w.bosses[0], p = w.players[0];
+  runPattern(w, b, 9);
+  const hs = [...w.hazards].sort((x, y) => x.warnUntil - y.warnUntil);
+  for (let i = 0; i < 4; i++) {
+    const out = i % 2 === 0; // 원이 터지면 밖, 도넛이면 안
+    if (i) run(w, hs[i - 1].activeUntil + 0.01 - w.t); // 앞 조각이 끝난 뒤 옮김
+    p.x = b.x + (out ? M.p9.r + 60 : 60); p.y = b.y + 40;
+    run(w, hs[i].warnUntil + 0.05 - w.t);
+  }
+  expect(p.hp).toBe(PLAYER.hp);
+});
+
+test('공략 8 숲의 분노 세 번: 안전 원 3 → 2 → 1, 모두 즉사, 앞 원마다 reach 안에 다음 원이 있고 다음 원은 앞 원 밖(움직여야 함), 라운드마다 앞 라운드가 끝나면 보임', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const w = createWorld(seed, 1, createMushroom), b = w.bosses[0];
+    runPattern(w, b, 8);
+    const rounds = w.hazards.filter(h => h.shape.k === 'safe').sort((x, y) => x.warnUntil - y.warnUntil);
+    expect(rounds.map(h => (h.shape as { circles: unknown[] }).circles.length)).toEqual([3, 2, 1]);
+    expect(rounds.every(h => h.dmg === HIT.lethal)).toBe(true);
+    for (let k = 1; k < 3; k++) {
+      expect(rounds[k].warnFrom).toBeCloseTo(rounds[k - 1].activeUntil);
+      const prev = (rounds[k - 1].shape as { circles: { x: number; y: number; r: number }[] }).circles;
+      const next = (rounds[k].shape as { circles: { x: number; y: number }[] }).circles;
+      for (const q of prev) expect(Math.min(...next.map(c => Math.hypot(c.x - q.x, c.y - q.y)))).toBeLessThanOrEqual(M.p8.hop.reach + 1e-6);
+      for (const c of next) for (const q of prev) expect(Math.hypot(c.x - q.x, c.y - q.y)).toBeGreaterThan(q.r);
+    }
   }
 });

@@ -136,3 +136,17 @@ test('팀이 이겼는데 나는 죽음: 목숨 0 → 1, 다음 스테이지, �
   winDead(r);
   expect(r.state).toBe('cleared');
 });
+
+test('완벽 공략 횟수만큼 장비를 더 굴리고 2 에서 멈춤 (8b)', async () => {
+  const { stageDrops } = await import('./run');
+  const r = newRun('archer', 'hard', 7);
+  const base = stageDrops(r, 0).length;
+  expect(stageDrops(r, 1)).toHaveLength(base + 1);
+  expect(stageDrops(r, 3)).toHaveLength(base + 2);
+  expect(stageDrops(r, 0)).toEqual(stageDrops(r, 0)); // 같은 판·같은 시도면 같은 드랍
+  winStage(r, 3);
+  expect(r.last?.perfect).toBe(2);
+  const z = newRun('archer', 'hard', 7);
+  winStage(z);
+  expect(z.last?.perfect).toBeUndefined();
+});
