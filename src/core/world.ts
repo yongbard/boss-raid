@@ -85,12 +85,12 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
 }
 
 /** 보스·졸개 피해는 모두 여기로. 보스 무적(성능 시험)이면 보스는 안 깎는다. stun 은 보스만 기절.
- *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄) */
-export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number) {
+ *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄). tick = 계속 장판의 한 번 (그리는 쪽이 타격감을 작게) */
+export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean) {
   const isBoss = w.bosses.includes(t as Boss);
   if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg;
   if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
-  ev?.push(stun ? { type: 'dmg', target: t.id, dmg, stun } : { type: 'dmg', target: t.id, dmg });
+  ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}) });
 }
 
 export { hidden };
@@ -301,7 +301,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (!touches(s, t)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
-        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev); }
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev, undefined, true); }
       } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg, ev, h.stun); }
     }
   }

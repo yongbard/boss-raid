@@ -626,3 +626,15 @@ test('내 스킬 장판에는 연출 이름(fx)이 붙는다', () => {
   expect(fxOf('astro', 'w')).toEqual(['stars']);
   expect(fxOf('astro', 'r')).toEqual(['meteor']);
 });
+
+test('틱 장판 피해 사건에는 tick 표시, 한 번 장판·탄에는 없음 (타격감)', () => {
+  const w = createWorld(1, 1, dummy(1e6)), b = w.bosses[0];
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 50 }, { warn: 0, active: 1, dmg: 10, tick: 0.25, byPlayer: true });
+  const ticks = run(w, 1).filter(e => e.type === 'dmg');
+  expect(ticks.length).toBeGreaterThan(1);
+  expect(ticks.every(e => e.type === 'dmg' && e.tick === true)).toBe(true);
+  addHazard(w, { k: 'circle', x: b.x, y: b.y, r: 50 }, { warn: 0, active: 0.1, dmg: 25, byPlayer: true });
+  const shots = [...run(w, 0.05), ...run(w, 2, { cast: 'q' })].filter(e => e.type === 'dmg');
+  expect(shots.length).toBeGreaterThan(1);
+  expect(shots.some(e => 'tick' in e)).toBe(false);
+});
