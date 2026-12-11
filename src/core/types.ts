@@ -6,8 +6,9 @@ export type Shape =
   | { k: 'safe'; circles: { x: number; y: number; r: number }[] }             // 투기장에서 원들 밖이 모두 위험
   | { k: 'tri'; pts: { x: number; y: number }[] };                              // 꼭짓점 3개 (성좌)
 
+export type Fx = 'root' | 'drop' | 'puddle' | 'pillar' | 'rise' | 'tentacle' | 'bolt'; // 장판 연출 이름 (그리기만)
 export interface Hazard {
-  id: number; shape: Shape; warnUntil: number; activeUntil: number; dmg: number;
+  id: number; shape: Shape; warnFrom: number; warnUntil: number; activeUntil: number; dmg: number;
   tick?: number; slow?: number; hit: Set<number>; lastTick: Map<number, number>;
   byPlayer?: boolean; // 내 스킬 장판: 보스·졸개만 때림 (hit·lastTick 키는 그 id)
   stun?: number;      // 내 장판이 보스를 맞히면 이 초만큼 기절 (심판의 일격)
@@ -15,6 +16,7 @@ export interface Hazard {
   chase?: number;     // 원이 가장 가까운 산 사람 쪽으로 초당 이만큼 움직임 (회오리)
   ink?: number;       // 한 번 맞으면 이 초만큼 내 둘레만 보임 (먹물)
   ghost?: boolean;    // 다른 사람의 장판(멀티): 보이기만
+  fx?: Fx;            // 연출 이름: 터질 때 뿌리·기둥 등을 그림
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;

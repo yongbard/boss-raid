@@ -8,7 +8,7 @@ export const MUSHROOM = {
   phase2: 0.6, phase3: 0.25, // 체력 비율 구간
   p1: { count: 3, r: 90, jitter: 150, warn: 1.0, active: 4.0, tick: 0.5, dmg: HIT.small, busy: 1.5 },            // 포자 구름
   p2: { count: 7, r: 45, spacing: 80, delay: 0.12, warn: 0.7, active: 0.25, dmg: HIT.normal, busy: 1.8 },          // 뿌리 찌르기
-  p3: { count: 3, ring: 120, hp: 80, speed: 110, r: 22, dmg: HIT.small, busy: 1.0 },                             // 꼬마 버섯
+  p3: { count: 6, within: 250, r: 60, warn: 1.1, delay: 0.1, active: 0.2, dmg: HIT.normal, puddleR: 50, puddle: 3, tick: 0.5, puddleDmg: HIT.small, busy: 1.6 }, // 포자 비 (떨어진 자리에 독 장판)
   p4: { len: 650, w: 140, warn: 0.9, speed: 1100, active: 0.6, dmg: HIT.half, busy: 1.6 },                      // 몸통 박치기
   p5: { r: 220, warn: 0.8, active: 6.0, slow: 0.5, busy: 1.0 },                                           // 균사 그물
   p6: { count: 48, gapCount: 5, speed: 260, r: 10, dmg: HIT.small, life: 4, second: 0.8, busy: 1.2 },             // 포자 폭발

@@ -131,7 +131,7 @@ test('손님의 심판의 일격: 장판은 방장에게 ghost 로, 피해·기�
 test('즉사 장판은 방장 → 손님 통신을 거쳐도 즉사', () => {
   const f = follower(), me = f.players[1];
   const s: HostSnap = { t: f.t, fogUntil: 0, bosses: f.bosses, adds: [], bullets: [],
-    hazards: [{ id: 77, shape: { k: 'circle', x: me.x, y: me.y, r: 50 }, warnUntil: 0, activeUntil: 1, dmg: HIT.lethal }] };
+    hazards: [{ id: 77, shape: { k: 'circle', x: me.x, y: me.y, r: 50 }, warnFrom: 0, warnUntil: 0, activeUntil: 1, dmg: HIT.lethal }] };
   applySnap(f, wire(s));
   step(f, DT, [{ id: 1, mx: 0, my: 0 }], idle);
   expect(me.alive).toBe(false);

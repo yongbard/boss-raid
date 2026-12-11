@@ -66,22 +66,41 @@ test('패턴 2 뿌리: 원 7개가 보스 → 대상 직선 위 80 간격, 0.12�
   });
 });
 
-test('패턴 3 졸개: 3마리가 다가와 닿으면 피해, 공격에 죽음', () => {
+test('패턴 3 포자 비: 덩어리 6개가 사람 둘레 within 안, 하나씩 늦게, 떨어진 자리에 독 장판', () => {
   const w = world(), b = w.bosses[0], p = w.players[0];
   runPattern(w, b, 3);
-  expect(w.adds).toHaveLength(3);
-  const d0 = Math.hypot(w.adds[0].x - p.x, w.adds[0].y - p.y);
-  run(w, 0.5);
-  expect(Math.hypot(w.adds[0].x - p.x, w.adds[0].y - p.y)).toBeLessThan(d0);
-  w.adds[0].x = p.x; w.adds[0].y = p.y;
-  run(w, DT);
-  expect(p.hp).toBe(PLAYER.hp - M.p3.dmg);
-  w.adds = [w.adds[0]];
-  w.adds[0].x = p.x; w.adds[0].y = p.y - 200;
-  w.adds[0].speed = 0;
-  w.bosses[0].x = 0; w.bosses[0].y = -ARENA_R + 80; // 보스를 멀리 두어 졸개를 먼저 쏘게
-  run(w, 3, noThink, { cast: 'q' });
-  expect(w.adds).toHaveLength(0);
+  const drops = w.hazards.filter(h => h.fx === 'drop'), pools = w.hazards.filter(h => h.fx === 'puddle');
+  expect(drops).toHaveLength(M.p3.count);
+  expect(pools).toHaveLength(M.p3.count);
+  drops.forEach((h, i) => {
+    const s = h.shape as { x: number; y: number; r: number };
+    expect(s.r).toBe(M.p3.r);
+    expect(Math.hypot(s.x - p.x, s.y - p.y)).toBeLessThanOrEqual(M.p3.within + 1e-6);
+    expect(h.dmg).toBe(M.p3.dmg);
+    if (i > 0) expect(h.warnUntil - drops[i - 1].warnUntil).toBeCloseTo(M.p3.delay);
+    const q = pools[i], qs = q.shape as { x: number; y: number; r: number };
+    expect([qs.x, qs.y, qs.r]).toEqual([s.x, s.y, M.p3.puddleR]);
+    expect(q.warnUntil).toBeCloseTo(h.activeUntil);
+    expect([q.tick, q.dmg]).toEqual([M.p3.tick, M.p3.puddleDmg]);
+    expect(q.activeUntil - q.warnUntil).toBeCloseTo(M.p3.puddle);
+  });
+  expect(w.adds).toHaveLength(0); // 졸개 없음
+});
+
+test('패턴 3: 덩어리에 맞으면 보통, 독 장판 위에 서 있으면 작음씩', () => {
+  const w = world(), b = w.bosses[0], p = w.players[0];
+  runPattern(w, b, 3);
+  w.hazards = w.hazards.filter((_, i) => i === 0 || i === M.p3.count); // 첫 덩어리와 그 독 장판만
+  const s = w.hazards[0].shape as { x: number; y: number };
+  p.x = s.x; p.y = s.y;
+  run(w, M.p3.warn - DT);
+  const before = p.hp;
+  run(w, DT * 3);
+  expect(before - p.hp).toBeCloseTo(M.p3.dmg, 0); // 독 장판은 덩어리가 끝난 뒤라 같이 맞지 않음
+  p.invulnUntil = 0; p.dash = undefined; p.x = s.x; p.y = s.y;
+  const hp = p.hp;
+  run(w, M.p3.tick + DT * 2);
+  expect(p.hp).toBeLessThan(hp);
 });
 
 test('패턴 4 돌진: 예고 동안 그대로, 그 뒤 대상 쪽으로, 사각 안이면 피해, 투기장 안에서 멈춤', () => {

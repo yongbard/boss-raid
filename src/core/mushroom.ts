@@ -56,13 +56,19 @@ export function runPattern(w: World, b: Boss, n: number): number {
           { warn: M.p2.warn + M.p2.delay * i, active: M.p2.active, dmg: M.p2.dmg });
       }
       return M.p2.busy;
-    case 3:
+    case 3: { // 포자 비: 사람 둘레에 덩어리가 하나씩 떨어지고, 그 자리에 독 장판
+      const ps = alive(w), drops: { x: number; y: number }[] = [];
       for (let i = 0; i < M.p3.count; i++) {
-        const a = (i / M.p3.count) * Math.PI * 2;
-        w.adds.push({ id: w.nextId++, x: b.x + Math.cos(a) * M.p3.ring, y: b.y + Math.sin(a) * M.p3.ring,
-          r: M.p3.r, hp: M.p3.hp, speed: M.p3.speed, dmg: M.p3.dmg });
+        const p = ps[i % ps.length], a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * M.p3.within;
+        const c = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
+        clampToArena(c);
+        drops.push(c);
+        addHazard(w, { k: 'circle', ...c, r: M.p3.r }, { warn: M.p3.warn + M.p3.delay * i, active: M.p3.active, dmg: M.p3.dmg, fx: 'drop' });
       }
+      drops.forEach((c, i) => addHazard(w, { k: 'circle', ...c, r: M.p3.puddleR }, // 덩어리가 끝난 뒤 시작: 같은 순간 두 번 맞지 않게
+        { warn: M.p3.warn + M.p3.delay * i + M.p3.active, active: M.p3.puddle, dmg: M.p3.puddleDmg, tick: M.p3.tick, fx: 'puddle' }));
       return M.p3.busy;
+    }
     case 4: {
       addHazard(w, { k: 'rect', x: b.x, y: b.y, angle: aim, len: M.p4.len, w: M.p4.w },
         { warn: M.p4.warn, active: M.p4.active, dmg: M.p4.dmg });

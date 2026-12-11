@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Add, Aim, Boss, Bullet, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
+import type { Add, Aim, Boss, Bullet, Fx, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
@@ -28,11 +28,11 @@ export function createWorld(seed: number, playerCount: number, bossFactory: (w: 
 }
 
 export function addHazard(w: World, shape: Shape,
-  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number; byPlayer?: boolean; stun?: number }): Hazard {
+  o: { warn: number; active: number; dmg: number; tick?: number; slow?: number; byPlayer?: boolean; stun?: number; fx?: Fx }): Hazard {
   const warn = o.byPlayer ? o.warn : o.warn * w.mods.warn; // 난이도 예고 배율은 보스 장판만
   const h: Hazard = {
-    id: w.nextId++, shape, warnUntil: w.t + warn, activeUntil: w.t + warn + o.active, dmg: o.dmg, byPlayer: o.byPlayer,
-    tick: o.tick, slow: o.slow, stun: o.stun, hit: new Set(), lastTick: new Map(),
+    id: w.nextId++, shape, warnFrom: w.t, warnUntil: w.t + warn, activeUntil: w.t + warn + o.active, dmg: o.dmg, byPlayer: o.byPlayer,
+    tick: o.tick, slow: o.slow, stun: o.stun, fx: o.fx, hit: new Set(), lastTick: new Map(),
   };
   w.hazards.push(h);
   return h;

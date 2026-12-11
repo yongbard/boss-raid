@@ -67,13 +67,11 @@ export class Drawer {
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
     for (const a of w.adds) {
       if (a.trap !== undefined) { g.fillStyle(C.bubble, 0.35).fillCircle(a.x, a.y, a.r).lineStyle(3, C.bubble, 0.9).strokeCircle(a.x, a.y, a.r); continue; } // 물방울 감옥
-      // 꼬마 버섯, 또는 신기루 가짜: 진짜와 똑같이 (보스 그림, 진짜가 공격하면 같이, 체력 막대도 진짜 비율)
+      // 신기루 가짜: 진짜와 똑같이 (보스 그림, 진짜가 공격하면 같이, 체력 막대도 진짜 비율)
       const face = this.faceNear(w, a.x, a.y);
-      const m = this.puppet('a' + a.id, a.decoy ? this.boss : 'minion', w, a.x, a.y, a.decoy ? real?.nextPatternAt ?? 0 : 0, 0.6, face, face, true);
+      const m = this.puppet('a' + a.id, this.boss, w, a.x, a.y, real?.nextPatternAt ?? 0, 0.6, face, face, true);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(a.x, a.y, a.r * 2, a.r * 0.75);
-      else if (!a.decoy) g.fillStyle(C.add, 1).fillCircle(a.x, a.y, a.r);
       else g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
-      if (!a.decoy) continue;
       const barY = m ? a.y - m.frameHeight * m.originY - 10 : a.y - a.r - 18;
       g.fillStyle(0x000000, 0.6).fillRect(a.x - a.r, barY, a.r * 2, 8);
       g.fillStyle(0xd04a3a, 1).fillRect(a.x - a.r, barY, a.r * 2 * ratio, 8);

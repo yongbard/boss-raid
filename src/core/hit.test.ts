@@ -60,7 +60,7 @@ test('즉사 장판은 JSON 을 거쳐도 즉사 (멀티로 보낼 때)', () => 
 test('보스 패턴 피해는 등급표대로 (계획 6a 과제 1)', () => {
   const { small, normal, half, lethal } = HIT;
   expect([MUSHROOM.p1.dmg, MUSHROOM.p2.dmg, MUSHROOM.p3.dmg, MUSHROOM.p4.dmg, MUSHROOM.p6.dmg, MUSHROOM.p8.dmg])
-    .toEqual([small, normal, small, half, small, lethal]);
+    .toEqual([small, normal, normal, half, small, lethal]);
   expect([QUEEN.p1.dmg, QUEEN.p2.dmg, QUEEN.p3.dmg, QUEEN.p4.dmg, QUEEN.p7.dmg, QUEEN.p8.dmg])
     .toEqual([small, normal, half, small, small, lethal]);
   expect([DEEP.p1.dmg, DEEP.p2.dmg, DEEP.p3.dmg, DEEP.p4.dmg, DEEP.p5.dmg, DEEP.p6.dmg, DEEP.p7.dmg])

@@ -65,7 +65,7 @@ export class ArenaScene extends Phaser.Scene {
   preload() {
     const data = this.scene.settings.data as Data;
     const chars = charsOf(data), boss = bossIdOf(data);
-    loadArt(this, [...new Set(chars), boss, ...(boss === 'mushroom' ? ['minion'] : boss === 'queen' ? ['beetle'] : [])]);
+    loadArt(this, [...new Set(chars), boss, ...(boss === 'queen' ? ['beetle'] : [])]);
     // 탄 그림: 궁수 화살, 점성술사 별똥 (없으면 점으로). 바닥 그림 (없으면 단색 원)
     if (chars.includes('archer') && !this.textures.exists('arrow')) this.load.image('arrow', 'art/arrow.webp');
     if (chars.includes('astro') && !this.textures.exists('star')) this.load.image('star', 'art/star.webp');
