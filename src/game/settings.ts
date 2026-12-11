@@ -46,3 +46,14 @@ export function aimMode(): AimMode {
 export function setAimMode(m: AimMode): void {
   try { localStorage.setItem(AIM_KEY, m); } catch { /* 이번 판만 적용 안 됨 */ }
 }
+
+const VIBE_KEY = 'boss-raid-vibe';
+
+/** 진동(안드로이드, 큰 타격): 켜짐(기본) / 꺼짐 */
+export function vibeOn(): boolean {
+  try { return localStorage.getItem(VIBE_KEY) !== 'off'; } catch { return true; }
+}
+
+export function setVibeOn(on: boolean): void {
+  try { localStorage.setItem(VIBE_KEY, on ? 'on' : 'off'); } catch { /* 이번 판만 적용 안 됨 */ }
+}

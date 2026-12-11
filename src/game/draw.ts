@@ -13,13 +13,15 @@ import { HIT } from '../data/hit';
 import { BURST, THEME, drawFx, drawWall, fxArt, progress, wallArt } from './fx';
 import { Decals } from './decal';
 import { LETHAL_BLINK, TONE, toneOf } from './tone';
+import { HIT_FEEL, hitStyle } from './hitfeel';
+import { FONT } from './ui';
 
 const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
 const PEOPLE_SCALE = 1.2; // 사람 그림만 크게 (맞는 범위 PLAYER.r 는 그대로)
 const RING = { me: 0x50ff90, ally: 0x50a8ff }; // 발밑 고리
-type Show = 'slash' | 'fissure' | 'shock' | 'blast' | 'boom' | 'trail' | 'spark';
-const SHOW_LIFE: Record<Show, number> = { slash: 0.25, fissure: 0.5, shock: 0.45, blast: 0.35, boom: 0.35, trail: 0.25, spark: 0.4 };
+type Show = 'slash' | 'fissure' | 'shock' | 'blast' | 'boom' | 'trail' | 'spark' | 'hit';
+const SHOW_LIFE: Record<Show, number> = { slash: 0.25, fissure: 0.5, shock: 0.45, blast: 0.35, boom: 0.35, trail: 0.25, spark: 0.4, hit: 0.18 };
 const GOLD = 0xffc860, BLAST = 0xffa040, PALE = 0x9fd0ff;
 /** 장판 id 마다 같은 무작위 0 ~ 1 (화살비 줄기 자리) */
 const rnd = (id: number, j: number) => { const v = Math.sin(id * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -49,6 +51,12 @@ export class Drawer {
   private shown = new WeakSet<Hazard>(); // 이미 한 번 연출을 띄운 내 스킬 장판 (같이 하기 id 겹침 없이 객체로)
   private lastPos = new Map<number, { x: number; y: number; t: number }>(); // 사람마다 지난 프레임 자리 (빠른 움직임·순간이동)
   private marks: { s: Hazard['shape']; t0: number; crack: boolean; tint: number }[] = []; // 터진 자리: 번쩍임 0.15초, 금 자국 0.6초 (장판이 사라진 뒤에도)
+  // 타격감 (키 'b'/'a' + id): 지난 프레임 체력, 흰 번쩍임·밀림 시작, 히트스톱 끝
+  private lastHp = new Map<string, number>();
+  private flashAt = new Map<string, { t: number; dx: number; dy: number }>();
+  private stopUntil = new Map<string, number>();
+  private nums: { text: Phaser.GameObjects.Text; t0: number; x: number; y: number }[] = [];
+  private numNext = 0;
 
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
   constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
@@ -92,6 +100,7 @@ export class Drawer {
     this.bursts(w, me);
     this.drawMarks(w);
     this.drawShows(w);
+    this.drawNums(w);
     for (const p of this.puppets.values()) p.sprite.setVisible(false); // 이번에 그린 것만 보임 (땅속·쓰러진 보스)
 
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
@@ -100,6 +109,7 @@ export class Drawer {
       // 신기루 가짜: 진짜와 똑같이 (보스 그림, 진짜가 공격하면 같이, 체력 막대도 진짜 비율)
       const face = this.faceNear(w, a.x, a.y);
       const m = this.puppet('a' + a.id, this.boss, w, a.x, a.y, real?.nextPatternAt ?? 0, 0.6, face, face, true);
+      this.struck(w, me, 'a' + a.id, a.hp, a.x, a.y);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(a.x, a.y, a.r * 2, a.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(a.x, a.y, a.r).lineStyle(4, 0x3a2410, 1).strokeCircle(a.x, a.y, a.r);
       const barY = m ? a.y - m.frameHeight * m.originY - 10 : a.y - a.r - 18;
@@ -110,6 +120,7 @@ export class Drawer {
       if (hidden(w, b)) continue; // 땅속
       const face = b.charge ? { x: b.charge.vx, y: b.charge.vy } : this.faceNear(w, b.x, b.y); // 돌진 중이면 돌진 쪽
       const m = this.puppet('b' + b.id, this.boss, w, b.x, b.y, b.nextPatternAt, 0.6, face, face, true);
+      this.struck(w, me, 'b' + b.id, b.hp, b.x, b.y);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(b.x, b.y, b.r * 2, b.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
       const barY = m ? b.y - m.frameHeight * m.originY - 10 : b.y - b.r - 18;
@@ -177,6 +188,50 @@ export class Drawer {
     this.burstSeen = seen;
   }
 
+  /** 내가 보스·졸개(target)를 때림 (ArenaScene 이 내 dmg 사건에서 부름): 숫자, 큰 타격이면 히트스톱 + 불꽃.
+   *  대상이 없거나 땅속이면 false, 큰 타격이면 true (부른 쪽이 흔들림·진동) */
+  hit(w: World, target: number, dmg: number, tick: boolean): boolean {
+    const b = w.bosses.find(x => x.id === target), t = b ?? w.adds.find(x => x.id === target);
+    if (!t || (b && hidden(w, b))) return false;
+    const st = hitStyle(dmg, (b ?? w.bosses[0])?.maxHp ?? t.hp, tick), key = (b ? 'b' : 'a') + t.id;
+    if (this.nums.length < HIT_FEEL.maxNums)
+      this.nums.push({ text: this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(6), t0: 0, x: 0, y: 0 });
+    const n = this.nums[this.numNext++ % this.nums.length]; // 다 쓰면 가장 오래된 것을 다시
+    const sp = this.puppets.get(key)?.sprite, h = sp?.visible ? sp.displayHeight * sp.originY : t.r * 1.4; // 그림 키 (없으면 원)
+    const jx = (Math.random() - 0.5) * t.r, y = t.y - h * 0.75; // 몸 위쪽 (머리 위는 보스가 화면 위에 있을 때 위 막대에 가림)
+    n.text.setText(String(Math.round(dmg))).setFontSize(st.size).setColor('#' + st.color.toString(16).padStart(6, '0')).setVisible(true);
+    Object.assign(n, { t0: w.t, x: t.x + jx, y });
+    if (!st.big) return false;
+    this.stopUntil.set(key, w.t + HIT_FEEL.stop);
+    this.shows.push({ kind: 'hit', x: t.x + jx * 0.5, y: t.y - h * 0.45, a: Math.random() * Math.PI, len: 0, w: 0, t0: w.t });
+    return true;
+  }
+
+  /** 체력이 줄었으면 흰 번쩍임 + 나(meId, 구경이면 위쪽)의 반대쪽으로 밀렸다 돌아옴 (누가 때렸든). puppet 다음에 부름 */
+  private struck(w: World, meId: number, key: string, hp: number, x: number, y: number) {
+    const last = this.lastHp.get(key), pp = this.puppets.get(key);
+    this.lastHp.set(key, hp);
+    if (last !== undefined && hp < last) {
+      const me = w.players[meId], d = me ? Math.hypot(x - me.x, y - me.y) || 1 : 1;
+      this.flashAt.set(key, { t: w.t, dx: me ? (x - me.x) / d : 0, dy: me ? (y - me.y) / d : -1 });
+    }
+    const f = this.flashAt.get(key);
+    if (!pp || !f) return;
+    const age = w.t - f.t;
+    if (age < HIT_FEEL.flash) pp.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else pp.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
+    if (age < HIT_FEEL.knockBack) { const k = HIT_FEEL.knock * (1 - age / HIT_FEEL.knockBack); pp.sprite.setPosition(x + f.dx * k, y + f.dy * k); }
+  }
+
+  /** 피해 숫자: 떠오르며 사라짐 */
+  private drawNums(w: World) {
+    for (const n of this.nums) {
+      const a = (w.t - n.t0) / HIT_FEEL.numLife;
+      if (a >= 1 || a < 0) { n.text.setVisible(false); continue; }
+      n.text.setPosition(n.x, n.y - 40 * a).setAlpha(a < 0.6 ? 1 : 1 - (a - 0.6) / 0.4).setScale(a < 0.1 ? 1.4 - 4 * a : 1);
+    }
+  }
+
   /** 맞았을 때 잠깐 빨갛게 (ArenaScene 이 내 hit 사건에서 부름) */
   hurt(id: number, until: number) { this.hurtUntil.set(id, until); }
 
@@ -208,8 +263,8 @@ export class Drawer {
     updateLook(p.look, w.t, x, y, act, hold, cast, alive);
     const { anim, frame } = pick(p.look, w.t, m.anims, CYCLE);
     const v = (anim === 'attack' || anim === 'cast') && aim ? aim : face;
-    p.sprite.setTexture(`${name}_${anim}`, dir8(v.x, v.y) * m.anims[anim].frames + frame)
-      .setPosition(x, y).setDepth(4 + y / 10000).setTint(alive ? 0xffffff : 0x555555).setVisible(true); // 아래쪽이 앞
+    if (w.t >= (this.stopUntil.get(key) ?? 0)) p.sprite.setTexture(`${name}_${anim}`, dir8(v.x, v.y) * m.anims[anim].frames + frame); // 히트스톱 중에는 그 장면에 멈춤
+    p.sprite.setPosition(x, y).setDepth(4 + y / 10000).setTint(alive ? 0xffffff : 0x555555).setVisible(true); // 아래쪽이 앞
     if (key[0] === 'p') p.sprite.setScale(PEOPLE_SCALE);
     return m;
   }
@@ -420,6 +475,11 @@ export class Drawer {
         case 'spark': { // 순간이동 별가루
           const z = 60 * (0.6 + 0.6 * k);
           D.img('fx_spark', o.x, o.y - PLAYER.r, z, z, { rot: k * 2, tint: PALE, alpha: 1 - k, add: true, depth: 5 });
+          break;
+        }
+        case 'hit': { // 내 타격: 맞은 자리 불꽃
+          const z = 90 * (0.5 + 0.7 * k);
+          D.img('fx_spark', o.x, o.y, z, z, { rot: o.a, tint: 0xfff0b0, alpha: 1 - k, add: true, depth: 5 });
           break;
         }
       }

@@ -16,7 +16,7 @@ export const CHARS: Record<CharId, CharDef> = {
   guard: {
     id: 'guard', name: '강철 수문장', main: 'str',
     base: { str: 24, int: 10, agi: 12 }, growth: { str: 2.2, int: 1.0, agi: 1.2 },
-    q: { name: '방패 강타', kind: 'wave', base: [40, 60, 80, 100, 120], coef: 1.0, len: 130, w: 160, cd: 0.7, mana: 8 },
+    q: { name: '방패 강타', kind: 'wave', base: [96, 144, 192, 240, 288], coef: 2.4, len: 130, w: 160, cd: 2.0, mana: 12 },
     w: { name: '방패 돌진', kind: 'dash', base: [70, 90, 110, 130, 150], coef: 1.0, dist: 220, speed: 900, stun: 0.5, cd: 8, mana: 20 },
     e: { name: '대지 가르기', kind: 'wave', base: [150, 200, 250, 300, 350], coef: 2.5, len: 600, w: 90, cd: 9, mana: 35 },
     r: { name: '심판의 일격', kind: 'leap', base: [400, 650, 900], coef: 4, range: 450, r: 180, stun: 1.5, speed: 1200, cd: 45, mana: 80 },
@@ -25,7 +25,7 @@ export const CHARS: Record<CharId, CharDef> = {
   astro: {
     id: 'astro', name: '별빛 점성술사', main: 'int',
     base: { str: 12, int: 18, agi: 10 }, growth: { str: 1.4, int: 3.6, agi: 1.0 },
-    q: { name: '별똥 화살', kind: 'shot', base: [15, 25, 35, 45, 55], coef: 2.4, cd: 0.5, mana: 8, range: 650, speed: 600, pierce: false },
+    q: { name: '별똥 화살', kind: 'shot', base: [36, 60, 84, 108, 132], coef: 5.76, cd: 1.5, mana: 12, range: 450, speed: 600, pierce: false },
     w: { name: '성좌', kind: 'zone', shape: 'tri', size: 130, base: [20, 30, 40, 50, 60], coef: 0.6, time: 3, tick: 0.5, range: 650, cd: 9, mana: 40 },
     e: { name: '별걸음', kind: 'blink', dist: 220, time: 0.5, cd: 8, mana: 25 },
     r: { name: '유성우', kind: 'meteors', count: 10, over: 2.5, spread: 220, r: 90, base: [80, 120, 160], coef: 2.0, range: 650, cd: 60, mana: 100 },
@@ -34,7 +34,7 @@ export const CHARS: Record<CharId, CharDef> = {
   archer: {
     id: 'archer', name: '바람 궁수', main: 'agi',
     base: { str: 14, int: 12, agi: 18 }, growth: { str: 1.6, int: 1.4, agi: 2.8 },
-    q: { name: '관통 화살', kind: 'shot', base: [25, 35, 45, 55, 65], coef: 1.5, cd: 0.45, mana: 7, range: 700, speed: 900, pierce: true },
+    q: { name: '관통 화살', kind: 'shot', base: [60, 84, 108, 132, 156], coef: 3.6, cd: 1.4, mana: 11, range: 500, speed: 900, pierce: true },
     w: { name: '폭발 화살', kind: 'zone', shape: 'circle', size: 110, base: [120, 160, 200, 240, 280], coef: 2.0, time: 0.15, range: 650, cd: 7, mana: 30 },
     e: { name: '뒤로 뛰며 쏘기', kind: 'backshot', dist: 200, speed: 1000, arrows: 3, spread: 0.25, range: 700, base: [30, 45, 60, 75, 90], coef: 1.0, cd: 7, mana: 30 },
     r: { name: '폭풍 화살비', kind: 'zone', shape: 'circle', size: 200, base: [25, 35, 45], coef: 0.5, time: 3, tick: 0.25, range: 700, cd: 50, mana: 90 },

@@ -63,7 +63,7 @@ export type GameEvent =
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
   | { type: 'item'; playerId: number; item: ItemId }
-  | { type: 'dmg'; target: number; dmg: number; stun?: number } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄)
+  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
   | { type: 'win' }
   | { type: 'lose' };
 
