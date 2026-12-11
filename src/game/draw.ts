@@ -10,7 +10,9 @@ import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
 import { PLAYER } from '../data/player';
 import { HIT } from '../data/hit';
-import { BURST, LETHAL, THEME, drawFx, drawWall, progress } from './fx';
+import { BURST, THEME, drawFx, drawWall, progress } from './fx';
+import { Decals } from './decal';
+import { LETHAL_BLINK, TONE, toneOf } from './tone';
 
 const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
@@ -35,6 +37,8 @@ export class Drawer {
   private theme: number;
   private burst: Phaser.GameObjects.Particles.ParticleEmitter;
   private burstSeen = new Set<number>(); // 이미 터짐 입자를 낸 장판 id (지금 있는 것만)
+  private decals: Decals;
+  private marks: { s: Hazard['shape']; t0: number; crack: boolean; tint: number }[] = []; // 터진 자리: 번쩍임 0.15초, 금 자국 0.6초 (장판이 사라진 뒤에도)
 
   /** chars = 사람 번호마다 캐릭터 (그림 이름) */
   constructor(private scene: Phaser.Scene, private boss: BossId, private chars: CharId[]) {
@@ -60,7 +64,8 @@ export class Drawer {
     this.dust = scene.add.particles(0, 0, 'dust', { lifespan: 400, speed: { min: 10, max: 35 }, scale: { start: 0.9, end: 0.2 }, alpha: { start: 0.45, end: 0 }, emitting: false }).setDepth(3);
     this.burst = scene.add.particles(0, 0, 'dust', { lifespan: 500, speed: { min: 80, max: 220 }, scale: { start: 1.6, end: 0.3 }, alpha: { start: 0.8, end: 0 }, tint: this.theme, emitting: false }).setDepth(6);
     this.g = scene.add.graphics();
-    this.top = scene.add.graphics().setDepth(6); // 장판 테두리: 키 큰 그림이 뒤쪽 장판을 가리지 않게 그림 위에
+    this.top = scene.add.graphics().setDepth(3.9); // 보스 연출·그림 없을 때 테두리: 장판 위, 사람 아래 (모바일 게임처럼 사람이 언제나 위)
+    this.decals = new Decals(scene);
     this.fog = scene.add.graphics().setDepth(50); // 모래 폭풍·먹물: 탄·장판 위, 화면 버튼 아래
     for (let i = 0; i < POOL; i++) this.bullets.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
     for (let i = 0; i < SHOT_POOL; i++) this.shots.push(scene.add.image(0, 0, 'bullet').setVisible(false).setDepth(5));
@@ -68,8 +73,13 @@ export class Drawer {
 
   draw(w: World, me: number) {
     const g = this.g.clear(), top = this.top.clear();
-    for (const h of w.hazards) { this.hazard(g, w, h); this.hazard(top, w, h, true); }
+    this.decals.begin();
+    for (const h of w.hazards) {
+      if (this.decal(g, w, h)) { if (h.fx) drawFx(top, w, h); continue; }
+      this.hazard(g, w, h); this.hazard(top, w, h, true); // 그림을 못 받았으면 도형
+    }
     this.bursts(w, me);
+    this.drawMarks(w);
     for (const p of this.puppets.values()) p.sprite.setVisible(false); // 이번에 그린 것만 보임 (땅속·쓰러진 보스)
 
     const real = w.bosses[0], ratio = real ? real.hp / real.maxHp : 1;
@@ -129,6 +139,7 @@ export class Drawer {
       else img.setScale(b.r / 14);
     }
     for (; i < POOL; i++) this.bullets[i].setVisible(false);
+    this.decals.end();
 
     const f = this.fog.clear(), m = w.players[me];
     // 모래 폭풍·먹물: 내 둘레 sight 밖을 덮는 아주 두꺼운 테두리 (둘 다면 먹물)
@@ -144,6 +155,7 @@ export class Drawer {
       seen.add(h.id);
       if (this.burstSeen.has(h.id)) continue;
       const s = h.shape;
+      if (!h.tick && (s.k === 'circle' || s.k === 'rect')) this.marks.push({ s, t0: h.warnUntil, crack: h.dmg >= HIT.normal, tint: TONE[toneOf(h, this.water)] });
       const at = s.k === 'circle' ? { x: s.x, y: s.y, r: s.r } : s.k === 'rect' ? { x: s.x + Math.cos(s.angle) * s.len / 2, y: s.y + Math.sin(s.angle) * s.len / 2, r: s.len / 2 } : undefined;
       if (!at) continue;
       if (h.fx && h.fx !== 'puddle') this.burst.emitParticleAt(at.x, at.y, 14);
@@ -192,8 +204,7 @@ export class Drawer {
   private hazard(g: Phaser.GameObjects.Graphics, w: World, h: Hazard, outline = false) {
     const active = isActive(w, h);
     if (!active && h.fx === 'puddle') return; // 포자 비 독 장판: 덩어리 예고와 겹침
-    const lethal = h.dmg >= HIT.lethal, blink = Math.floor(w.t / 0.15) % 2 === 0;
-    const color = lethal ? (blink ? LETHAL : 0x901010) : h.byPlayer ? C.mine : h.ink ? C.ink : h.pull ? (this.water ? C.water : C.sand) : h.chase ? C.wind : h.slow ? C.slow : this.theme;
+    const color = this.color(w, h);
     const p = progress(w, h), fill = active ? 0.45 : 0.12, s = h.shape;
     const edge = (f: () => void) => { g.lineStyle(6, 0x000000, 0.35); f(); g.lineStyle(2, color, 0.9); f(); }; // 어두운 테두리 밑에 색 테두리: 어느 바닥 그림에서도 보이게
     if (s.k === 'circle') {
@@ -231,5 +242,65 @@ export class Drawer {
       }
     }
     if (outline && h.fx) drawFx(g, w, h);
+  }
+
+  private color(w: World, h: Hazard) {
+    const tone = toneOf(h, this.water);
+    return tone === 'lethal' && Math.floor(w.t / 0.15) % 2 === 0 ? LETHAL_BLINK : TONE[tone];
+  }
+
+  /** 장판을 그림으로. 그림이 없으면 false (도형으로). 원: 바탕 + 가운데서 커지는 차오름, 사각형: 테두리 일정한 바탕 + 앞으로 흐르는 화살 + 시작점부터 차오름.
+   *  다 차기 0.3초 전부터 테두리가 빠르게 깜빡임, 계속 장판은 도는 룬, 즉사는 해골, 안전 원은 숨 쉬는 초록 */
+  private decal(g: Phaser.GameObjects.Graphics, w: World, h: Hazard): boolean {
+    const s = h.shape, D = this.decals, active = isActive(w, h);
+    if (s.k === 'tri') return false;
+    if (!active && h.fx === 'puddle') return true; // 포자 비 독 장판: 덩어리 예고와 겹침
+    const color = this.color(w, h), p = progress(w, h), lethal = h.dmg >= HIT.lethal;
+    const soon = !active && h.warnUntil - w.t < 0.3 ? (Math.floor(w.t / 0.06) % 2 ? 1 : 0.5) : 1;
+    if (s.k === 'safe') {
+      if (!this.scene.textures.exists('fx_tele_circle')) return false;
+      g.fillStyle(0x500000, active ? 0.55 : 0.12 + 0.3 * p).fillCircle(0, 0, ARENA_R); // 원 밖은 모두 위험
+      for (const c of s.circles) {
+        const d = c.r * 2 * (1 + 0.04 * Math.sin(w.t * 5));
+        D.img('fx_tele_circle', c.x, c.y, d, d, { tint: TONE.safe, depth: 2.5 });
+        D.img('fx_tele_fill', c.x, c.y, d, d, { tint: TONE.safe, alpha: 0.35, depth: 2.5 });
+      }
+      return true;
+    }
+    if (s.k === 'circle') {
+      const d = s.r * 2;
+      if (!D.img('fx_tele_circle', s.x, s.y, d, d, { tint: color, alpha: (active ? 1 : 0.85) * soon })) return false;
+      if (!active) D.img('fx_tele_fill', s.x, s.y, d * p, d * p, { tint: color, alpha: 0.5 });
+      else if (h.tick) D.img('fx_rune', s.x, s.y, d * 0.9, d * 0.9, { rot: w.t * 0.8, tint: color, alpha: 0.7 });
+      else D.img('fx_tele_fill', s.x, s.y, d, d, { tint: color, alpha: 0.45 });
+      if (lethal) D.img('fx_skull', s.x, s.y, Math.min(d * 0.35, 110), Math.min(d * 0.35, 110), { alpha: 0.9, depth: 2.1 });
+      return true;
+    }
+    const scroll = w.t * 120;
+    if (!D.slice('fx_tele_rect', s.x, s.y, s.len, s.w, { rot: s.angle, tint: color, alpha: (active ? 1 : 0.9) * soon })) return false;
+    D.tile('fx_arrows', s.x, s.y, s.len, s.w, scroll, { rot: s.angle, tint: color, alpha: 0.8 });
+    D.slice('fx_tele_rect', s.x, s.y, s.len * (active ? 1 : p), s.w, { rot: s.angle, tint: color, alpha: active ? 0.55 : 0.4 });
+    if (lethal) {
+      const k = Math.min(s.w * 0.7, 90);
+      D.img('fx_skull', s.x + Math.cos(s.angle) * s.len / 2, s.y + Math.sin(s.angle) * s.len / 2, k, k, { alpha: 0.9, depth: 2.1 });
+    }
+    return true;
+  }
+
+  /** 터진 자리: 0.15초 밝은 번쩍임, 피해가 보통 이상이면 빛나는 금 자국 0.6초 */
+  private drawMarks(w: World) {
+    const D = this.decals;
+    this.marks = this.marks.filter(m => w.t - m.t0 < 0.6);
+    for (const m of this.marks) {
+      const k = w.t - m.t0, s = m.s;
+      if (k < 0) continue;
+      if (s.k === 'circle') {
+        if (k < 0.15) D.img('fx_tele_fill', s.x, s.y, s.r * 2, s.r * 2, { alpha: 0.8 * (1 - k / 0.15), add: true, depth: 2.2 });
+        if (m.crack) D.img('fx_crack', s.x, s.y, s.r * 1.8, s.r * 1.8, { tint: m.tint, alpha: 0.8 * (1 - k / 0.6), add: true, depth: 1.9 });
+      } else if (s.k === 'rect') {
+        if (k < 0.15) D.slice('fx_tele_rect', s.x, s.y, s.len, s.w, { rot: s.angle, alpha: 0.8 * (1 - k / 0.15), add: true, depth: 2.2 });
+        if (m.crack) D.img('fx_crack', s.x + Math.cos(s.angle) * s.len / 2, s.y + Math.sin(s.angle) * s.len / 2, s.len, s.w * 1.4, { rot: s.angle, tint: m.tint, alpha: 0.8 * (1 - k / 0.6), add: true, depth: 1.9 });
+      }
+    }
   }
 }

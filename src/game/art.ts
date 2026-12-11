@@ -1,5 +1,6 @@
 // 그림 불러오기: src/public/art/{이름}.json + {이름}_{동작}.webp (src/tools/dirs.py 가 만듦). 없거나 실패하면 그림 없음 → 도형으로 그림
 import Phaser from 'phaser';
+import { FX_ART } from './tone';
 import { dir8 } from './look';
 import { label } from './ui';
 
@@ -23,6 +24,11 @@ export function loadArt(scene: Phaser.Scene, names: string[]): void {
 }
 
 export const itemKey = (id: string) => 'item_' + id;
+
+/** 효과 그림 (art/fx/{이름}.svg, 흰색이라 setTint 로 색). 이미 있는 것은 건너뜀, 못 받으면 도형으로 그림 */
+export function loadFx(scene: Phaser.Scene): void {
+  for (const n of FX_ART) if (!scene.textures.exists('fx_' + n)) scene.load.image('fx_' + n, `art/fx/${n}.svg`);
+}
 
 /** 아이템 그림 (art/items/{id}.svg, 96px). 이미 있는 것은 건너뜀, 못 받으면 그림 없음 → 첫 글자.
  *  load.svg 가 아니라 load.image: load.svg 는 SVG 아닌 응답(개발 서버의 index.html)에 예외를 내 장면이 멈춤 */

@@ -10,7 +10,7 @@ import { loseStage, playerSpec, stageSeed, winDead, winStage, worldMods } from '
 import { applyPeer, applySnap, hostSnap, peerState, smoothRemotes, type Dmg } from '../core/sync';
 import { Controls, type SkillView } from './input';
 import { Drawer } from './draw';
-import { loadArt, loadItems, portrait } from './art';
+import { loadArt, loadFx, loadItems, portrait } from './art';
 import { Perf } from './perf';
 import { PauseMenu } from './pause';
 import { bar, button, COLOR, label, panel } from './ui';
@@ -68,6 +68,7 @@ export class ArenaScene extends Phaser.Scene {
     const chars = charsOf(data), boss = bossIdOf(data);
     loadArt(this, [...new Set(chars), boss, ...(boss === 'queen' ? ['beetle'] : [])]);
     loadItems(this, Object.keys(SHOP)); // 아이템 칸 그림
+    loadFx(this); // 장판·효과 그림
     // 탄 그림: 궁수 화살, 점성술사 별똥 (없으면 점으로). 바닥 그림 (없으면 단색 원)
     if (chars.includes('archer') && !this.textures.exists('arrow')) this.load.image('arrow', 'art/arrow.webp');
     if (chars.includes('astro') && !this.textures.exists('star')) this.load.image('star', 'art/star.webp');
