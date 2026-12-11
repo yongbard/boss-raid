@@ -16,8 +16,10 @@ import { LETHAL_BLINK, TONE, toneOf } from './tone';
 
 const POOL = 400, SHOT_POOL = 80;
 const CYCLE = 0.6; // 공격 동작 한 번(초)
+const PEOPLE_SCALE = 1.2; // 사람 그림만 크게 (맞는 범위 PLAYER.r 는 그대로)
+const RING = { me: 0x50ff90, ally: 0x50a8ff }; // 발밑 고리
 const BG = 0x0d1a12; // 게임 바탕색 (src/main.ts backgroundColor)
-type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look };
+type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look; glow?: Phaser.Filters.Glow };
 const C = {
   arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0x9a5a1a, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
@@ -109,10 +111,10 @@ export class Drawer {
       const buffed = w.t < p.shieldUntil; // 보호막 물약·별걸음
       const m = this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r);
       const pp = this.puppets.get('p' + p.id);
-      if (m && pp) this.move(pp, p.id, w.t, p.x, gy, p.dirX, p.alive);
-      if (m) { // 발밑 그림자 (내 캐릭터는 흰 테두리)
+      if (m && pp) { this.move(pp, p.id, w.t, p.x, gy, p.dirX, p.alive); this.glow(pp, p.id === me, p.alive); }
+      if (m) { // 발밑 그림자 + 빛나는 고리 (나 초록, 같은 편 파랑, 무적 중 옅게)
         g.fillStyle(0x000000, 0.32).fillEllipse(p.x, gy - 3, PLAYER.r * 2.4, PLAYER.r * 0.9);
-        if (p.id === me) g.lineStyle(2, 0xffffff, w.t < p.invulnUntil ? 0.25 : 0.55).strokeEllipse(p.x, gy - 3, PLAYER.r * 2.6, PLAYER.r * 1.0);
+        if (p.alive) this.decals.img('fx_ring', p.x, gy - 3, PLAYER.r * 4.4, PLAYER.r * 1.9, { tint: p.id === me ? RING.me : RING.ally, alpha: w.t < p.invulnUntil ? 0.4 : 0.95, depth: 3 });
         if (p.alive && buffed) g.lineStyle(4, 0xffd34a, 1).strokeEllipse(p.x, gy - 3, PLAYER.r * 3.2, PLAYER.r * 1.3);
         continue;
       }
@@ -197,6 +199,7 @@ export class Drawer {
     const v = (anim === 'attack' || anim === 'cast') && aim ? aim : face;
     p.sprite.setTexture(`${name}_${anim}`, dir8(v.x, v.y) * m.anims[anim].frames + frame)
       .setPosition(x, y).setDepth(4 + y / 10000).setTint(alive ? 0xffffff : 0x555555).setVisible(true); // 아래쪽이 앞
+    if (key[0] === 'p') p.sprite.setScale(PEOPLE_SCALE);
     return m;
   }
 
@@ -302,5 +305,15 @@ export class Drawer {
         if (m.crack) D.img('fx_crack', s.x + Math.cos(s.angle) * s.len / 2, s.y + Math.sin(s.angle) * s.len / 2, s.len, s.w * 1.4, { rot: s.angle, tint: m.tint, alpha: 0.8 * (1 - k / 0.6), add: true, depth: 1.9 });
       }
     }
+  }
+
+  /** 사람 테두리 빛 (나는 밝게, 같은 편은 약하게, 죽으면 끔) */
+  private glow(pp: Puppet, me: boolean, alive: boolean) {
+    if (!pp.glow) {
+      pp.sprite.enableFilters();
+      pp.glow = pp.sprite.filters!.internal.addGlow(0xffffff, 0, 0, 1, false, 0.1, 6);
+      pp.glow.setPaddingOverride(null);
+    }
+    pp.glow.outerStrength = alive ? (me ? 2 : 1) : 0;
   }
 }
