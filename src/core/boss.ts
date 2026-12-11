@@ -1,6 +1,8 @@
 // 보스 공통: 패턴 고르기·쉬는 시간, 안전 원 고르기
 import type { Boss, World } from './types';
 import { ARENA_R } from '../data/arena';
+import { GROGGY } from '../data/groggy';
+import { hidden } from './aim';
 
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
@@ -81,4 +83,46 @@ export function safeSpots(w: World, o: SafeOpts): { x: number; y: number; r: num
     if (covered && cs.every((c, i) => cs.every((o, j) => j <= i || Math.hypot(c.x - o.x, c.y - o.y) >= apart))) return cs;
   }
   return last;
+}
+
+export const groggy = (w: World, b: Boss) => b.groggyUntil !== undefined && w.t < b.groggyUntil;
+
+function startGroggy(w: World, b: Boss) {
+  b.groggyUntil = w.t + GROGGY.time;
+  b.stunUntil = Math.max(b.stunUntil ?? 0, b.groggyUntil);
+  b.charge = undefined;
+  b.gauge = 0;
+  b.groggyWait = false;
+}
+
+/** 준 피해로 게이지를 채우고, 가득 차면 그로기 (공략 중·땅속이면 기다림). 그로기 중에는 안 참 */
+export function addGauge(w: World, b: Boss, dmg: number, stun?: number) {
+  if (groggy(w, b) || b.groggyWait) return;
+  b.gauge = (b.gauge ?? 0) + (dmg / b.maxHp) * GROGGY.perHp * (stun ? GROGGY.stunMul : 1);
+  if (b.gauge < GROGGY.full) return;
+  if (b.mech || hidden(w, b)) b.groggyWait = true;
+  else startGroggy(w, b);
+}
+
+/** 방장 폰만, 매 step: 공략이 끝났으면 성공 판정(+mechBonus), 기다리던 그로기 시작 */
+export function bossTick(w: World, b: Boss) {
+  const m = b.mech;
+  if (m && w.t >= m.until) {
+    b.mech = undefined;
+    if (m.alive.every(id => w.players[id]?.alive) && !groggy(w, b) && !b.groggyWait) {
+      b.gauge = (b.gauge ?? 0) + GROGGY.mechBonus;
+      if (b.gauge >= GROGGY.full) b.groggyWait = true;
+    }
+  }
+  if (b.groggyWait && !b.mech && !hidden(w, b)) startGroggy(w, b);
+}
+
+/** 공략 패턴 n 을 돌리고, 새로 생긴 장판·탄에 mech 표시, 끝나는 시각·산 사람을 기록. 묶이는 시간(초)을 돌려준다 */
+export function runMech(w: World, b: Boss, n: number, run: (w: World, b: Boss, n: number) => number): number {
+  const h0 = w.hazards.length, b0 = w.bullets.length;
+  const busy = run(w, b, n);
+  for (const h of w.hazards.slice(h0)) h.mech = true;
+  for (const x of w.bullets.slice(b0)) x.mech = true;
+  b.mech = { n, t0: w.t, until: w.t + busy * w.mods.warn, alive: alive(w).map(p => p.id) };
+  return busy;
 }

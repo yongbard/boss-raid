@@ -20,6 +20,8 @@ export interface Hazard {
   fx?: Fx;            // 연출 이름: 터질 때 뿌리·기둥 등을 그림
   stalk?: { v: number; until: number }; // until 까지 가장 가까운 산 사람 쪽으로 초당 v 만큼 (원만, 매장). 그 뒤 굳음
   carry?: number;     // 보스 id: 이 장판이 터지는 순간 그 보스가 가운데로 옮김 (매장 마지막 솟음)
+  mech?: true;        // 공략 패턴의 조각 (완벽 판정)
+  spin?: { a0: number; v: number; t0: number; flip: number }; // 도는 사각형(회전 촉수): 각도 = a0 + v × 지난 시각, flip 뒤 반대로 (spinAngle)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
@@ -32,6 +34,8 @@ export interface Player {
   inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
   cleanUntil: number;                        // 정화 물약: 이때까지 느림·끌림 안 받음
   remote?: { x: number; y: number };         // 다른 폰이 계산하는 사람(멀티 인형): 받은 위치 = 따라갈 목표. 이 폰에서는 안 맞고 회복·죽음 판정 없음
+  mechHit?: boolean;                         // 이번 공략 패턴 조각에 닿음
+  perfect?: number;                          // 이번 보스전에서 맞지 않고 깬 공략 수 (이기면 장비 더)
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -40,9 +44,14 @@ export interface Boss {
   hiddenUntil?: number; // 이때까지 땅속: 안 보이고 표적·피해·생각 없음
   move?: { x: number; y: number; at: number }; // at 에 그 자리로 순간 이동
   readyAt?: Record<number, number>; // 패턴 → 다시 쓸 수 있는 시각 (쿨)
-  finaleDone?: boolean; // 3구간 들어가며 즉사 패턴을 한 번 썼음
+  finaleDone?: boolean; // 3구간 들어가며 공략 2 를 한 번 썼음
+  mech1Done?: boolean;  // 2구간 들어가며 공략 1 을 한 번 썼음
+  mech?: { n: number; t0: number; until: number; alive: number[] }; // 진행 중인 공략 패턴: 끝나는 시각, 시작 때 산 사람
+  gauge?: number;       // 그로기 게이지 (안 보임)
+  groggyUntil?: number; // 이때까지 그로기 (기절 + 받는 피해 배율)
+  groggyWait?: boolean; // 가득 찼지만 공략 중·땅속이라 기다림
 }
-export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water' } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
+export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water'; mech?: true } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
 export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
 export interface World {
@@ -53,6 +62,7 @@ export interface World {
   mods: Mods;
   fogUntil: number; // 모래 폭풍: 이때까지 내 둘레 밖이 어두움 (보기만)
   follower?: boolean; // 방장 아닌 폰(멀티): 보스를 지우거나 승패를 정하지 않음 (방장이 알려 줌)
+  mechSeen?: number;  // 지금 세고 있는 공략의 t0 (완벽 판정, 폰마다)
 }
 // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. cast = 이번 조각에 누른 스킬(Q 포함, 한 번 = 한 번), aim = 겨눈 곳(내 자리 기준 상대 좌표, 없으면 자동), item = 이번 조각에 쓸 칸 0 ~ 3
 export type Aim = { x: number; y: number };

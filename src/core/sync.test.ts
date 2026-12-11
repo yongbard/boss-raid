@@ -114,7 +114,7 @@ test('시계: 조금 차이는 그대로, 많이 차이 나면 방장 시각으�
 test('손님의 심판의 일격: 장판은 방장에게 ghost 로, 피해·기절은 dmg 사건으로 방장 보스에', () => {
   const g = createWorld(1, 2, dummy(), { specs: [DEFAULT_SPEC, { ...DEFAULT_SPEC, r: { kind: 'leap', dmg: 300, cd: 45, mana: 0, range: 450, r: 180, stun: 1.5, speed: 1200 } }] });
   g.follower = true;
-  const h = createWorld(1, 2, dummy()), b = h.bosses[0], me = g.players[1];
+  const h = createWorld(1, 2, dummy(100000)), b = h.bosses[0], me = g.players[1];
   me.x = g.bosses[0].x; me.y = g.bosses[0].y + 300;
   const sent = new WeakSet<object>(), zones: unknown[] = [], dmg: Dmg[] = [];
   for (let i = 0; i < 24; i++) { // 실제처럼 4조각(15Hz)마다 보냄: 0.1초 장판도 한 번은 실림
@@ -125,7 +125,7 @@ test('손님의 심판의 일격: 장판은 방장에게 ghost 로, 피해·기�
   expect(zones.some(z => (z as { stun?: number }).stun === 1.5)).toBe(true);
   const st = peerState(g, 1, sent, dmg);
   applyPeer(h, 1, wire(st), true);
-  expect(b.hp).toBe(700);
+  expect(b.hp).toBe(99700); // 보스 체력이 크면 그로기(게이지)가 기절을 덮지 않음
   expect(b.stunUntil).toBeCloseTo(h.t + 1.5);
 });
 

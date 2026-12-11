@@ -7,6 +7,8 @@ import { DEFAULT_SPEC, PLAYER } from '../data/player';
 import { HARD_MODS } from '../data/difficulty';
 import { armorFactor } from './stats';
 import { aimAt, hidden, targets } from './aim';
+import { addGauge, bossTick, groggy } from './boss';
+import { GROGGY } from '../data/groggy';
 
 export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[],
   opts: { specs?: PlayerSpec[]; items?: Slot[][]; mods?: Mods } = {}): World {
@@ -88,7 +90,8 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
  *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄). tick = 계속 장판의 한 번 (그리는 쪽이 타격감을 작게) */
 export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean) {
   const isBoss = w.bosses.includes(t as Boss);
-  if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg;
+  if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg * (isBoss && groggy(w, t as Boss) ? GROGGY.dmgMul : 1); // 그로기 중 2배 (사건은 곱하기 전 값: 방장이 다시 곱함)
+  if (isBoss) addGauge(w, t as Boss, dmg, stun);
   if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
   ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}) });
 }
@@ -197,6 +200,18 @@ function touches(s: Shape, t: { x: number; y: number; r: number }): boolean {
   return along >= -t.r && along <= s.len + t.r && Math.abs(-dx * n + dy * c) <= s.w / 2 + t.r;
 }
 
+/** 완벽 판정 (폰마다 자기 사람): 공략이 시작되면 mechHit 를 지우고, 끝나면 살아 있고 안 닿은 사람 perfect + 1 */
+function trackMech(w: World) {
+  const m = w.bosses.find(b => b.mech)?.mech;
+  if (m && w.mechSeen !== m.t0) {
+    w.mechSeen = m.t0;
+    for (const p of w.players) p.mechHit = false;
+  } else if (!m && w.mechSeen !== undefined) {
+    w.mechSeen = undefined;
+    for (const p of w.players) if (!p.remote && p.alive && !p.mechHit) p.perfect = (p.perfect ?? 0) + 1;
+  }
+}
+
 /** 밀어내는 곳: 원 장판의 가운데 (사각형·안전 원·삼각형은 안 밀림) */
 const center = (h: Hazard) => h.shape.k === 'circle' ? h.shape : undefined;
 
@@ -241,6 +256,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
   }
   for (const b of w.bosses) {
     if (b.move && w.t >= b.move.at) { b.x = b.move.x; b.y = b.move.y; b.move = undefined; clampToArena(b, b.r); }
+    if (!w.follower) bossTick(w, b); // 공략 끝·그로기 판정은 방장 폰만 (손님은 보스 값을 받음)
     if (hidden(w, b) || (b.stunUntil !== undefined && w.t < b.stunUntil)) continue;
     think(w, b);
     const c = b.charge;
@@ -282,13 +298,14 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (p.remote) continue; // 인형은 그 사람 폰이 판정
     for (const h of w.hazards) {
       if (h.byPlayer || !isActive(w, h) || !contains(h.shape, p.x, p.y)) continue;
+      if (h.mech) p.mechHit = true;
       if (h.tick) {
         const last = h.lastTick.get(p.id);
         if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(p.id, w.t); damage(w, p, h.dmg, ev, false); } // 계속 아픈 장판은 안 밀림 (끌어당기는 늪과 싸움)
       } else if (!h.hit.has(p.id)) { h.hit.add(p.id); damage(w, p, h.dmg, ev, false, center(h)); if (h.ink && w.t >= p.shieldUntil) p.inkUntil = w.t + h.ink; }
     }
     for (const b of w.bullets)
-      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) damage(w, p, b.dmg, ev, true, b);
+      if (started(w, b) && Math.hypot(b.x - p.x, b.y - p.y) <= b.r + PLAYER.r) { if (b.mech) p.mechHit = true; damage(w, p, b.dmg, ev, true, b); }
     for (const a of w.adds)
       if (a.hp > 0 && Math.hypot(a.x - p.x, a.y - p.y) <= a.r + PLAYER.r) damage(w, p, a.dmg, ev, true, a);
   }
@@ -306,6 +323,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     }
   }
 
+  trackMech(w);
   w.hazards = w.hazards.filter(h => w.t < h.activeUntil);
   w.bullets = w.bullets.filter(b => w.t < b.until);
   w.adds = w.adds.filter(a => a.hp > 0 && (a.until === undefined || w.t < a.until));
