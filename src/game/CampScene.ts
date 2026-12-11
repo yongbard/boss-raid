@@ -12,7 +12,7 @@ import { STAGES, needExp } from '../data/stages';
 import { STAT } from '../data/stats';
 import { DIFFICULTY } from '../data/difficulty';
 import { bar, Btn, button, COLOR, label, panel } from './ui';
-import { loadArt, portrait } from './art';
+import { itemKey, loadArt, loadItems, portrait } from './art';
 import { saveRun } from './save';
 import { PauseMenu } from './pause';
 import { campDecision, type Session } from '../net/session';
@@ -55,14 +55,18 @@ export class CampScene extends Phaser.Scene {
   private sellLock = 0;
   private pause!: PauseMenu;
   private tabBtn!: Record<'shop' | 'equip', Btn>;
-  private shopObjs: Phaser.GameObjects.Text[] = [];
+  private shopObjs: (Phaser.GameObjects.Text | Phaser.GameObjects.Image)[] = [];
   private buyBtn!: Btn;
-  private eqRows: { name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Btn }[] = [];
+  private eqRows: { pic: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Btn }[] = [];
   private bagText: Phaser.GameObjects.Text[] = [];
+  private bagPic: Phaser.GameObjects.Image[] = [];
 
   constructor() { super('camp'); }
 
-  preload() { loadArt(this, [(this.scene.settings.data as { run: RunState }).run.char]); } // 초상화
+  preload() { // 초상화, 아이템 그림
+    loadArt(this, [(this.scene.settings.data as { run: RunState }).run.char]);
+    loadItems(this, [...Object.keys(SHOP), ...Object.keys(EQUIP)]);
+  }
 
   create(data: { run: RunState; session?: Session }) {
     this.run = data.run;
@@ -133,7 +137,7 @@ export class CampScene extends Phaser.Scene {
     IDS.forEach((id, i) => {
       const { x, y } = card(i), cx = x + CARD.w / 2;
       this.shopObjs.push(
-        label(this, cx, y + 34, SHOP[id].name[0], 20).setOrigin(0.5),
+        this.textures.exists(itemKey(id)) ? this.pic(cx, y + 34, id, 48) : label(this, cx, y + 34, SHOP[id].name[0], 20).setOrigin(0.5), // 그림이 없으면 첫 글자
         label(this, cx, y + 80, SHOP[id].name, 15).setOrigin(0.5).setAlign('center').setWordWrapWidth(CARD.w - 12),
         label(this, cx, y + 110, `◉ ${SHOP[id].price}`, 15).setOrigin(0.5));
       this.add.zone(x, y, CARD.w, CARD.h).setOrigin(0).setInteractive().on('pointerdown', () => {
@@ -152,7 +156,8 @@ export class CampScene extends Phaser.Scene {
     this.eqRows = Array.from({ length: RUN.equipSlots }, (_, i) => {
       const y = 156 + i * 64;
       return {
-        name: label(this, 666, y + 16, '', 19).setOrigin(0, 0.5), text: label(this, 666, y + 42, '', 14, COLOR.muted).setOrigin(0, 0.5),
+        pic: this.pic(692, y + 29, 'hp', 48).setVisible(false),
+        name: label(this, 724, y + 16, '', 19).setOrigin(0, 0.5), text: label(this, 724, y + 42, '', 14, COLOR.muted).setOrigin(0, 0.5),
         sell: button(this, 1192, y + 29, '', () => {
           if (this.time.now < this.sellLock) return; // 두 번 빨리 누르면 위로 올라온 다음 장비까지 팔리지 않게
           this.sellLock = this.time.now + 400;
@@ -165,7 +170,8 @@ export class CampScene extends Phaser.Scene {
     this.say(last?.dropGold ? `겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드` : '카드를 누르면 설명이 나옵니다');
     // 아래: 가방 4칸, 출발(멀티는 준비)
     label(this, 24, 670, '가방', 20).setOrigin(0, 0.5);
-    this.bagText = Array.from({ length: RUN.slots }, (_, i) => label(this, 112 + i * 70, 670, '', 15).setOrigin(0.5).setAlign('center'));
+    this.bagPic = Array.from({ length: RUN.slots }, (_, i) => this.pic(112 + i * 70, 670, 'hp', 44).setVisible(false));
+    this.bagText = Array.from({ length: RUN.slots }, (_, i) => label(this, 112 + i * 70, 670, '', 15).setOrigin(0.5).setAlign('center').setDepth(202)); // 개수는 그림 위
     if (s) {
       const b = button(this, 1154, 670, '준비', () => {
         b.setEnabled(false).setText('준비함').setKind('wood');
@@ -268,6 +274,9 @@ export class CampScene extends Phaser.Scene {
       const id = r.equip[i], d = id && EQUIP[id], isNew = !!id && !!r.last?.drops?.includes(id), y = 156 + i * 64;
       if (!shop) g.fillStyle(0x000000, 0.35).fillRect(656, y, 600, 58)
         .lineStyle(d ? 2 : 1, d ? Phaser.Display.Color.HexStringToColor(RARITY[d.rarity].color).color : 0x5a4426, 1).strokeRect(656, y, 600, 58);
+      const pic = !shop && !!d && this.textures.exists(itemKey(id));
+      if (pic) row.pic.setTexture(itemKey(id)).setDisplaySize(48, 48);
+      row.pic.setVisible(pic);
       row.name.setVisible(!shop).setText(d ? `${isNew ? '★ ' : ''}${d.name} (${RARITY[d.rarity].name})` : '빈 칸').setColor(d ? RARITY[d.rarity].color : COLOR.muted);
       row.text.setVisible(!shop).setText(d ? d.text : '');
       row.sell.setVisible(!shop && !!d).setText(d ? `팔기 ${RARITY[d.rarity].sell}` : '');
@@ -277,7 +286,16 @@ export class CampScene extends Phaser.Scene {
       const it = r.items[i], x = 112 + i * 70;
       g.fillStyle(0x1b130b, 1).fillCircle(x, 670, 29).fillStyle(0x4a3a28, it ? 1 : 0.35).fillCircle(x, 667, 23)
         .lineStyle(3, 0xc9a35a, it ? 1 : 0.4).strokeCircle(x, 670, 29);
-      this.bagText[i].setText(it ? `${SHOP[it.id].name[0]}\n×${it.n}` : `${i + 1}`).setAlpha(it ? 1 : 0.5);
+      const pic = !!it && this.textures.exists(itemKey(it.id)); // 그림이 있으면 그림 + 오른쪽 아래 개수, 없으면 첫 글자
+      if (pic) this.bagPic[i].setTexture(itemKey(it.id)).setDisplaySize(44, 44);
+      this.bagPic[i].setVisible(pic);
+      this.bagText[i].setText(pic ? `×${it.n}` : it ? `${SHOP[it.id].name[0]}\n×${it.n}` : `${i + 1}`).setAlpha(it ? 1 : 0.5)
+        .setFontSize(pic ? 13 : 15).setPosition(x + (pic ? 17 : 0), 670 + (pic ? 18 : 0));
     }
+  }
+
+  /** 아이템 그림 한 장 (가운데 x, y, 크기 d) */
+  private pic(x: number, y: number, id: string, d: number) {
+    return this.add.image(x, y, this.textures.exists(itemKey(id)) ? itemKey(id) : '__DEFAULT').setDisplaySize(d, d).setScrollFactor(0).setDepth(201);
   }
 }

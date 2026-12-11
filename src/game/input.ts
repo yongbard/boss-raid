@@ -9,6 +9,7 @@ import { SHOP } from '../data/items';
 import { aimMode, stickMode, uiAlpha } from './settings';
 import { STICK_HOME, STICK_R, stickStart } from './stick';
 import { label } from './ui';
+import { itemKey } from './art';
 
 const BTN = { x: 1280 - 140, y: 720 - 130, r: 70 };
 const SKILL_BTN: Record<SkillKey, { x: number; y: number; r: number }> = {
@@ -38,6 +39,7 @@ export class Controls {
   private ghost!: Phaser.GameObjects.Image;
   private itemText: Phaser.GameObjects.Text[];
   private texts: Phaser.GameObjects.Text[] = [];
+  private itemImg: Phaser.GameObjects.Image[];
   private blocked = false; // 일시정지 메뉴가 열려 있는 동안
 
   /** names: 버튼 안에 쓸 기술 이름 (Q 는 한 줄, W·E·R 은 띄어쓰기에서 두 줄). spec·me: 조준 거리·미리보기에 쓸 내 스킬과 내 자리 */
@@ -59,7 +61,8 @@ export class Controls {
       text(b.x, b.y, names[k].replace(' ', '\n'), 15);
       text(b.x + b.r * 0.68, b.y + b.r * 0.68, k.toUpperCase(), 14);
     }
-    this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18));
+    this.itemImg = ITEM_BTN.map(b => scene.add.image(b.x, b.y, '__DEFAULT').setScrollFactor(0).setDepth(101).setVisible(false));
+    this.itemText = ITEM_BTN.map(b => text(b.x, b.y, '', 18).setDepth(102)); // 개수는 그림 위
     ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => this.keys[k].on('down', () => { this.item = i; }));
     for (const [key, k] of [['Q', 'q'], ['SPACE', 'q'], ['W', 'w'], ['E', 'e'], ['R', 'r']] as [string, CastKey][])
       this.keys[key].on('down', () => { if (!this.blocked) { this.cast = k; this.aim = this.mouseAim(); } });
@@ -127,7 +130,7 @@ export class Controls {
   }
 
   /** 버튼 진하기 (일시정지 메뉴에서 바꾸면 바로) */
-  setAlpha(a: number) { for (const o of [this.body, this.ghost, this.gfx, ...this.texts]) o.setAlpha(a); }
+  setAlpha(a: number) { for (const o of [this.body, this.ghost, this.gfx, ...this.texts, ...this.itemImg]) o.setAlpha(a); }
 
   /** 메뉴가 열려 있는 동안: 누름을 무시하고 read() 는 가만히 서 있기 */
   setBlocked(on: boolean) { this.blocked = on; if (on) this.releaseAll(); }
@@ -192,7 +195,11 @@ export class Controls {
     ITEM_BTN.forEach((b, i) => {
       const s = items[i];
       if (!s) dim(b, 0.5);
-      this.itemText[i].setText(s ? `${SHOP[s.id].name[0]}\n×${s.n}` : `${i + 1}`);
+      const pic = !!s && this.scene.textures.exists(itemKey(s.id)); // 그림이 있으면 그림 + 오른쪽 아래 개수, 없으면 첫 글자
+      if (pic) this.itemImg[i].setTexture(itemKey(s.id)).setDisplaySize(44, 44);
+      this.itemImg[i].setVisible(pic);
+      this.itemText[i].setText(pic ? `×${s.n}` : s ? `${SHOP[s.id].name[0]}\n×${s.n}` : `${i + 1}`).setFontSize(pic ? 15 : 18)
+        .setPosition(b.x + (pic ? b.r * 0.55 : 0), b.y + (pic ? b.r * 0.62 : 0));
     });
   }
 

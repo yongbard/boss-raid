@@ -22,6 +22,14 @@ export function loadArt(scene: Phaser.Scene, names: string[]): void {
   }
 }
 
+export const itemKey = (id: string) => 'item_' + id;
+
+/** 아이템 그림 (art/items/{id}.svg, 96px). 이미 있는 것은 건너뜀, 못 받으면 그림 없음 → 첫 글자.
+ *  load.svg 가 아니라 load.image: load.svg 는 SVG 아닌 응답(개발 서버의 index.html)에 예외를 내 장면이 멈춤 */
+export function loadItems(scene: Phaser.Scene, ids: readonly string[]): void {
+  for (const id of ids) if (!scene.textures.exists(itemKey(id))) scene.load.image(itemKey(id), `art/items/${id}.svg`);
+}
+
 /** 모든 동작 시트가 있을 때만 */
 export function artMeta(scene: Phaser.Scene, name: string): ArtMeta | undefined {
   const m = scene.cache.json.get('art:' + name) as ArtMeta | undefined;
