@@ -13,6 +13,8 @@ import { Drawer } from './draw';
 import { loadArt, loadFx, loadItems, portrait } from './art';
 import { Perf } from './perf';
 import { PauseMenu } from './pause';
+import { vibeOn } from './settings';
+import { HIT_FEEL } from './hitfeel';
 import { bar, button, COLOR, label, panel } from './ui';
 import { CHARS } from '../data/characters';
 import { clearRun, saveRun } from './save';
@@ -153,7 +155,13 @@ export class ArenaScene extends Phaser.Scene {
           this.cameras.main.shake(140, 0.004 + 0.012 * Math.min(1, e.dmg / (mine?.maxHp ?? 1)));
           this.drawer.hurt(this.me, this.w.t + 0.15);
         }
-        if (e.type === 'dmg' && this.session) this.dmg.push(e);
+        if (e.type === 'dmg') {
+          if (this.session) this.dmg.push(e);
+          if (this.drawer.hit(this.w, e.target, e.dmg, !!e.tick)) { // 큰 타격: 작은 흔들림 + 진동
+            this.cameras.main.shake(80, 0.003);
+            if (vibeOn()) navigator.vibrate?.(HIT_FEEL.vibe);
+          }
+        }
       }
       smoothRemotes(this.w, STEP);
     }
