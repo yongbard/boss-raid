@@ -11,9 +11,10 @@ test('바람 궁수 1레벨', () => {
   expect(p.maxHp).toBe(480);
   expect(p.hpRegen).toBeCloseTo(0.7);
   expect(p.armor).toBeCloseTo(2.7);
-  expect(p.q).toMatchObject({ kind: 'shot', dmg: 52, range: 700, pierce: true });
-  expect(p.q.cd).toBeCloseTo(0.45 / 1.18);
-  expect(p.q.mana).toBe(7);
+  expect(p.q).toMatchObject({ kind: 'shot', range: 500, pierce: true });
+  expect(p.q.dmg).toBeCloseTo(60 + 3.6 * 18);
+  expect(p.q.cd).toBeCloseTo(1.4 / 1.18);
+  expect(p.q.mana).toBe(11);
 });
 
 test('레벨 자동 성장 + 분배', () => {
@@ -22,7 +23,7 @@ test('레벨 자동 성장 + 분배', () => {
 
 test('Q 레벨은 기본 피해만 바꿈', () => {
   const s = statsOf(CHARS.archer, 1, zero);
-  expect(specOf(CHARS.archer, s, { q: 3, w: 0, e: 0, r: 0 }).q.dmg).toBe(45 + 1.5 * 18);
+  expect(specOf(CHARS.archer, s, { q: 3, w: 0, e: 0, r: 0 }).q.dmg).toBeCloseTo(108 + 3.6 * 18);
 });
 
 test('주 능력치가 아닌 것은 스킬 피해를 바꾸지 않음', () => {
@@ -59,4 +60,19 @@ test('끌림 면역은 수문장만', () => {
   const lv = { q: 1, w: 0, e: 0, r: 0 };
   expect(specOf(CHARS.guard, statsOf(CHARS.guard, 1, zero), lv).pullImmune).toBe(true);
   expect(specOf(CHARS.archer, statsOf(CHARS.archer, 1, zero), lv).pullImmune).toBeFalsy();
+});
+
+test('Q 너프: 쿨 길게, 한 방 세게, 원거리 사거리 줄임 (설계 8단계 6절)', () => {
+  const want = {
+    guard: { cd: 2.0, base: [96, 144, 192, 240, 288], coef: 2.4, mana: 12, old: 40 / 0.7 },
+    astro: { cd: 1.5, base: [36, 60, 84, 108, 132], coef: 5.76, mana: 12, range: 450, old: 15 / 0.5 },
+    archer: { cd: 1.4, base: [60, 84, 108, 132, 156], coef: 3.6, mana: 11, range: 500, old: 25 / 0.45 },
+  } as const;
+  for (const [id, w] of Object.entries(want)) {
+    const q = CHARS[id as keyof typeof want].q as unknown as Record<string, unknown>;
+    expect(q).toMatchObject({ cd: w.cd, base: w.base, coef: w.coef, mana: w.mana, ...('range' in w ? { range: w.range } : {}) });
+    const ratio = w.base[0] / w.cd / w.old; // 1레벨 Q 초당 피해, 예전 대비
+    expect(ratio).toBeGreaterThan(0.75);
+    expect(ratio).toBeLessThan(0.85);
+  }
 });
