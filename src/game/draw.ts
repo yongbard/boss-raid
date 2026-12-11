@@ -26,7 +26,7 @@ const rnd = (id: number, j: number) => { const v = Math.sin(id * 12.9898 + j * 7
 const BG = 0x0d1a12; // 게임 바탕색 (src/main.ts backgroundColor)
 type Puppet = { sprite: Phaser.GameObjects.Sprite; look: Look; glow?: Phaser.Filters.Glow };
 const C = {
-  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, slow: 0x8a4fd0, safe: 0x4fd07a, mine: 0x3a8fe0, sand: 0x9a5a1a, wind: 0xe0d0a0, water: 0x2f7fb8, ink: 0x7a6aff, bubble: 0x9fe0ff,
+  arena: 0x2a4a32, edge: 0x6b8f5a, danger: 0xd8342c, safe: 0x4fd07a, bubble: 0x9fe0ff, // 장판 색은 tone.ts
   me: 0x4aa8ff, ally: 0x2f6fb0, dead: 0x555555, boss: 0x8b5a2b, add: 0xc07a3a, shot: 0xffe066, bullet: 0xe6d0ff,
 };
 

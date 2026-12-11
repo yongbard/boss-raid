@@ -199,3 +199,16 @@
 - 확인: Chrome(localhost:5199) 물약 5개를 먼저 보여 줌 → 사용자 "계속". 25개 큰 그림·44px 나란히, 상점 11 카드, 장비 6줄(시험용 장비 넣음), 탭 바꾸기. 삼지창 물결이 테두리 밖으로 나가 줄임.
 - 시험 215 → 219개(src/game/items.test.ts).
 - push: main 4e16c42..964a103(6c), Actions 성공, 사이트 200, 배포된 art/items/tidalTrident.svg 200.
+
+## 2026-12-11 7단계 전투 화면 다듬기 (가지 effects-7)
+
+- 요청: "캐릭터들이 조금 더 잘 보였으면, 장판이 너무 AI 같음, 최대한 모바일 게임처럼, 전사는 치니까 사각형이 생김", "잘나가는 모바일 게임처럼 벤치마킹". 시험판(spike-7, 버림) 사진 → "네, 여러 가지 검토하고 보완" → 설계 docs/2026-12-11-phase7-design.md("계속"), 계획 docs/2026-12-11-phase7-plan.md("네"). 이 세션에서 직접.
+- 참고한 관례: 디아블로 이모탈·로스트아크 모바일·궁수의 전설. 위험은 빨강, 가장자리 밝게, 바닥 무늬, 터질 때 번쩍임, 내 공격은 범위 대신 휘두름, 캐릭터는 장판 위.
+- 색(src/game/tone.ts): 보스 피해 ff4a2a, 즉사 c01018 ↔ ff2020, 느림 a060ff, 끌림 d08a30 / 물 30a0e0, 바람 e8dca0, 먹물 6a5aff, 안전 50ff90, 내 스킬 40c8ff. 보스 색(6b)은 터짐 입자·보스 연출에만.
+- 그림 src/public/art/fx/ 21개(흰·회색 SVG, Claude 가 Python 으로 그림, 스크립트는 남기지 않음): 장판 tele_circle·tele_fill·tele_rect·arrows·rune·crack·skull·ring, 내 스킬 slash·fissure·shock·spark·streak, 보스 root·blob·puddle·pillar·shard·tentacle·bolt·wave. load.image 로 받고 setTint 로 색.
+- 그리기(src/game/decal.ts Decals): Image·NineSlice(사각 테두리 두께 일정)·TileSprite(흐르는 화살) 를 프레임마다 돌려 씀, 종류마다 600칸. 그림이 없으면 전 도형(Chrome 에서 텍스처를 지워 확인).
+- 캐릭터: 장판 테두리 층을 사람 아래(depth 3.9)로, 발밑 고리(나 50ff90·같은 편 50a8ff), 사람 그림 1.2배(PLAYER.r 20 그대로), Phaser 4 Glow 필터 흰 테두리.
+- 내 스킬: Hazard.fx 에 slash·fissure·shock·blast·meteor·rain·stars (src/core/world.ts, 같이 하기에도 그대로 감). 빠른 움직임(초당 600 넘게) 바람 줄기, 한 번에 150 넘게 옮기면 별가루.
+- 프레임(game.step, 궁수, 전문가 3구간 30초, 중앙값/상위 5% ms): 전 버섯 3.6/8.3·여왕 2.0/4.4·군주 1.9/3.1 → 장판 그림 2.0/4.3·1.2/1.9·1.3/2.2 → Glow 2.1/4.2·1.5/2.3·1.6/2.6 → 끝 1.5/2.4·1.3/2.0·1.4/2.1. 도형 그리기보다 이미지가 빠름. Glow 의 GPU 비용은 CPU 시간에 안 잡혀 폰 확인 필요.
+- 시험 219 → 225개(tone.test.ts, fxart.test.ts, world.test 스킬 fx, sync.test zone fx).
+- 정한 것: 금 자국은 장판 색으로 빛나게(어두운 자국은 안 보임), 물 벽 즉사는 사각 테두리 대신 밑에 빨간 빛(상자처럼 보여서), 땅 갈라짐 선을 굵게.
