@@ -109,10 +109,10 @@ test('마나 물약은 가방 칸으로 삼', () => {
   expect([r.gold, r.items]).toEqual([250, [{ id: 'mana', n: 1 }]]);
 });
 
-test('겹치기·분노는 expert 만', () => {
+test('겹치기는 보통 3구간·전문가 2구간부터, 분노는 expert 만', () => {
   const e = worldMods(newRun('archer', 'expert', 1)), h = worldMods(newRun('archer', 'hard', 1));
-  expect([e.overlap, e.enrage]).toEqual([true, { at: 240, perSec: 0.01 }]);
-  expect([h.overlap, h.enrage]).toEqual([false, undefined]);
+  expect([e.overlap, e.enrage]).toEqual([2, { at: 240, perSec: 0.01 }]);
+  expect([h.overlap, h.enrage]).toEqual([3, undefined]);
 });
 
 test('정화 물약은 60골드, 가방 칸으로 삼', () => {

@@ -2,7 +2,7 @@
 import { HIT } from './hit';
 export const DEEP = {
   hp: 20000, r: 85, x: 0, y: -200,
-  firstAt: 2, gap: 1.0, phase2: 0.6, phase3: 0.25,
+  firstAt: 2, gap: 0.6, cd: { 1: 8, 2: 10, 3: 12, 4: 15, 5: 7, 6: 40, 7: 20, 8: 40 } as Record<number, number>, phase2: 0.6, phase3: 0.25,
   p1: { count: 3, len: 1200, w: 100, delay: 0.3, warn: 1.0, active: 0.3, dmg: HIT.half, busy: 2.0 },                 // 촉수 내려치기 (가장자리 → 대상 자리)
   p2: { r: 110, warn: 0.9, active: 0.2, dmg: HIT.small, ink: 5, sight: 180, busy: 1.2 },                            // 먹물 (맞으면 ink 초 동안 내 둘레 sight 밖 어두움)
   p3: { r: 450, pull: 80, core: 90, warn: 0.8, active: 4, tick: 0.4, dmg: HIT.small, busy: 1.5 },                    // 소용돌이 (가운데 core 원은 계속 아픔)

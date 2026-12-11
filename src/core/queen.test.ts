@@ -134,7 +134,7 @@ test('4 풍뎅이 떼: 투기장 밖 멀리서 나와 다가오는 게 보임 (e
 const SOLO = [3, 5, 8];
 const firstThink = (seed: number, mods: typeof DIFFICULTY.expert, ratio: number) => {
   const w = createWorld(seed, 1, createQueen, { mods }), b = w.bosses[0];
-  b.hp = b.maxHp * ratio; b.nextPatternAt = 0;
+  b.hp = b.maxHp * ratio; b.nextPatternAt = 0; b.finaleDone = true; // 3구간 첫 즉사는 따로 시험(boss.test)
   thinkQueen(w, b);
   return w.pendingEvents.map(e => (e as { pattern: number }).pattern);
 };
@@ -149,9 +149,9 @@ test('expert 3구간: 패턴 둘을 같이 쓰고, solo(3·5·8)는 섞이지 �
   expect(twos).toBeGreaterThan(0);
 });
 
-test('hard 3구간·expert 1구간은 패턴 하나', () => {
+test('hard 2구간·expert 1구간은 패턴 하나', () => {
   for (let seed = 0; seed < 20; seed++) {
-    expect(firstThink(seed, DIFFICULTY.hard, 0.2).length).toBe(1);
+    expect(firstThink(seed, DIFFICULTY.hard, 0.5).length).toBe(1);
     expect(firstThink(seed, DIFFICULTY.expert, 0.9).length).toBe(1);
   }
 });

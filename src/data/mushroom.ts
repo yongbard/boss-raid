@@ -3,7 +3,8 @@ import { HIT } from './hit';
 export const MUSHROOM = {
   hp: 9000, r: 70, x: 0, y: -200,
   firstAt: 2,      // 첫 패턴까지(초)
-  gap: 1.2,        // 패턴 끝난 뒤 쉬는 시간
+  gap: 0.8,        // 패턴 끝난 뒤 쉬는 시간
+  cd: { 1: 6, 2: 5, 3: 8, 4: 10, 5: 10, 6: 8, 8: 40 } as Record<number, number>, // 패턴 → 다시 쓸 때까지 초 (분열은 한 번뿐이라 없음)
   phase2: 0.6, phase3: 0.25, // 체력 비율 구간
   p1: { count: 3, r: 90, jitter: 150, warn: 1.0, active: 4.0, tick: 0.5, dmg: HIT.small, busy: 1.5 },            // 포자 구름
   p2: { count: 7, r: 45, spacing: 80, delay: 0.12, warn: 0.7, active: 0.25, dmg: HIT.normal, busy: 1.8 },          // 뿌리 찌르기

@@ -2,7 +2,7 @@
 import { HIT } from './hit';
 export const QUEEN = {
   hp: 14000, r: 75, x: 0, y: -200,
-  firstAt: 2, gap: 1.1, phase2: 0.6, phase3: 0.25,
+  firstAt: 2, gap: 0.7, cd: { 1: 7, 2: 5, 3: 10, 4: 8, 5: 15, 6: 20, 7: 10, 8: 40 } as Record<number, number>, phase2: 0.6, phase3: 0.25,
   p1: { r: 110, warn: 0.8, active: 4, slow: 0.4, pull: 90, tick: 0.5, dmg: HIT.small, busy: 1.2 },                 // 모래 늪
   p2: { count: 6, r: 70, within: 300, delay: 0.15, warn: 0.9, active: 0.2, dmg: HIT.normal, busy: 1.8 },            // 모래 기둥
   p3: { hide: 1.2, r: 120, active: 0.3, dmg: HIT.half, busy: 2.0 },                                              // 땅속 잠행

@@ -34,6 +34,8 @@ export interface Boss {
   stunUntil?: number; // 이때까지 패턴·돌진 멈춤
   hiddenUntil?: number; // 이때까지 땅속: 안 보이고 표적·피해·생각 없음
   move?: { x: number; y: number; at: number }; // at 에 그 자리로 순간 이동
+  readyAt?: Record<number, number>; // 패턴 → 다시 쓸 수 있는 시각 (쿨)
+  finaleDone?: boolean; // 3구간 들어가며 즉사 패턴을 한 번 썼음
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number } // from 전에는 멈춤·안 맞음·안 보임
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
@@ -87,7 +89,7 @@ export interface PlayerSpec {
 export interface EquipMods { str?: number; int?: number; agi?: number; hp?: number; armor?: number; speed?: number; regen?: number; manaRegen?: number; dmg?: number; cd?: number; dodge?: number }
 export type Difficulty = 'easy' | 'hard' | 'expert';
 export interface Mods { bossHp: number; bossDmg: number; warn: number; finale: boolean;
-  overlap?: boolean; enrage?: { at: number; perSec: number } } // 난이도 × 스테이지. finale = 패턴 8 사용, overlap = 3구간 패턴 둘 겹치기, enrage = at 초 뒤 받는 피해 × (1 + 지난 초 × perSec)
+  overlap?: 2 | 3; enrage?: { at: number; perSec: number } } // 난이도 × 스테이지. finale = 패턴 8 사용, overlap = 이 구간부터 패턴 둘 겹치기, enrage = at 초 뒤 받는 피해 × (1 + 지난 초 × perSec)
 export type ItemId = 'hp' | 'mana' | 'cleanse' | 'shield' | 'rage' | 'blink';
 export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';

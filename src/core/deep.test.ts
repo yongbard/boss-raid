@@ -121,7 +121,7 @@ test('expert 3구간 겹치기에 4·6·7·8 은 섞이지 않음', () => {
   let twos = 0;
   for (let seed = 0; seed < 40; seed++) {
     const w = world(1, DIFFICULTY.expert, seed), b = w.bosses[0];
-    b.hp = b.maxHp * 0.2; b.nextPatternAt = 0;
+    b.hp = b.maxHp * 0.2; b.nextPatternAt = 0; b.finaleDone = true; // 3구간 첫 즉사는 따로 시험(boss.test)
     thinkDeep(w, b);
     const ns = w.pendingEvents.map(e => (e as { pattern: number }).pattern);
     if (ns.length === 2) { twos++; expect(ns.some(n => [4, 6, 7, 8].includes(n))).toBe(false); }
