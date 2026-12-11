@@ -120,5 +120,5 @@ export interface RunState {
   equip: EquipId[];                        // 가진 장비 = 낀 장비 (6칸)
   state: 'camp' | 'over' | 'cleared';
   fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배
-  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것
+  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number; perfect?: number }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것, perfect = 완벽 공략으로 더 굴린 수
 }

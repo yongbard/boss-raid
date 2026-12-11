@@ -5,6 +5,8 @@ import type { BossId } from '../core/bosses';
 import { artMeta, type ArtMeta } from './art';
 import { dir8, newLook, pick, updateLook, type Look } from './look';
 import { hidden, isActive, started } from '../core/world';
+import { groggy } from '../core/boss';
+import { GROGGY } from '../data/groggy';
 import { QUEEN } from '../data/queen';
 import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
@@ -94,6 +96,7 @@ export class Drawer {
     this.decals.begin();
     for (const h of w.hazards) {
       if (w.t < h.warnFrom) continue; // 공략 패턴의 다음 조각: 앞 조각이 터질 때 보임
+      if (h.spin && w.t >= h.spin.flip - 1 && w.t < h.spin.flip && Math.floor(w.t * 10) % 2) continue; // 회전 촉수: 방향이 바뀌기 1초 전 깜빡임
       if (h.byPlayer && h.fx && this.skill(g, w, h)) continue;
       if (this.decal(g, w, h)) { if (h.fx && !fxArt(this.decals, w, h)) drawFx(top, w, h); continue; }
       this.hazard(g, w, h); this.hazard(top, w, h, true); // 그림을 못 받았으면 도형
@@ -122,6 +125,7 @@ export class Drawer {
       const face = b.charge ? { x: b.charge.vx, y: b.charge.vy } : this.faceNear(w, b.x, b.y); // 돌진 중이면 돌진 쪽
       const m = this.puppet('b' + b.id, this.boss, w, b.x, b.y, b.nextPatternAt, 0.6, face, face, true);
       this.struck(w, me, 'b' + b.id, b.hp, b.x, b.y);
+      this.dazed(w, b);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(b.x, b.y, b.r * 2, b.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
       const barY = m ? b.y - m.frameHeight * m.originY - 10 : b.y - b.r - 18;
@@ -194,7 +198,8 @@ export class Drawer {
   hit(w: World, target: number, dmg: number, tick: boolean): boolean {
     const b = w.bosses.find(x => x.id === target), t = b ?? w.adds.find(x => x.id === target);
     if (!t || (b && hidden(w, b))) return false;
-    const st = hitStyle(dmg, (b ?? w.bosses[0])?.maxHp ?? t.hp, tick), key = (b ? 'b' : 'a') + t.id;
+    const dz = !!b && groggy(w, b), st = hitStyle(dmg, (b ?? w.bosses[0])?.maxHp ?? t.hp, tick, dz), key = (b ? 'b' : 'a') + t.id;
+    if (dz) dmg *= GROGGY.dmgMul; // 사건은 곱하기 전 값
     if (this.nums.length < HIT_FEEL.maxNums)
       this.nums.push({ text: this.scene.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(6), t0: 0, x: 0, y: 0 });
     const n = this.nums[this.numNext++ % this.nums.length]; // 다 쓰면 가장 오래된 것을 다시
@@ -222,6 +227,21 @@ export class Drawer {
     if (age < HIT_FEEL.flash) pp.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     else pp.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
     if (age < HIT_FEEL.knockBack) { const k = HIT_FEEL.knock * (1 - age / HIT_FEEL.knockBack); pp.sprite.setPosition(x + f.dx * k, y + f.dy * k); }
+  }
+
+  /** 그로기: 어둡게, 기울고, 머리 위에 별 셋이 돎 (끝나기 1초 전 깜빡임) */
+  private dazed(w: World, b: World['bosses'][number]) {
+    const pp = this.puppets.get('b' + b.id);
+    if (!pp) return;
+    if (!groggy(w, b)) { pp.sprite.setRotation(0); return; }
+    const s = pp.sprite, left = b.groggyUntil! - w.t, top = s.y - s.displayHeight * s.originY;
+    if (s.tintMode !== Phaser.TintModes.FILL) s.setTint(0x777777);
+    s.setRotation(0.25);
+    if (left < 1 && Math.floor(w.t * 8) % 2) return;
+    for (let i = 0; i < 3; i++) {
+      const a = w.t * 3 + (i * Math.PI * 2) / 3;
+      this.decals.img('fx_spark', s.x + Math.cos(a) * 36, top + Math.sin(a) * 10, 30, 30, { rot: w.t * 4, tint: 0xffe070, add: true, depth: 5 });
+    }
   }
 
   /** 피해 숫자: 떠오르며 사라짐 */

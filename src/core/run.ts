@@ -8,6 +8,7 @@ import { STAGES, needExp } from '../data/stages';
 import { specOf, statsOf } from './stats';
 import { addDrops, equipMods, rollDrops } from './equip';
 import { EQUIP, type EquipId } from '../data/equip';
+import { GROGGY } from '../data/groggy';
 
 export function newRun(char: CharId, diff: Difficulty, seed: number): RunState {
   return {
@@ -61,16 +62,24 @@ export function spendSkill(r: RunState, k: keyof SkillLevels): boolean {
   return true;
 }
 
-export function winStage(r: RunState): { gold: number; exp: number } {
+/** 이긴 스테이지의 드랍: 드랍표 한 번 + 완벽 공략(최대 GROGGY.perfectMax)마다 한 개 더. 같은 판·같은 시도면 같은 드랍 */
+export function stageDrops(r: RunState, perfect: number): EquipId[] {
+  const boss = STAGES[r.stage].boss, seed = stageSeed(r) * 31 + 7;
+  const extra = Array.from({ length: Math.min(perfect, GROGGY.perfectMax) }, (_, k) => rollDrops(boss, r.diff, seed + 1000 * (k + 1))[0]);
+  return [...rollDrops(boss, r.diff, seed), ...extra];
+}
+
+/** perfect = 이 보스전에서 맞지 않고 깬 공략 수 */
+export function winStage(r: RunState, perfect = 0): { gold: number; exp: number } {
   const gold = stageGold(r), exp = STAGES[r.stage].exp;
   r.gold += gold;
   addExp(r, exp);
   const before = r.equip.length;
-  const dropGold = addDrops(r, rollDrops(STAGES[r.stage].boss, r.diff, stageSeed(r) * 31 + 7)); // 같은 판·같은 시도면 같은 드랍
+  const dropGold = addDrops(r, stageDrops(r, perfect));
   const drops = r.equip.slice(before); // 실제로 들어간 것만 (겹친 것은 dropGold)
   r.stage++; r.attempt = 0;
   if (r.stage >= STAGES.length) r.state = 'cleared';
-  r.last = { win: true, gold, exp, drops, dropGold };
+  r.last = { win: true, gold, exp, drops, dropGold, ...(perfect > 0 ? { perfect: Math.min(perfect, GROGGY.perfectMax) } : {}) };
   return { gold, exp };
 }
 
