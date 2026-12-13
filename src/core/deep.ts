@@ -21,7 +21,7 @@ export function availableDeep(w: World, b: Boss): number[] {
     && !((n === 8 || n === 10) && !w.mods.finale) && !((n === 9 || n === 10) && mech));
 }
 
-export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase2: D.phase2, phase3: D.phase3, solo: [4, 6, 7, 8, 9, 10], cd: D.cd, mech: [9, 10] });
+export const thinkDeep = (w: World, b: Boss): void => thinkWith(w, b, availableDeep, runDeep, D.gap, { phase2: D.phase2, phase3: D.phase3, solo: [4, 6, 7, 8, 9, 10], cd: D.cd, mech: [9, 10], counter: [1, 5] });
 
 const alive = (w: World) => w.players.filter(p => p.alive);
 

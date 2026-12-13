@@ -54,7 +54,7 @@ export function applyPeer(w: World, id: number, s: PeerState, isHost: boolean): 
 export function applyDmg(w: World, list: Dmg[]): void {
   for (const d of list) {
     const t = w.bosses.find(b => b.id === d.target) ?? w.adds.find(a => a.id === d.target);
-    if (t) hurt(w, t, d.dmg, undefined, d.stun);
+    if (t) hurt(w, t, d.dmg, undefined, d.stun, d.tick, d.key, true);
   }
 }
 

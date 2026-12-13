@@ -52,8 +52,8 @@ test('배우지 않은 스킬은 없음, 마나에 기본값, 수문장 Q 강타
 test('레벨별 값: 대지 가르기 3레벨, 대기는 민첩으로 줄어듦', () => {
   const s = statsOf(CHARS.guard, 1, zero);
   const e = specOf(CHARS.guard, s, { q: 1, w: 0, e: 3, r: 0 }).e!;
-  expect(e).toMatchObject({ kind: 'wave', dmg: 250 + 2.5 * 24, len: 600, mana: 35 });
-  expect(e.cd).toBeCloseTo(9 / 1.12);
+  expect(e).toMatchObject({ kind: 'wave', dmg: 375 + 3.75 * 24, len: 600, mana: 35 });
+  expect(e.cd).toBeCloseTo(13.5 / 1.12);
 });
 
 test('끌림 면역은 수문장만', () => {
@@ -75,4 +75,17 @@ test('Q 너프: 쿨 길게, 한 방 세게, 원거리 사거리 줄임 (설계 8
     expect(ratio).toBeGreaterThan(0.75);
     expect(ratio).toBeLessThan(0.85);
   }
+});
+
+test('W·E 공격 스킬 쿨·피해 1.5배, 마나 그대로 (설계 9단계 5.1절)', () => {
+  const want = [
+    ['guard', 'w', 12, 105, 1.5, 20], ['guard', 'e', 13.5, 225, 3.75, 35],
+    ['astro', 'w', 13.5, 30, 0.9, 40],
+    ['archer', 'w', 10.5, 180, 3, 30], ['archer', 'e', 10.5, 45, 1.5, 30],
+  ] as const;
+  for (const [id, k, cd, base0, coef, mana] of want) {
+    const s = CHARS[id][k] as unknown as { cd: number; base: number[]; coef: number; mana: number };
+    expect([s.cd, s.base[0], s.coef, s.mana]).toEqual([cd, base0, coef, mana]);
+  }
+  expect(CHARS.astro.e).toMatchObject({ kind: 'blink', cd: 8 });
 });

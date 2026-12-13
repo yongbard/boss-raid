@@ -22,13 +22,14 @@ export interface Hazard {
   carry?: number;     // 보스 id: 이 장판이 터지는 순간 그 보스가 가운데로 옮김 (매장 마지막 솟음)
   mech?: true;        // 공략 패턴의 조각 (완벽 판정)
   spin?: { a0: number; v: number; t0: number; flip: number }; // 도는 사각형(회전 촉수): 각도 = a0 + v × 지난 시각, flip 뒤 반대로 (spinAngle)
+  key?: CastKey;      // 내 장판을 낸 스킬 (카운터 판정)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
   dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
   shieldUntil: number; rageUntil: number; items: Slot[];
-  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean; land?: { dmg: number; r: number; stun: number } }; // 돌진·뒤로 뛰기·도약 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤, land = 끝난 자리에 원 피해(도약)
+  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean; land?: { dmg: number; r: number; stun: number }; key?: CastKey }; // 돌진·뒤로 뛰기·도약 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤, land = 끝난 자리에 원 피해(도약)
   mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
   stacks: number; stackUntil: number;        // 점성술사 쌓기
   inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
@@ -50,10 +51,12 @@ export interface Boss {
   gauge?: number;       // 그로기 게이지 (안 보임)
   groggyUntil?: number; // 이때까지 그로기 (기절 + 받는 피해 배율)
   groggyWait?: boolean; // 가득 찼지만 공략 중·땅속이라 기다림
+  counter?: { n: number; from: number; until: number }; // 카운터 준비 중인 패턴 n: from ~ until 이 파란 틈
+  counterAt?: number;   // 마지막 카운터 성공 시각 (알림)
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water'; mech?: true } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number; key?: CastKey } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
@@ -73,7 +76,7 @@ export type GameEvent =
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
   | { type: 'item'; playerId: number; item: ItemId }
-  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
+  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true; key?: 'w' | 'e' } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
   | { type: 'win' }
   | { type: 'lose' };
 

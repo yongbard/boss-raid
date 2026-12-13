@@ -2,16 +2,18 @@
 import type { Boss, World } from './types';
 import { ARENA_R } from '../data/arena';
 import { GROGGY } from '../data/groggy';
+import { COUNTER } from '../data/counter';
 import { hidden } from './aim';
 
 const pick = <T>(w: World, xs: T[]): T => xs[Math.floor(w.rng() * xs.length)];
 const alive = (w: World) => w.players.filter(p => p.alive);
 
-export interface ThinkOpts { phase2: number; phase3: number; solo: number[]; cd: Record<number, number>; mech: [number, number] } // mech = [공략 1(2구간 진입), 공략 2(3구간 진입)]
+export interface ThinkOpts { phase2: number; phase3: number; solo: number[]; cd: Record<number, number>; mech: [number, number]; counter: number[] } // mech = [공략 1(2구간 진입), 공략 2(3구간 진입)], counter = 카운터 준비를 하는 패턴
 
 /** 쉴 차례가 끝났으면 available 중 쿨이 끝난 것 하나를 골라 run 하고(다 쿨이면 가장 먼저 끝나는 것), busy × 예고 배율 + gap 뒤에 다음 패턴.
  *  2구간에 처음 들어가면 공략 1, 3구간에 처음 들어가면 공략 2 를 먼저 (한 번에 둘 다 넘으면 1 다음 2), 공략은 runMech. mods.overlap 구간부터는 solo 가 아닌 패턴 하나를 같이 쓴다
- *  (solo = 보스 자리를 바꾸거나 안전 원이 겹치거나 못 피하게 묶는 것). 보스가 둘(분열)이면 겹치지 않음 */
+ *  (solo = 보스 자리를 바꾸거나 안전 원이 겹치거나 못 피하게 묶는 것). 보스가 둘(분열)이면 겹치지 않음.
+ *  카운터 패턴(o.counter)은 바로 쓰지 않고 준비·틈(b.counter) 뒤에 쓴다 (겹침 없음). 어느 보스든 공략 중이거나 그로기면 바로 */
 export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => number[],
   run: (w: World, b: Boss, n: number) => number, gap: number, o: ThinkOpts): void {
   if (w.t < b.nextPatternAt || alive(w).length === 0) return;
@@ -19,13 +21,25 @@ export function thinkWith(w: World, b: Boss, available: (w: World, b: Boss) => n
   const ready = (b.readyAt ??= {}), at = (n: number) => ready[n] ?? 0;
   const free = (xs: number[]) => xs.filter(n => w.t >= at(n));
   const use = (n: number) => { ready[n] = w.t + (o.cd[n] ?? 0); w.pendingEvents.push({ type: 'pattern', bossId: b.id, pattern: n }); return o.mech.includes(n) ? runMech(w, b, n, run) : run(w, b, n); };
+  if (b.counter) { // 틈이 지났는데 카운터 못 함: 미뤄 둔 패턴
+    const c = b.counter.n;
+    b.counter = undefined;
+    b.nextPatternAt = w.t + use(c) * w.mods.warn + gap;
+    return;
+  }
   const [m1, m2] = o.mech;
   let n: number;
   if (ratio <= o.phase2 && !b.mech1Done && avail.includes(m1)) { n = m1; b.mech1Done = true; }
   else if (ratio <= o.phase3 && !b.finaleDone && avail.includes(m2)) { n = m2; b.finaleDone = true; }
   else n = free(avail).length ? pick(w, free(avail)) : avail.reduce((m, x) => (at(x) < at(m) ? x : m));
-  let busy = use(n);
   b.lastPattern = n;
+  if (o.counter.includes(n) && !groggy(w, b) && !w.bosses.some(x => x.mech)) {
+    const from = w.t + COUNTER.prep, until = from + (w.mods.warn > 1 ? COUNTER.easyWindow : COUNTER.window);
+    b.counter = { n, from, until };
+    b.nextPatternAt = until + (w.players.some(p => p.remote) ? COUNTER.guest : 0); // 같이 하기: 손님 피해가 늦게 오는 만큼
+    return;
+  }
+  let busy = use(n);
   const from = w.mods.overlap === 2 ? o.phase2 : o.phase3;
   const rest = free(avail).filter(m => m !== n && !o.solo.includes(m));
   if (w.mods.overlap && w.bosses.length === 1 && ratio <= from && !o.solo.includes(n) && rest.length)
@@ -93,17 +107,35 @@ function startGroggy(w: World, b: Boss) {
   b.groggyUntil = w.t + GROGGY.time;
   b.stunUntil = Math.max(b.stunUntil ?? 0, b.groggyUntil);
   b.charge = undefined;
+  b.counter = undefined; // 준비하던 카운터 패턴은 버림
   b.gauge = 0;
   b.groggyWait = false;
 }
 
-/** 준 피해로 게이지를 채우고, 가득 차면 그로기 (공략 중·땅속이면 기다림). 그로기 중에는 안 참 */
-export function addGauge(w: World, b: Boss, dmg: number, stun?: number) {
+/** 게이지 n 을 채우고, 가득 차면 그로기 (공략 중·땅속이면 기다림). 그로기 중에는 안 참 */
+function fill(w: World, b: Boss, n: number) {
   if (groggy(w, b) || b.groggyWait) return;
-  b.gauge = (b.gauge ?? 0) + (dmg / b.maxHp) * GROGGY.perHp * (stun ? GROGGY.stunMul : 1);
+  b.gauge = (b.gauge ?? 0) + n;
   if (b.gauge < GROGGY.full) return;
   if (b.mech || hidden(w, b)) b.groggyWait = true;
   else startGroggy(w, b);
+}
+
+/** 준 피해로 게이지를 채움 (기절 스킬은 stunMul 배) */
+export const addGauge = (w: World, b: Boss, dmg: number, stun?: number) =>
+  fill(w, b, (dmg / b.maxHp) * GROGGY.perHp * (stun ? GROGGY.stunMul : 1));
+
+/** 방장 폰만: W·E 가 틈(손님 피해는 + guest 초) 안에 맞으면 카운터 — 패턴 취소, 기절, 게이지 +gauge */
+export function tryCounter(w: World, b: Boss, guest: boolean): boolean {
+  const c = b.counter;
+  if (w.follower || !c || w.t < c.from || w.t > c.until + (guest ? COUNTER.guest : 0)) return false;
+  b.counter = undefined;
+  b.charge = undefined;
+  b.stunUntil = Math.max(b.stunUntil ?? 0, w.t + COUNTER.stun);
+  b.counterAt = w.t;
+  b.nextPatternAt = w.t + COUNTER.stun + COUNTER.rest;
+  fill(w, b, COUNTER.gauge);
+  return true;
 }
 
 /** 방장 폰만, 매 step: 공략이 끝났으면 성공 판정(+mechBonus), 기다리던 그로기 시작 */
