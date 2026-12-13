@@ -53,7 +53,7 @@ export class ArenaScene extends Phaser.Scene {
   private banner!: Phaser.GameObjects.Text;
   private small!: Phaser.GameObjects.Text;
   private bannerUntil = 0; private smallUntil = 0;
-  private seenMech?: number; private seenGroggy?: number; private seenPerfect = 0;
+  private seenMech?: number; private seenGroggy?: number; private seenCounter?: number; private seenPerfect = 0;
   private mechNames: Record<number, string> = {}; private bossName = '';
   private heartText!: Phaser.GameObjects.Text;
   private bossFull = 1;
@@ -139,7 +139,7 @@ export class ArenaScene extends Phaser.Scene {
     // 알림 (설계 8단계 4절): 공략 이름, 그로기!, 완벽!. 보스 값(mech·groggyUntil)을 보므로 손님 폰도 같음
     this.banner = label(this, 640, 170, '', 40, COLOR.gold).setStroke('#000000', 6).setOrigin(0.5).setDepth(92).setVisible(false);
     this.small = label(this, 640, 228, '', 26, COLOR.gold).setStroke('#000000', 5).setOrigin(0.5).setDepth(92).setVisible(false);
-    this.bannerUntil = this.smallUntil = 0; this.seenMech = this.seenGroggy = undefined; this.seenPerfect = 0;
+    this.bannerUntil = this.smallUntil = 0; this.seenMech = this.seenGroggy = this.seenCounter = undefined; this.seenPerfect = 0;
     this.mechNames = boss.mechs; this.bossName = boss.name;
     if (this.me < 0) label(this, 640, 110, '구경 중', 26).setOrigin(0.5, 0);
     this.perf = isPerf ? new Perf(this, this.w) : undefined;
@@ -257,13 +257,21 @@ export class ArenaScene extends Phaser.Scene {
     this.rageText.setText(rage > 1 ? `분노 ×${rage.toFixed(2)}` : '');
   }
 
-  /** 공략 시작 이름, 그로기!(번쩍임·진동), 완벽! — 보스 값이 새로 바뀐 것을 보고 띄움 (시각은 화면 시계: 일시정지 중에도 사라짐) */
+  /** 공략 시작 이름, 카운터!·그로기!(번쩍임·진동), 완벽! — 보스 값이 새로 바뀐 것을 보고 띄움 (시각은 화면 시계: 일시정지 중에도 사라짐) */
   private alerts() {
     const now = this.time.now / 1000, m = this.w.bosses.find(b => b.mech)?.mech;
     if (m && m.t0 !== this.seenMech) {
       this.seenMech = m.t0;
       this.banner.setText(`${this.bossName}의 ${this.mechNames[m.n] ?? '공략'}!`).setColor(COLOR.warn).setFontSize(36).setVisible(true);
       this.bannerUntil = now + 1.2;
+    }
+    const c = Math.max(-1, ...this.w.bosses.map(b => b.counterAt ?? -1)); // 같은 프레임 그로기면 그로기 글자가 이김 (뒤에 씀)
+    if (c >= 0 && c !== this.seenCounter) {
+      this.seenCounter = c;
+      this.banner.setText('카운터!').setColor('#7cc4ff').setFontSize(52).setVisible(true);
+      this.bannerUntil = now + 0.9;
+      this.cameras.main.flash(120, 90, 170, 255);
+      if (vibeOn()) navigator.vibrate?.(40);
     }
     const g = this.w.bosses.find(b => b.groggyUntil !== undefined && this.w.t < b.groggyUntil)?.groggyUntil;
     if (g !== undefined && g !== this.seenGroggy) {

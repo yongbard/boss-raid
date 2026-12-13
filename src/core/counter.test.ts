@@ -164,3 +164,23 @@ test('손님 폰은 판정 안 함', () => {
   hurt(w, b, 10, undefined, undefined, undefined, 'w');
   expect(b.counter).toBeDefined();
 });
+
+test('실제 버섯왕: 준비가 오고, 틈에 수문장 W 를 맞히면 카운터', async () => {
+  const { createMushroom, thinkMushroom } = await import('./mushroom');
+  const { specOf, statsOf } = await import('./stats');
+  const { CHARS } = await import('../data/characters');
+  const spec = specOf(CHARS.guard, statsOf(CHARS.guard, 5, { str: 0, int: 0, agi: 0 }), { q: 1, w: 1, e: 1, r: 0 });
+  const w = createWorld(3, 1, createMushroom, { specs: [spec] }), p = w.players[0], b = w.bosses[0];
+  let preps = 0, seen = -1;
+  for (let i = 0; i < 60 * 90 && b.counterAt === undefined; i++) {
+    const c = b.counter;
+    if (c && c.from !== seen) { seen = c.from; preps++; }
+    p.hp = p.maxHp; p.mana = 999; p.cds.w = 0;
+    const open = c && w.t >= c.from + 0.05 && w.t <= c.until;
+    if (open) { p.x = b.x; p.y = b.y + b.r + 60; } // 보스 바로 아래에서 위로 돌진
+    step(w, DT, [{ id: 0, mx: 0, my: 0, ...(open ? { cast: 'w' as const, aim: { x: 0, y: -100 } } : {}) }], thinkMushroom);
+  }
+  expect(preps).toBeGreaterThan(0);
+  expect(b.counterAt).toBeDefined();
+  expect(b.stunUntil).toBeGreaterThan(b.counterAt!);
+});

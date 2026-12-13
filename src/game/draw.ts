@@ -7,6 +7,9 @@ import { dir8, newLook, pick, updateLook, type Look } from './look';
 import { hidden, isActive, started } from '../core/world';
 import { groggy } from '../core/boss';
 import { GROGGY } from '../data/groggy';
+import { COUNTER } from '../data/counter';
+
+const COUNTER_BLUE = 0x40a0ff;
 import { QUEEN } from '../data/queen';
 import { DEEP } from '../data/deep';
 import { ARENA_R } from '../data/arena';
@@ -47,6 +50,7 @@ export class Drawer {
   private hurtUntil = new Map<number, number>(); // 사람마다 빨갛게 보일 때까지
   private theme: number;
   private burst: Phaser.GameObjects.Particles.ParticleEmitter;
+  private blue = new Set<string>(); // 카운터 틈이라 파랗게 칠한 보스 그림
   private burstSeen = new Set<number>(); // 이미 터짐 입자를 낸 장판 id (지금 있는 것만)
   private decals: Decals;
   private shows: { kind: Show; x: number; y: number; a: number; len: number; w: number; t0: number }[] = []; // 한 번 띄우는 연출 (장판·움직임이 끝난 뒤에도 잠깐)
@@ -126,6 +130,7 @@ export class Drawer {
       const m = this.puppet('b' + b.id, this.boss, w, b.x, b.y, b.nextPatternAt, 0.6, face, face, true);
       this.struck(w, me, 'b' + b.id, b.hp, b.x, b.y);
       this.dazed(w, b);
+      this.poised(w, b);
       if (m) g.fillStyle(0x000000, 0.32).fillEllipse(b.x, b.y, b.r * 2, b.r * 0.75);
       else g.fillStyle(C.boss, 1).fillCircle(b.x, b.y, b.r).lineStyle(4, 0x3a2410, 1).strokeCircle(b.x, b.y, b.r);
       const barY = m ? b.y - m.frameHeight * m.originY - 10 : b.y - b.r - 18;
@@ -242,6 +247,22 @@ export class Drawer {
       const a = w.t * 3 + (i * Math.PI * 2) / 3;
       this.decals.img('fx_spark', s.x + Math.cos(a) * 36, top + Math.sin(a) * 10, 30, 30, { rot: w.t * 4, tint: 0xffe070, add: true, depth: 5 });
     }
+  }
+
+  /** 카운터: 준비 동안 발밑에 흰 원이 차오르고, 틈 동안 그림이 파랗게 + 파란 고리 */
+  private poised(w: World, b: World['bosses'][number]) {
+    const key = 'b' + b.id, s = this.puppets.get(key)?.sprite, c = b.counter;
+    const open = !!c && w.t >= c.from && w.t <= c.until;
+    if (s && open) { s.setTint(COUNTER_BLUE).setTintMode(Phaser.TintModes.FILL); this.blue.add(key); }
+    else if (s && this.blue.delete(key)) s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
+    if (!c || w.t > c.until) return;
+    const d = b.r * 2.4;
+    if (!open) {
+      const k = 1 - (c.from - w.t) / COUNTER.prep;
+      if (!this.decals.img('fx_tele_fill', b.x, b.y, d * k, d * k * 0.45, { tint: 0xffffff, alpha: 0.5, depth: 2.6 }))
+        this.top.fillStyle(0xffffff, 0.4).fillEllipse(b.x, b.y, d * k, d * k * 0.45);
+    } else if (!this.decals.img('fx_tele_circle', b.x, b.y, d * 1.2, d * 0.55, { tint: COUNTER_BLUE, add: true, depth: 2.6 }))
+      this.top.lineStyle(6, COUNTER_BLUE, 1).strokeEllipse(b.x, b.y, d * 1.2, d * 0.55);
   }
 
   /** 피해 숫자: 떠오르며 사라짐 */
