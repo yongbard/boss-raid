@@ -237,7 +237,7 @@ const firstThink = (seed: number, mods: typeof DIFFICULTY.expert, ratio: number)
   const w = createWorld(seed, 1, createQueen, { mods }), b = w.bosses[0];
   b.hp = b.maxHp * ratio; b.nextPatternAt = 0; b.finaleDone = true; b.mech1Done = true; // 3구간 첫 즉사는 따로 시험(boss.test)
   thinkQueen(w, b);
-  return w.pendingEvents.map(e => (e as { pattern: number }).pattern);
+  return [...w.pendingEvents.map(e => (e as { pattern: number }).pattern), ...(b.counter ? [b.counter.n] : [])]; // 카운터 패턴은 준비부터
 };
 
 test('expert 3구간: 패턴 둘을 같이 쓰고, solo(3·5·8·9)는 섞이지 않음', () => {
@@ -245,7 +245,7 @@ test('expert 3구간: 패턴 둘을 같이 쓰고, solo(3·5·8·9)는 섞이지
   for (let seed = 0; seed < 40; seed++) {
     const ns = firstThink(seed, DIFFICULTY.expert, 0.2);
     if (ns.length === 2) { twos++; expect(ns.some(n => SOLO.includes(n))).toBe(false); expect(ns[0]).not.toBe(ns[1]); }
-    else expect(SOLO).toContain(ns[0]);
+    else expect([...SOLO, 1, 4]).toContain(ns[0]); // 혼자 쓰는 것: solo 또는 카운터 차례(1·4)
   }
   expect(twos).toBeGreaterThan(0);
 });

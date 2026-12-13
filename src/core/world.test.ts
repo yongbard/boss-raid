@@ -440,7 +440,7 @@ test('방패 돌진의 dmg 사건에는 기절 시간', () => {
   const p = w.players[0], b = w.bosses[0];
   p.x = 0; p.y = b.y + b.r + PLAYER.r + 150;
   const ev = [...run(w, DT, { cast: 'w' }), ...run(w, 0.4)];
-  expect(ev).toContainEqual({ type: 'dmg', target: b.id, dmg: 94, stun: 0.5 });
+  expect(ev).toContainEqual({ type: 'dmg', target: b.id, dmg: 94, stun: 0.5, key: 'w' });
 });
 
 test('내 장판(성좌)도 dmg 사건', () => {
@@ -637,4 +637,23 @@ test('틱 장판 피해 사건에는 tick 표시, 한 번 장판·탄에는 없�
   const shots = [...run(w, 0.05), ...run(w, 2, { cast: 'q' })].filter(e => e.type === 'dmg');
   expect(shots.length).toBeGreaterThan(1);
   expect(shots.some(e => 'tick' in e)).toBe(false);
+});
+
+test('w·e 피해 사건에 key, Q·R 은 없음 (카운터 판정용)', () => {
+  const lv = { q: 1, w: 1, e: 1, r: 1 };
+  const keys = (char: CharId, cast: 'q' | 'w' | 'e' | 'r') => {
+    const spec = specOf(CHARS[char], statsOf(CHARS[char], 1, { str: 0, int: 0, agi: 0 }), lv);
+    spec.maxMana = 1000;
+    const w = createWorld(1, 1, dummy(1e6), { specs: [spec] });
+    const p = w.players[0], b = w.bosses[0];
+    p.mana = 1000; p.x = 0; p.y = b.y + 250;
+    const ev = [...run(w, DT, { cast, aim: { x: 0, y: -250 } }), ...run(w, 3)];
+    return [...new Set(ev.filter(e => e.type === 'dmg').map(e => (e as { key?: string }).key ?? '-'))];
+  };
+  expect(keys('archer', 'w')).toEqual(['w']);
+  expect(keys('archer', 'e')).toEqual(['e']);
+  expect(keys('guard', 'w')).toEqual(['w']);
+  expect(keys('guard', 'e')).toEqual(['e']);
+  expect(keys('archer', 'q')).toEqual(['-']);
+  expect(keys('guard', 'r')).toEqual(['-']);
 });

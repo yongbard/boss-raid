@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Add, Aim, Boss, Bullet, Fx, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
+import type { Add, Aim, Boss, Bullet, CastKey, Fx, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
@@ -7,7 +7,7 @@ import { DEFAULT_SPEC, PLAYER } from '../data/player';
 import { HARD_MODS } from '../data/difficulty';
 import { armorFactor } from './stats';
 import { aimAt, hidden, targets } from './aim';
-import { addGauge, bossTick, groggy } from './boss';
+import { addGauge, bossTick, groggy, tryCounter } from './boss';
 import { GROGGY } from '../data/groggy';
 
 export function createWorld(seed: number, playerCount: number, bossFactory: (w: World) => Boss[],
@@ -95,12 +95,14 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
 
 /** 보스·졸개 피해는 모두 여기로. 보스 무적(성능 시험)이면 보스는 안 깎는다. stun 은 보스만 기절.
  *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄). tick = 계속 장판의 한 번 (그리는 쪽이 타격감을 작게) */
-export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean) {
+export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean, key?: CastKey, guest = false) {
   const isBoss = w.bosses.includes(t as Boss);
   if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg * (isBoss && groggy(w, t as Boss) ? GROGGY.dmgMul : 1); // 그로기 중 2배 (사건은 곱하기 전 값: 방장이 다시 곱함)
   if (isBoss && !w.follower) addGauge(w, t as Boss, dmg, stun); // 손님은 방장 값을 받음
   if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
-  ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}) });
+  const we = key === 'w' || key === 'e' ? key : undefined; // 카운터는 W·E 만
+  if (we && isBoss) tryCounter(w, t as Boss, guest);
+  ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}), ...(we ? { key: we } : {}) });
 }
 
 export { hidden };
@@ -108,7 +110,7 @@ export { hidden };
 /** W·E·R: 배웠고, 대기가 끝났고, 마나가 있고, 효과를 냈을 때만 마나·대기를 쓴다 */
 function castSkill(w: World, p: Player, k: SkillKey, aim?: Aim) {
   const s = p.spec[k];
-  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s, aim)) return;
+  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s, k, aim)) return;
   p.mana -= s.mana;
   p.cds[k] = w.t + s.cd;
   const pv = p.spec.passive;
@@ -119,7 +121,7 @@ function castSkill(w: World, p: Player, k: SkillKey, aim?: Aim) {
 }
 
 /** 스킬 효과. 쓰지 못하면 false */
-function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
+function applySkill(w: World, p: Player, s: SkillSpec, k: SkillKey, aim?: Aim): boolean {
   switch (s.kind) {
     case 'blink': {
       const t = aimAt(w, p, s, aim), d = Math.hypot(t.x - p.x, t.y - p.y);
@@ -127,19 +129,19 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
       p.shieldUntil = Math.max(p.shieldUntil, w.t + s.time);
       return true;
     }
-    case 'wave': wave(w, p, s, aim); return true;
+    case 'wave': wave(w, p, s, k, aim); return true;
     case 'dash': case 'leap': {
       const t = aimAt(w, p, s, aim), d = Math.hypot(t.x - p.x, t.y - p.y);
       const dx = d > 0 ? (t.x - p.x) / d : p.dirX, dy = d > 0 ? (t.y - p.y) / d : p.dirY;
-      p.dash = s.kind === 'dash' ? { dx, dy, left: s.dist, speed: s.speed, dmg: s.dmg * power(w, p), stun: s.stun }
-        : { dx, dy, left: d, speed: s.speed, dmg: 0, stun: 0, noHit: true, land: { dmg: s.dmg * power(w, p), r: s.r, stun: s.stun } };
+      p.dash = s.kind === 'dash' ? { dx, dy, left: s.dist, speed: s.speed, dmg: s.dmg * power(w, p), stun: s.stun, key: k }
+        : { dx, dy, left: d, speed: s.speed, dmg: 0, stun: 0, noHit: true, land: { dmg: s.dmg * power(w, p), r: s.r, stun: s.stun }, key: k };
       return true;
     }
     case 'zone': {
       const t = aimAt(w, p, s, aim);
       const shape: Shape = s.shape === 'circle' ? { k: 'circle', x: t.x, y: t.y, r: s.size }
         : { k: 'tri', pts: [0, 1, 2].map(i => ({ x: t.x + Math.cos(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size, y: t.y + Math.sin(-Math.PI / 2 + i * 2 * Math.PI / 3) * s.size })) };
-      addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true, fx: s.shape === 'tri' ? 'stars' : s.tick ? 'rain' : 'blast' });
+      addHazard(w, shape, { warn: 0, active: s.time, dmg: s.dmg * power(w, p), tick: s.tick, byPlayer: true, fx: s.shape === 'tri' ? 'stars' : s.tick ? 'rain' : 'blast' }).key = k;
       return true;
     }
     case 'meteors': {
@@ -147,7 +149,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
       for (let i = 0; i < s.count; i++) {
         const a = w.rng() * Math.PI * 2, d = Math.sqrt(w.rng()) * s.spread;
         addHazard(w, { k: 'circle', x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d, r: s.r },
-          { warn: s.over * i / s.count, active: 0.2, dmg: s.dmg * power(w, p), byPlayer: true, fx: 'meteor' });
+          { warn: s.over * i / s.count, active: 0.2, dmg: s.dmg * power(w, p), byPlayer: true, fx: 'meteor' }).key = k;
       }
       return true;
     }
@@ -157,7 +159,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
       p.dash = { dx: -Math.cos(a), dy: -Math.sin(a), left: s.dist, speed: s.speed, dmg: 0, stun: 0, noHit: true };
       for (let i = 0; i < s.arrows; i++) {
         const b = a + (i - (s.arrows - 1) / 2) * s.spread;
-        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * power(w, p), until: w.t + s.range / s.speed, by: p.id });
+        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * power(w, p), until: w.t + s.range / s.speed, by: p.id, key: k });
       }
       return true;
     }
@@ -166,10 +168,10 @@ function applySkill(w: World, p: Player, s: SkillSpec, aim?: Aim): boolean {
 }
 
 /** 방패 강타·대지 가르기: 내 자리에서 겨눈 쪽 사각형, 바로 한 번 */
-function wave(w: World, p: Player, s: Extract<SkillSpec, { kind: 'wave' }>, aim?: Aim) {
+function wave(w: World, p: Player, s: Extract<SkillSpec, { kind: 'wave' }>, k: CastKey, aim?: Aim) {
   const t = aimAt(w, p, s, aim);
   addHazard(w, { k: 'rect', x: p.x, y: p.y, angle: Math.atan2(t.y - p.y, t.x - p.x), len: s.len, w: s.w },
-    { warn: 0, active: 0.1, dmg: s.dmg * power(w, p), byPlayer: true, fx: s.len <= 200 ? 'slash' : 'fissure' });
+    { warn: 0, active: 0.1, dmg: s.dmg * power(w, p), byPlayer: true, fx: s.len <= 200 ? 'slash' : 'fissure' }).key = k;
 }
 
 /** Q: 한 번 누르면 한 번. 겨눈 쪽으로 쏘기 또는 강타, 마나가 모자라면 안 나감 */
@@ -180,8 +182,8 @@ function castQ(w: World, p: Player, moving: boolean, aim?: Aim) {
   const t = aimAt(w, p, q, aim), a = Math.atan2(t.y - p.y, t.x - p.x);
   if (q.kind === 'shot')
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(a) * q.speed, vy: Math.sin(a) * q.speed,
-      dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id });
-  else wave(w, p, q, aim);
+      dmg: q.dmg * power(w, p), until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id, key: 'q' });
+  else wave(w, p, q, 'q', aim);
   const pv = p.spec.passive;
   p.nextShotAt = w.t + q.cd * (moving && pv.kind === 'moveCd' ? pv.mul : 1); // 궁수: 움직이며 쏘면 빨리
 }
@@ -192,10 +194,10 @@ function dashStep(w: World, p: Player, dt: number, ev: GameEvent[]) {
   p.x += d.dx * s; p.y += d.dy * s; d.left -= s;
   clampToArena(p, PLAYER.r);
   const hit = d.noHit ? undefined : targets(w).find(t => Math.hypot(t.x - p.x, t.y - p.y) <= t.r + PLAYER.r);
-  if (hit) hurt(w, hit, d.dmg, ev, d.stun);
+  if (hit) hurt(w, hit, d.dmg, ev, d.stun, undefined, d.key);
   if (hit || d.left <= 1e-9) {
     p.dash = undefined;
-    if (d.land) addHazard(w, { k: 'circle', x: p.x, y: p.y, r: d.land.r }, { warn: 0, active: 0.1, dmg: d.land.dmg, byPlayer: true, stun: d.land.stun, fx: 'shock' });
+    if (d.land) addHazard(w, { k: 'circle', x: p.x, y: p.y, r: d.land.r }, { warn: 0, active: 0.1, dmg: d.land.dmg, byPlayer: true, stun: d.land.stun, fx: 'shock' }).key = d.key;
   }
 }
 
@@ -296,7 +298,7 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (s.ghost) return true; // 다른 사람 탄: 그 사람 폰이 맞힘을 계산
     const hit = targets(w).find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
     if (!hit) return true;
-    hurt(w, hit, s.dmg, ev);
+    hurt(w, hit, s.dmg, ev, undefined, undefined, s.key);
     s.hit?.add(hit.id);
     return !!s.pierce;
   });
@@ -326,8 +328,8 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
       if (!touches(s, t)) continue;
       if (h.tick) {
         const last = h.lastTick.get(t.id);
-        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev, undefined, true); }
-      } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg, ev, h.stun); }
+        if (last === undefined || w.t - last >= h.tick - 1e-9) { h.lastTick.set(t.id, w.t); hurt(w, t, h.dmg, ev, undefined, true, last === undefined ? h.key : undefined); } // 카운터는 첫 틱만
+      } else if (!h.hit.has(t.id)) { h.hit.add(t.id); hurt(w, t, h.dmg, ev, h.stun, undefined, h.key); }
     }
   }
 

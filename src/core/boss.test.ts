@@ -11,7 +11,7 @@ function think(w: World, b: Boss, f: (w: World, b: Boss) => void = thinkMushroom
   w.pendingEvents = [];
   b.nextPatternAt = 0;
   f(w, b);
-  return w.pendingEvents.map(e => (e as { pattern: number }).pattern);
+  return [...w.pendingEvents.map(e => (e as { pattern: number }).pattern), ...(b.counter ? [b.counter.n] : [])]; // 카운터 패턴은 준비부터
 }
 
 test('쿨이 안 끝난 패턴은 고르지 않는다', () => {
