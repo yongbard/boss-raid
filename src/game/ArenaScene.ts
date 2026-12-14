@@ -23,6 +23,7 @@ import { STAGES } from '../data/stages';
 import { EQUIP } from '../data/equip';
 import { SHOP } from '../data/items';
 import { DEFAULT_SPEC } from '../data/player';
+import { RUNES } from '../data/runes';
 import { NET } from '../data/net';
 import type { Session } from '../net/session';
 import type { InMsg, PeerMsg } from '../net/protocol';
@@ -320,6 +321,8 @@ export class ArenaScene extends Phaser.Scene {
     if (r?.last?.win && r.last.perfect) label(this, 640, 322, `완벽 공략 ×${r.last.perfect}: 장비 ${r.last.perfect}개 더`, 20, COLOR.gold)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     if (got.length) label(this, 640, 356, `얻은 장비: ${got.join(', ')}`, 22).setAlign('center').setWordWrapWidth(500)
+      .setOrigin(0.5).setScrollFactor(0).setDepth(201);
+    if (r?.last?.win && r.last.runes?.length) label(this, 640, 384, `얻은 룬: ${r.last.runes.map(id => RUNES[id].name).join(', ')}`, 20, COLOR.muted)
       .setOrigin(0.5).setScrollFactor(0).setDepth(201);
     button(this, 640, 420, next, go, 34, 'gold');
   }
