@@ -195,3 +195,174 @@ test('이어치기: W 가 맞으면 Q 쿨 지금으로', () => {
   f.cast('w', 0.1);
   expect(f.p.nextShotAt).toBeLessThan(1);
 });
+
+// ── 9c 룬 15 ──
+import { canPay } from './world';
+
+test('9c 숫자: 가속·무거움·길게·빠른 틱·먼 걸음·기절 강화', () => {
+  expect(v(applyRunes(shot, ['swift'], 'q', 1.4, 100))).toMatchObject({ speed: 900 * 1.6, range: 600 });
+  const h = v(applyRunes(shot, ['heavy'], 'q', 1.4, 100));
+  expect(h.speed).toBeCloseTo(540); expect(h.dmg).toBeCloseTo(135);
+  const t = v(applyRunes(tick, ['linger', 'quick'], 'w', 10, 50));
+  expect(t.time).toBeCloseTo(4.8); expect(t.tick).toBeCloseTo(0.5 * (1 - 0.24));
+  expect([dash, blink, back].map(s => v(applyRunes(s, ['stride'], 'e', 10, 50)).dist)).toEqual([308, 308, 280]);
+  expect(v(applyRunes(leap, ['stride'], 'e', 45, 50)).range).toBeCloseTo(630);
+  expect(v(applyRunes(dash, ['daze'], 'w', 12, 50)).stun).toBeCloseTo(0.75);
+  expect(applyRunes(dash, ['charge', 'blood'], 'w', 12, 50).mod).toMatchObject({ charges: 2, blood: 0.05 });
+});
+
+test('9c 태그·전설 칸', () => {
+  expect(canSlot('linger', zone, 'w')).toBe(false);
+  expect(canSlot('linger', tick, 'w')).toBe(true);
+  expect(canSlot('daze', dash, 'w')).toBe(true);
+  expect(canSlot('daze', shot, 'w')).toBe(false);
+  expect(canSlot('riposte', shot, 'q')).toBe(false);
+  expect(canSlot('charge', wave, 'q')).toBe(false);
+  expect(canSlot('charge', blink, 'e')).toBe(true);
+  expect(canSlot('frenzy', leap, 'r')).toBe(true);
+  expect(canSlot('frenzy', shot, 'q')).toBe(false);
+  expect(canSlot('fork', leap, 'r')).toBe(false);
+});
+
+test('귀환: 관통 화살은 끝에서 돌아와 다시 맞힘 (0.7)', () => {
+  const f = fight('archer', { q: ['boomer', null, null] });
+  f.cast('q', 2);
+  const d = f.dmgs().map(e => e.dmg);
+  expect(d.length).toBe(2);
+  expect(d[1]).toBeCloseTo(d[0] * 0.7);
+});
+
+test('귀환: 안 꿰뚫는 별똥은 맞은 곳에서 돌아섬, 같은 보스를 바로 다시 안 맞힘', () => {
+  const f = fight('astro', { q: ['boomer', null, null] });
+  f.cast('q', 0.5);
+  expect(f.dmgs().length).toBe(1);
+  expect(f.w.shots.length).toBe(1);
+  expect(f.w.shots[0].vy).toBeGreaterThan(0); // 위로 쐈다가 아래로
+});
+
+test('서리: 보스 slowUntil, 사건 slow, 손님 서리는 방장이 검', () => {
+  const f = fight('archer', {});
+  const ev: ReturnType<typeof step> = [];
+  hurt(f.w, f.b, 10, ev, undefined, undefined, { key: 'w', by: 0, mod: { frost: 2 } });
+  expect(f.b.slowUntil).toBeCloseTo(f.w.t + 2);
+  expect(ev[0]).toMatchObject({ slow: 2 });
+  const g = fight('archer', {});
+  applyDmg(g.w, [{ type: 'dmg', target: g.b.id, dmg: 10, slow: 1.6 }]);
+  expect(g.b.slowUntil).toBeCloseTo(1.6);
+});
+
+test('처형: 보스 체력 30% 아래면 피해 × 1.4', () => {
+  const f = fight('archer', {});
+  f.b.hp = 2e5;
+  hurt(f.w, f.b, 100, undefined, undefined, undefined, { key: 'q', by: 0, mod: { exec: 0.4 } });
+  expect(f.b.hp).toBeCloseTo(2e5 - 140);
+  f.b.hp = 5e5;
+  hurt(f.w, f.b, 100, undefined, undefined, undefined, { key: 'q', by: 0, mod: { exec: 0.4 } });
+  expect(f.b.hp).toBeCloseTo(5e5 - 100);
+});
+
+test('카운터 강화: 틈에 맞으면 같은 피해 한 번 더 + 이 스킬 쿨 초기화', () => {
+  const f = fight('archer', {});
+  f.b.counter = { n: 1, from: 0, until: 1 };
+  f.p.cds.w = 50;
+  const ev: ReturnType<typeof step> = [];
+  hurt(f.w, f.b, 100, ev, undefined, undefined, { key: 'w', by: 0, mod: { riposte: 1 } });
+  expect(ev.filter(e => e.type === 'dmg').map(e => (e as { dmg: number }).dmg)).toEqual([100, 100]);
+  expect(f.p.cds.w).toBe(f.w.t);
+  expect(f.b.counterAt).toBe(f.w.t);
+});
+
+test('흡혈·마나 흡수·증폭', () => {
+  const f = fight('archer', {});
+  f.p.hp = 100; f.p.mana = 0;
+  hurt(f.w, f.b, 1000, undefined, undefined, undefined, { key: 'q', by: 0, mod: { leech: 0.02, siphon: 5, amp: 0.3 } });
+  expect(f.p.hp).toBeCloseTo(120);
+  expect(f.p.mana).toBe(5);
+  expect(f.p.amp).toBe(0.3);
+  hurt(f.w, f.b, 1000, undefined, undefined, true, { key: 'q', by: 0, mod: { siphon: 5 } }); // 틱은 마나 흡수 없음
+  expect(f.p.mana).toBe(5);
+  f.p.mana = 9999;
+  f.cast('q');
+  expect(f.w.shots[0].dmg).toBeCloseTo(f.spec.q.dmg * 1.3);
+  expect(f.p.amp).toBeUndefined();
+});
+
+test('충전: W 두 번 바로, 셋째는 쿨', () => {
+  const f = fight('archer', { w: ['charge', null, null] });
+  f.cast('w'); f.cast('w'); f.cast('w');
+  expect(mine(f.w).length).toBe(2);
+  expect(f.p.cds.w).toBeCloseTo(f.w.t - 2 * DT + 2 * f.spec.w!.cd, 1);
+});
+
+test('희생: 쓸 때 최대 체력 5%', () => {
+  const f = fight('archer', { q: ['blood', null, null] });
+  f.p.spec.hpRegen = 0;
+  const hp = f.p.hp;
+  f.cast('q');
+  expect(f.p.hp).toBeCloseTo(hp - f.p.maxHp * 0.05);
+});
+
+// ── 전설 ──
+const R1 = { q: 1, w: 1, e: 1, r: 1 };
+
+test('폭주: Q·W·E 쿨 × 0.5 (바닥 0.5초), 피해 × 0.7, legend', () => {
+  const s = statsOf(CHARS.archer, 5, { str: 0, int: 0, agi: 0 });
+  const base = specOf(CHARS.archer, s, R1), f = specOf(CHARS.archer, s, R1, {}, { r: ['frenzy'] });
+  expect(f.legend).toBe('frenzy');
+  expect(f.w!.cd).toBeCloseTo(base.w!.cd * 0.5);
+  expect(f.q.dmg).toBeCloseTo(base.q.dmg * 0.7);
+  expect(f.q.cd).toBeCloseTo(Math.max(0.5, base.q.cd * 0.5));
+  expect(f.r).toEqual(base.r);
+  expect(specOf(CHARS.archer, s, R1, {}, { r: ['fork'] }).legend).toBeUndefined();
+});
+
+test('쌍둥이 별: Q 를 쓰면 W 장판도 (피해 0.5, W 쿨 그대로)', () => {
+  const f = fight('archer', { r: ['twin'] }, R1);
+  f.cast('q');
+  const z = mine(f.w)[0];
+  expect(z.dmg).toBeCloseTo(f.spec.w!.dmg * 0.5 as number);
+  expect(f.p.cds.w).toBe(0);
+});
+
+test('되감기: R 을 쓰면 Q·W·E 쿨 초기화', () => {
+  const f = fight('archer', { r: ['rewind'] }, R1);
+  f.cast('w'); f.cast('e', 0.3);
+  expect(f.p.cds.w).toBeGreaterThan(f.w.t);
+  f.cast('r');
+  expect(f.p.cds.w).toBeLessThanOrEqual(f.w.t);
+  expect(f.p.cds.e).toBeLessThanOrEqual(f.w.t);
+});
+
+test('그림자 분신: R 자리에 8초, Q 를 분신 자리에서 한 번 더 (0.5)', () => {
+  const f = fight('archer', { r: ['shadow'] }, R1);
+  f.cast('r');
+  expect(f.p.shadow).toMatchObject({ x: f.p.x, y: f.p.y });
+  expect(f.p.shadow!.until).toBeCloseTo(f.w.t + 8);
+  const sx = f.p.shadow!.x;
+  f.p.x += 200;
+  f.w.shots = [];
+  f.cast('q');
+  expect(f.w.shots.length).toBe(2);
+  expect(f.w.shots.map(s => s.dmg).sort((a, b) => a - b)[0]).toBeCloseTo(f.spec.q.dmg * 0.5);
+  expect(f.p.x).toBeCloseTo(sx + 200); // 잠깐 옮겼다 돌아옴
+});
+
+test('피의 계약: 마나 대신 체력, 피해 × 1.6', () => {
+  const f = fight('archer', { r: ['pact'] }, R1);
+  f.p.mana = 0; f.p.spec.hpRegen = 0;
+  const hp = f.p.hp;
+  f.run(DT, { cast: 'q', aim: { x: 0, y: -1 } });
+  expect(f.p.hp).toBeCloseTo(hp - f.spec.q.mana);
+  expect(f.w.shots[0].dmg).toBeCloseTo(f.spec.q.dmg * 1.6);
+  f.p.hp = 5;
+  expect(canPay(f.p, f.spec.q.mana)).toBe(false);
+});
+
+test('처형자: 그로기 보스에게 × 1.5 (그로기 2배와 따로)', () => {
+  const f = fight('archer', { r: ['reaper'] }, R1);
+  f.b.groggyUntil = 99;
+  const ev: ReturnType<typeof step> = [];
+  hurt(f.w, f.b, 100, ev, undefined, undefined, { key: 'q', by: 0 });
+  expect(f.b.hp).toBeCloseTo(1e6 - 100 * 1.5 * GROGGY.dmgMul);
+  expect(ev[0]).toMatchObject({ dmg: 150 });
+});

@@ -138,6 +138,8 @@ export class Drawer {
       g.fillStyle(0xd04a3a, 1).fillRect(b.x - b.r, barY, (b.r * 2 * b.hp) / b.maxHp, 8);
     }
     for (const p of w.players) {
+      const sh = p.shadow; // 전설 그림자 분신: 보라 그림자 + 고리 (끝 1초 전 옅게)
+      if (sh && w.t < sh.until) g.fillStyle(0x2a1840, 0.6).fillCircle(sh.x, sh.y, PLAYER.r).lineStyle(3, 0xb48cff, sh.until - w.t < 1 ? 0.4 : 0.9).strokeCircle(sh.x, sh.y, PLAYER.r + 4);
       const boss = w.bosses[0], gy = p.y + PLAYER.r;
       const buffed = w.t < p.shieldUntil; // 보호막 물약·별걸음
       const m = this.puppet('p' + p.id, this.chars[p.id] ?? 'archer', w, p.x, gy, p.nextShotAt, 0.45, { x: p.dirX, y: p.dirY }, boss ? { x: boss.x - p.x, y: boss.y - p.y } : undefined, p.alive, p.cds.w + p.cds.e + p.cds.r);

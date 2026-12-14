@@ -152,17 +152,17 @@ test('완벽 공략 횟수만큼 장비를 더 굴리고 2 에서 멈춤 (8b)', 
 });
 
 // ── 룬 (9b) ──
-import { offerOf, playerSpec, runesOf, slotRune, takeOffer, unslotRune } from './run';
+import { buyRune, hasCard, isCard, offerOf, playerSpec, price, runePrice, runesOf, sellRune, shopRunes, slotRune, takeOffer, unslotRune, type Offer } from './run';
 import { canSlot } from './runes';
 import { CHARS } from '../data/characters';
-import { RUNE } from '../data/runes';
+import { RUNE, RUNES, type CardId } from '../data/runes';
 
 test('판 시작에 3택1, 고르면 가방에, 다음은 1보스 뒤', () => {
   const r = newRun('archer', 'hard', 5);
   const o = offerOf(r)!;
   expect(o.length).toBe(3);
   expect(new Set(o).size).toBe(3);
-  for (const id of o) expect((['q', 'w', 'e'] as const).some(k => canSlot(id, CHARS.archer[k], k))).toBe(true);
+  for (const id of o) expect(isCard(id) || (['q', 'w', 'e', 'r'] as const).some(k => canSlot(id, CHARS.archer[k], k))).toBe(true);
   expect(takeOffer(r, 1)).toBe(true);
   expect(runesOf(r).bag).toEqual([o[1]]);
   expect(offerOf(r)).toBeNull();
@@ -228,5 +228,107 @@ test('parseSave 룬 검사', () => {
   expect(s.runes!.slots.e).toEqual([null, null, null]);
   expect([...s.runes!.bag].sort()).toEqual(['fork', 'fork', 'fork']);
   expect(s.runes!.picked).toBe(0);
-  expect(parseSave(JSON.stringify(newRun('archer', 'hard', 1)))!.runes).toEqual({ bag: [], slots: { q: [null, null, null], w: [null, null, null], e: [null, null, null] }, picked: 0 });
+  expect(parseSave(JSON.stringify(newRun('archer', 'hard', 1)))!.runes).toEqual({ bag: [], slots: { q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null] }, picked: 0 });
+});
+
+// ── 9c 판 카드·상점 룬·팔기·R 칸 ──
+/** c 카드가 나오는 판을 찾아 그 카드를 고름 */
+function withCard(c: CardId) {
+  for (let seed = 0; seed < 2000; seed++) {
+    const r = newRun('archer', 'hard', seed), i = offerOf(r)!.indexOf(c as Offer);
+    if (i >= 0) { const before = structuredClone(r); expect(takeOffer(r, i)).toBe(true); return { r, before }; }
+  }
+  throw new Error('no ' + c);
+}
+
+test('판 카드: 목숨·홈·룬 꾸러미, 같은 카드는 다시 안 나옴', () => {
+  const life = withCard('life');
+  expect(life.r.lives).toBe(life.before.lives + 1);
+  expect(runesOf(life.r).picked).toBe(1);
+  const slot = withCard('slotW');
+  expect(runesOf(slot.r).slots.w.length).toBe(4);
+  const pack = withCard('runes');
+  expect(runesOf(pack.r).bag.length).toBe(2);
+  expect(runesOf(pack.r).bag.every(id => RUNES[id].rarity !== 'legend')).toBe(true);
+  for (let i = 0; i < 2; i++) { winStage(slot.r); expect(offerOf(slot.r)!.some(x => x === 'slotQ' || x === 'slotW' || x === 'slotE')).toBe(false); takeOffer(slot.r, 0); }
+});
+
+test('판 카드: 황금 골드 × 1.5, 강인함 체력 × 1.15, 단골 상점 × 0.7', () => {
+  const g = withCard('gold'), plain = structuredClone(g.before);
+  expect(winStage(g.r).gold).toBe(Math.round(winStage(plain).gold * 1.5));
+  const h = withCard('hp');
+  expect(playerSpec(h.r).maxHp).toBeCloseTo(playerSpec(h.before).maxHp * 1.15);
+  const d = withCard('discount');
+  expect(hasCard(d.r, 'discount')).toBe(true);
+  expect(price(d.r, 'feather')).toBe(420);
+  d.r.gold = 1000;
+  expect(buy(d.r, 'hp')).toBe('ok');
+  expect(d.r.gold).toBe(1000 - 35);
+});
+
+test('3택1 에 판 카드가 가끔 (20% 안팎)', () => {
+  let cards = 0;
+  for (let seed = 0; seed < 300; seed++) cards += offerOf(newRun('astro', 'hard', seed))!.filter(isCard).length;
+  expect(cards / 900).toBeGreaterThan(0.12);
+  expect(cards / 900).toBeLessThan(0.28);
+});
+
+test('상점 룬 2개: 같은 캠프면 같고, 사면 빈 칸, 다시 하기면 새로', () => {
+  const r = newRun('archer', 'hard', 3);
+  const s = shopRunes(r);
+  expect(s.length).toBe(RUNE.shop);
+  expect(shopRunes(r)).toEqual(s);
+  r.gold = 0;
+  expect(buyRune(r, 0)).toBe('gold');
+  r.gold = 1000;
+  expect(buyRune(r, 0)).toBe('ok');
+  expect(r.gold).toBe(1000 - runePrice(r, s[0]!));
+  expect(runesOf(r).bag).toEqual([s[0]]);
+  expect(shopRunes(r)).toEqual([null, s[1]]);
+  expect(buyRune(r, 0)).toBe('gone');
+  loseStage(r);
+  expect(shopRunes(r).every(Boolean)).toBe(true);
+});
+
+test('룬 팔기: 일반 20·희귀 40·전설 100', () => {
+  const r = newRun('archer', 'hard', 1);
+  runesOf(r).bag = ['fork', 'multi', 'twin'];
+  const g = r.gold;
+  expect([sellRune(r, 0), sellRune(r, 0), sellRune(r, 0), sellRune(r, 0)]).toEqual([20, 40, 100, 0]);
+  expect(r.gold).toBe(g + 160);
+});
+
+test('드랍에는 전설이 없음, 3택1 에는 가끔', () => {
+  let legend = 0;
+  for (let seed = 0; seed < 200; seed++) {
+    const r = newRun('guard', 'hard', seed);
+    legend += offerOf(r)!.filter(x => !isCard(x) && RUNES[x].rarity === 'legend').length;
+    winStage(r);
+    expect(r.last!.runes!.every(id => RUNES[id].rarity !== 'legend')).toBe(true);
+  }
+  expect(legend).toBeGreaterThan(0);
+});
+
+test('R 칸: 전설만, playerSpec.legend', () => {
+  const r = newRun('archer', 'hard', 1);
+  runesOf(r).bag = ['fork', 'frenzy'];
+  expect(slotRune(r, 0, 'r', 0)).toBe(false);
+  expect(slotRune(r, 1, 'q', 0)).toBe(false);
+  expect(slotRune(r, 1, 'r', 0)).toBe(true);
+  expect(playerSpec(r).legend).toBe('frenzy');
+});
+
+test('parseSave: 홈 카드 4칸·전설·판 카드·산 칸', () => {
+  const r = newRun('archer', 'hard', 1);
+  const raw = { ...r, runes: { bag: [], picked: 2, cards: ['slotQ', 'slotE', 'gold', 'nope', 'gold'], bought: { at: 5, i: [1, 'x'] },
+    slots: { q: ['fork', 'multi', 'blast', 'swift', 'heavy'], w: [], e: [], r: ['fork'] } } };
+  const s = parseSave(JSON.stringify(raw))!.runes!;
+  expect(s.cards).toEqual(['slotQ', 'gold']);
+  expect(s.slots.q).toEqual(['fork', 'multi', 'blast', 'swift']);
+  expect(s.slots.e.length).toBe(3);
+  expect(s.slots.r).toEqual([null]);
+  expect(s.bag).toEqual(['fork']);
+  expect(s.bought).toEqual({ at: 5, i: [1] });
+  const leg = parseSave(JSON.stringify({ ...r, runes: { bag: [], picked: 0, slots: { r: ['twin'] } } }))!.runes!;
+  expect(leg.slots.r).toEqual(['twin']);
 });

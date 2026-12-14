@@ -6,9 +6,9 @@ import { CHARS } from '../data/characters';
 import { RUNES, type RuneCat, type RuneId } from '../data/runes';
 import { COLOR, label, panel } from './ui';
 
-const CAT: Record<RuneCat, number> = { shape: 0x3a78b8, effect: 0xc0602a, res: 0x3f8a3f, link: 0x8a48b0 };
-const EDGE = { common: 0xc9a35a, rare: 0x7cc4ff };
-export const RARITY_NAME = { common: '일반', rare: '희귀' };
+const CAT: Record<RuneCat, number> = { shape: 0x3a78b8, effect: 0xc0602a, res: 0x3f8a3f, link: 0x8a48b0, legend: 0x8a6a1a };
+const EDGE = { common: 0xc9a35a, rare: 0x7cc4ff, legend: 0xff9a3a };
+export const RARITY_NAME = { common: '일반', rare: '희귀', legend: '전설' };
 
 /** 룬 동그라미 (가운데 x, y, 반지름 r). 글자는 따로(label) — 부르는 쪽이 첫 글자를 둠 */
 export function drawRune(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, id: RuneId, alpha = 1) {

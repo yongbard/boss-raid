@@ -9,7 +9,7 @@ import { specOf, statsOf } from './stats';
 import { addDrops, equipMods, rollDrops } from './equip';
 import { EQUIP, type EquipId } from '../data/equip';
 import { GROGGY } from '../data/groggy';
-import { RUNE, RUNES, type RuneId } from '../data/runes';
+import { CARD_RULE, CARDS, RUNE, RUNES, type CardId, type RuneId } from '../data/runes';
 import { canSlot, type RuneKey } from './runes';
 import { makeRng } from './rng';
 
@@ -26,21 +26,33 @@ export function runStats(r: RunState): Stats {
   return { str: s.str + m.str, int: s.int + m.int, agi: s.agi + m.agi };
 }
 
-export const playerSpec = (r: RunState): PlayerSpec => specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip), runesOf(r).slots);
+export function playerSpec(r: RunState): PlayerSpec {
+  const s = specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip), runesOf(r).slots);
+  if (hasCard(r, 'hp')) s.maxHp *= CARD_RULE.hpMul;
+  return s;
+}
 
-const RKEYS: RuneKey[] = ['q', 'w', 'e'];
+const RKEYS: RuneKey[] = ['q', 'w', 'e', 'r'];
 const RUNE_IDS = Object.keys(RUNES) as RuneId[];
-const emptySlots = () => ({ q: [null, null, null], w: [null, null, null], e: [null, null, null] }) as RunRunes['slots'];
+const CARD_IDS = Object.keys(CARDS) as CardId[];
+const emptySlots = () => ({ q: [null, null, null], w: [null, null, null], e: [null, null, null], r: [null] }) as RunRunes['slots'];
+
+/** 3택1 카드: 룬 또는 판 카드 */
+export type Offer = RuneId | CardId;
+export const isCard = (x: Offer): x is CardId => Object.prototype.hasOwnProperty.call(CARDS, x);
+const isSlot = (c: CardId) => c === 'slotQ' || c === 'slotW' || c === 'slotE';
+const slotKey = (c: CardId) => c.slice(4).toLowerCase() as 'q' | 'w' | 'e';
+export const hasCard = (r: RunState, c: CardId) => !!runesOf(r).cards?.includes(c);
 
 /** 판의 룬 (없으면 빈 것을 붙임: 9b 전 판·저장) */
 export const runesOf = (r: RunState): RunRunes => (r.runes ??= { bag: [], slots: emptySlots(), picked: 0 });
 
-/** 이 캐릭터의 Q·W·E 중 하나라도 낄 수 있는 룬 */
+/** 이 캐릭터의 Q·W·E·R 중 하나라도 낄 수 있는 룬 (전설은 R 칸이라 늘 됨) */
 const usable = (r: RunState) => RUNE_IDS.filter(id => RKEYS.some(k => canSlot(id, CHARS[r.char][k], k)));
 
-/** 무게(일반 3·희귀 1)로 n 개. distinct 면 서로 다르게 */
-function rollRunes(r: RunState, seed: number, n: number, distinct: boolean): RuneId[] {
-  const rng = makeRng(seed), pool = usable(r), out: RuneId[] = [];
+/** 무게(일반 3·희귀 1·전설 0.5)로 n 개. distinct 면 서로 다르게, legend 가 아니면 전설 빼고 (드랍) */
+function rollRunes(r: RunState, seed: number, n: number, distinct: boolean, legend: boolean): RuneId[] {
+  const rng = makeRng(seed), pool = usable(r).filter(id => legend || RUNES[id].rarity !== 'legend'), out: RuneId[] = [];
   while (out.length < n && pool.length) {
     const total = pool.reduce((s, id) => s + RUNE.weight[RUNES[id].rarity], 0);
     let x = rng() * total, i = 0;
@@ -51,20 +63,66 @@ function rollRunes(r: RunState, seed: number, n: number, distinct: boolean): Run
   return out;
 }
 
-/** 3택1 고를 차례면 카드 3장 (판 시작, 1·2보스 뒤 캠프), 아니면 null. 같은 판·스테이지면 같은 카드 */
-export function offerOf(r: RunState): RuneId[] | null {
+/** 3택1 고를 차례면 카드 3장 (판 시작, 1·2보스 뒤 캠프), 아니면 null. 같은 판·스테이지면 같은 카드.
+ *  한 장마다 cardChance 로 판 카드 (안 고른 것만, 홈 카드는 한 판에 하나라 하나 고르면 나머지 홈 카드는 빠짐) */
+export function offerOf(r: RunState): Offer[] | null {
   const R = runesOf(r);
   if (r.state !== 'camp' || R.picked >= RUNE.picks || R.picked >= r.stage + 1) return null;
-  return rollRunes(r, r.seed * 7 + r.stage, 3, true);
+  const rng = makeRng(r.seed * 7 + r.stage + 500), taken = R.cards ?? [];
+  let pool = CARD_IDS.filter(c => !taken.includes(c) && !(isSlot(c) && taken.some(isSlot)));
+  return rollRunes(r, r.seed * 7 + r.stage, 3, true, true).map(id => {
+    if (rng() >= RUNE.cardChance || !pool.length) return id;
+    const c = pool[Math.floor(rng() * pool.length)];
+    pool = pool.filter(x => x !== c && !(isSlot(c) && isSlot(x)));
+    return c;
+  });
 }
 
 export function takeOffer(r: RunState, i: number): boolean {
-  const o = offerOf(r);
-  if (!o?.[i]) return false;
+  const x = offerOf(r)?.[i];
+  if (!x) return false;
   const R = runesOf(r);
-  R.bag.push(o[i]);
+  if (!isCard(x)) R.bag.push(x);
+  else {
+    (R.cards ??= []).push(x);
+    if (x === 'life') r.lives++;
+    else if (isSlot(x)) R.slots[slotKey(x)].push(null);
+    else if (x === 'runes') R.bag.push(...rollRunes(r, r.seed * 7 + r.stage + 900, CARD_RULE.runes, false, false));
+  }
   R.picked++;
   return true;
+}
+
+const off = (r: RunState) => (hasCard(r, 'discount') ? CARD_RULE.discount : 1);
+/** 상점 값 (판 카드 할인) */
+export const price = (r: RunState, id: ShopId) => Math.round(SHOP[id].price * off(r));
+export const runePrice = (r: RunState, id: RuneId) => Math.round(RUNE.price[RUNES[id].rarity] * off(r));
+
+/** 이번 캠프(스테이지·다시 하기마다)의 상점 룬 2개, 산 칸은 null */
+export function shopRunes(r: RunState): (RuneId | null)[] {
+  const at = stageSeed(r), b = runesOf(r).bought;
+  return rollRunes(r, at * 17 + 5, RUNE.shop, true, true).map((id, i) => (b?.at === at && b.i.includes(i) ? null : id));
+}
+
+export function buyRune(r: RunState, i: number): 'ok' | 'gold' | 'gone' {
+  const id = shopRunes(r)[i];
+  if (!id) return 'gone';
+  const cost = runePrice(r, id);
+  if (r.gold < cost) return 'gold';
+  const R = runesOf(r), at = stageSeed(r);
+  r.gold -= cost;
+  R.bag.push(id);
+  R.bought = { at, i: [...(R.bought?.at === at ? R.bought.i : []), i] };
+  return 'ok';
+}
+
+/** 가방 룬 팔기: 받은 골드, 없으면 0 */
+export function sellRune(r: RunState, bagIndex: number): number {
+  const R = runesOf(r), id = R.bag[bagIndex];
+  if (!id) return 0;
+  R.bag.splice(bagIndex, 1);
+  r.gold += RUNE.sell[RUNES[id].rarity];
+  return RUNE.sell[RUNES[id].rarity];
 }
 
 /** 가방 bagIndex 의 룬을 k 스킬 slot 칸에. 찬 칸이면 원래 룬은 가방으로. 못 끼거나 같은 스킬에 이미 있으면 false */
@@ -92,7 +150,7 @@ export function worldMods(r: RunState, fighters = 1): Mods {
 }
 
 export const stageSeed = (r: RunState) => r.seed + r.stage * 100 + r.attempt;
-const stageGold = (r: RunState) => Math.round(STAGES[r.stage].gold * DIFFICULTY[r.diff].gold);
+const stageGold = (r: RunState) => Math.round(STAGES[r.stage].gold * DIFFICULTY[r.diff].gold * (hasCard(r, 'gold') ? CARD_RULE.goldMul : 1));
 
 /** 오른 레벨 수. 최대 레벨이면 남는 경험치는 버린다 */
 export function addExp(r: RunState, n: number): number {
@@ -137,7 +195,7 @@ export function winStage(r: RunState, perfect = 0): { gold: number; exp: number 
   const before = r.equip.length;
   const dropGold = addDrops(r, stageDrops(r, perfect));
   const drops = r.equip.slice(before); // 실제로 들어간 것만 (겹친 것은 dropGold)
-  const runes = rollRunes(r, stageSeed(r) * 31 + 11, RUNE.drops, false);
+  const runes = rollRunes(r, stageSeed(r) * 31 + 11, RUNE.drops, false, false);
   runesOf(r).bag.push(...runes);
   r.stage++; r.attempt = 0;
   if (r.stage >= STAGES.length) r.state = 'cleared';
@@ -176,15 +234,15 @@ const ELIXIR: Partial<Record<ShopId, StatKey>> = { elixirStr: 'str', elixirInt: 
 const isSlotItem = (id: ShopId): id is ItemId => id === 'hp' || id === 'mana' || id === 'cleanse' || id === 'shield' || id === 'rage' || id === 'blink';
 
 export function buy(r: RunState, id: ShopId): BuyResult {
-  const price = SHOP[id].price;
+  const cost = price(r, id);
   if (id === 'feather') {
     if (r.lives >= RUN.maxLives) return 'max';
     if (r.featherStage === r.stage) return 'once';
   }
   const slot = r.items.find(s => s.id === id);
   if (isSlotItem(id) && (slot ? slot.n >= RUN.stackMax : r.items.length >= RUN.slots)) return 'full';
-  if (r.gold < price) return 'gold';
-  r.gold -= price;
+  if (r.gold < cost) return 'gold';
+  r.gold -= cost;
   const stat = ELIXIR[id];
   if (id === 'feather') { r.lives++; r.featherStage = r.stage; }
   else if (id === 'book') addExp(r, ITEM.bookExp);
@@ -219,20 +277,25 @@ export function parseSave(text: string | null): RunState | null {
   return r;
 }
 
-/** 저장의 룬 검사: 모르는 것은 지움, 칸은 3, 못 끼거나 같은 스킬에 겹친 룬은 가방으로 */
+/** 저장의 룬 검사: 모르는 것은 지움, 칸은 3(홈 카드면 4, R 은 1), 못 끼거나 같은 스킬에 겹친 룬은 가방으로 */
 function cleanRunes(r: RunState, raw: unknown): RunRunes {
-  const o = (raw ?? {}) as { bag?: unknown; slots?: Record<string, unknown>; picked?: unknown };
+  const o = (raw ?? {}) as { bag?: unknown; slots?: Record<string, unknown>; picked?: unknown; cards?: unknown; bought?: { at?: unknown; i?: unknown } };
   const isRune = (x: unknown): x is RuneId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(RUNES, x);
   const bag = (Array.isArray(o.bag) ? o.bag : []).filter(isRune);
+  const cards = [...new Set((Array.isArray(o.cards) ? o.cards : []).filter((c): c is CardId => typeof c === 'string' && isCard(c as Offer)))];
+  const firstSlot = cards.findIndex(isSlot);
+  cards.splice(0, cards.length, ...cards.filter((c, i) => !isSlot(c) || i === firstSlot)); // 홈 카드는 하나만
   const slots = emptySlots();
+  for (const c of cards.filter(isSlot).slice(0, 1)) slots[slotKey(c)].push(null);
   for (const k of RKEYS) {
     const row = o.slots?.[k];
-    (Array.isArray(row) ? row : []).slice(0, RUNE.slots).forEach((id, i) => {
+    (Array.isArray(row) ? row : []).slice(0, slots[k].length).forEach((id, i) => {
       if (!isRune(id)) return;
       if (canSlot(id, CHARS[r.char][k], k) && !slots[k].includes(id)) slots[k][i] = id;
       else bag.push(id);
     });
   }
   const picked = Number.isInteger(o.picked) && (o.picked as number) >= 0 && (o.picked as number) <= RUNE.picks ? o.picked as number : 0;
-  return { bag, slots, picked };
+  const b = o.bought, bi = Array.isArray(b?.i) ? b.i.filter((n): n is number => Number.isInteger(n)) : [];
+  return { bag, slots, picked, ...(cards.length ? { cards } : {}), ...(typeof b?.at === 'number' ? { bought: { at: b.at, i: bi } } : {}) };
 }

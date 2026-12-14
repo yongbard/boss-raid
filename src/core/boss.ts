@@ -126,9 +126,11 @@ export const addGauge = (w: World, b: Boss, dmg: number, stun?: number) =>
   fill(w, b, (dmg / b.maxHp) * GROGGY.perHp * (stun ? GROGGY.stunMul : 1));
 
 /** 방장 폰만: W·E 가 틈(손님 피해는 + guest 초) 안에 맞으면 카운터 — 패턴 취소, 기절, 게이지 +gauge */
+/** 지금이 b 의 파란 틈인지 (손님이면 여유까지) */
+export const counterOpen = (w: World, b: Boss, guest: boolean) => !!b.counter && w.t >= b.counter.from && w.t <= b.counter.until + (guest ? COUNTER.guest : 0);
+
 export function tryCounter(w: World, b: Boss, guest: boolean): boolean {
-  const c = b.counter;
-  if (w.follower || !c || w.t < c.from || w.t > c.until + (guest ? COUNTER.guest : 0)) return false;
+  if (w.follower || !counterOpen(w, b, guest)) return false;
   b.counter = undefined;
   b.charge = undefined;
   b.stunUntil = Math.max(b.stunUntil ?? 0, w.t + COUNTER.stun);

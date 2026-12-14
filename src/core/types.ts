@@ -1,5 +1,5 @@
 import type { EquipId } from '../data/equip';
-import type { RuneId } from '../data/runes';
+import type { CardId, LegendId, RuneId } from '../data/runes';
 
 export type Shape =
   | { k: 'circle'; x: number; y: number; r: number }
@@ -39,6 +39,8 @@ export interface Player {
   mechHit?: boolean;                         // 이번 공략 패턴 조각에 닿음
   perfect?: number;                          // 이번 보스전에서 맞지 않고 깬 공략 수 (이기면 장비 더)
   repeat?: { at: number; k: CastKey; to: Aim; mul: number }; // 룬 반복: at 에 같은 곳(to, 절대 좌표)으로 한 번 더
+  amp?: number;                              // 룬 증폭: 다음에 쓰는 스킬 피해 × (1 + amp)
+  shadow?: { x: number; y: number; until: number }; // 전설 그림자 분신: 그 자리에서 내 공격 스킬을 따라 씀
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -55,10 +57,11 @@ export interface Boss {
   groggyWait?: boolean; // 가득 찼지만 공략 중·땅속이라 기다림
   counter?: { n: number; from: number; until: number }; // 카운터 준비 중인 패턴 n: from ~ until 이 파란 틈
   counterAt?: number;   // 마지막 카운터 성공 시각 (알림)
+  slowUntil?: number;   // 룬 서리: 이때까지 돌진이 느림
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water'; mech?: true } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number; src?: Src } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number; src?: Src; back?: number } // back = 룬 귀환: 돌아올 때 날아갈 시간 (돌아오면 지움) // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
@@ -79,7 +82,7 @@ export type GameEvent =
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
   | { type: 'item'; playerId: number; item: ItemId }
-  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true; key?: 'w' | 'e'; g?: number } // g = 그로기 게이지 배율(룬 분쇄) // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
+  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true; key?: 'w' | 'e'; g?: number; slow?: number } // g = 그로기 게이지 배율(룬 분쇄), slow = 룬 서리 초 // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
   | { type: 'win' }
   | { type: 'lose' };
 
@@ -92,7 +95,8 @@ export type SkillLevels = { q: number; w: number; e: number; r: number };
 /** 룬 행동 (src/core/runes.ts applyRunes 가 채우고 world.ts 가 씀). 배율은 칸 배율까지 곱한 값, base = 잔상·착지 충격의 기준 피해 */
 /** 피해 출처: 어느 스킬(카운터), 누구(이어치기), 룬 행동 */
 export interface Src { key: CastKey; by: number; mod?: SkillMod }
-export interface SkillMod { extra?: number; repeat?: number; echo?: number; trail?: number; quake?: number; burn?: number; bolt?: number; blast?: number; gauge?: number; link?: true; base?: number }
+export interface SkillMod { extra?: number; repeat?: number; echo?: number; trail?: number; quake?: number; burn?: number; bolt?: number; blast?: number; gauge?: number; link?: true; base?: number;
+  ret?: number; frost?: number; exec?: number; riposte?: number; leech?: number; siphon?: number; charges?: number; blood?: number; amp?: number } // ret = 귀환 피해, frost = 서리 초, charges = 충전 수, blood = 희생 체력 비율
 export type SkillSpec = { cd: number; mana: number; mod?: SkillMod } & (
   | { kind: 'shot'; dmg: number; range: number; speed: number; pierce: boolean }        // Q 별똥·관통
   | { kind: 'wave'; dmg: number; len: number; w: number }                               // 방패 강타(Q)·대지 가르기: 겨눈 쪽 사각형 한 번
@@ -109,6 +113,7 @@ export interface PlayerSpec {
   q: QSpec; w?: SkillSpec; e?: SkillSpec; r?: SkillSpec; passive: Passive; // 배우지 않은 스킬은 없음
   pullImmune?: boolean; // 끌어당김 면역 (강철 수문장)
   dodge?: number;       // 피해를 이 확률로 피함 (장비)
+  legend?: LegendId;    // R 칸의 전설 룬 (판 전체 효과)
 }
 /** 장비 효과 합. hp·armor·regen·manaRegen 은 더함, speed·dmg 는 배율 +, cd 는 대기 -비율, dodge 는 피할 확률 */
 export interface EquipMods { str?: number; int?: number; agi?: number; hp?: number; armor?: number; speed?: number; regen?: number; manaRegen?: number; dmg?: number; cd?: number; dodge?: number }
@@ -120,8 +125,8 @@ export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
 export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';
 /** 한 판 상태. 캠프에서 로컬 저장하므로 JSON 으로 그대로 쓸 수 있는 값만 */
-/** 룬 가방(안 낀 것), 홈(Q·W·E 앞 칸부터), 3택1 고른 수 */
-export interface RunRunes { bag: RuneId[]; slots: Record<'q' | 'w' | 'e', (RuneId | null)[]>; picked: number }
+/** 룬 가방(안 낀 것), 홈(Q·W·E 앞 칸부터, R 은 전설 1칸), 3택1 고른 수, 고른 판 카드, 상점 룬을 산 칸(at = 그 캠프의 stageSeed) */
+export interface RunRunes { bag: RuneId[]; slots: Record<'q' | 'w' | 'e' | 'r', (RuneId | null)[]>; picked: number; cards?: CardId[]; bought?: { at: number; i: number[] } }
 export interface RunState {
   v: 1; seed: number; char: CharId; diff: Difficulty;
   stage: number; attempt: number;          // stage 0 부터, attempt = 같은 스테이지 다시 한 횟수
