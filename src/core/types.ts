@@ -86,7 +86,9 @@ export type CharId = 'guard' | 'astro' | 'archer';
 export type SkillKey = 'w' | 'e' | 'r';
 export type SkillLevels = { q: number; w: number; e: number; r: number };
 /** 레벨·능력치를 반영한 최종 스킬 값. dmg 는 이미 레벨·주 능력치 반영, cd 는 민첩 반영 */
-export type SkillSpec = { cd: number; mana: number } & (
+/** 룬 행동 (src/core/runes.ts applyRunes 가 채우고 world.ts 가 씀). 배율은 칸 배율까지 곱한 값, base = 잔상·착지 충격의 기준 피해 */
+export interface SkillMod { extra?: number; repeat?: number; echo?: number; trail?: number; quake?: number; burn?: number; bolt?: number; blast?: number; gauge?: number; link?: true; base?: number }
+export type SkillSpec = { cd: number; mana: number; mod?: SkillMod } & (
   | { kind: 'shot'; dmg: number; range: number; speed: number; pierce: boolean }        // Q 별똥·관통
   | { kind: 'wave'; dmg: number; len: number; w: number }                               // 방패 강타(Q)·대지 가르기: 겨눈 쪽 사각형 한 번
   | { kind: 'dash'; dmg: number; dist: number; speed: number; stun: number }            // 방패 돌진: 처음 닿은 적 기절

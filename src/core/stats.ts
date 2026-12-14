@@ -3,6 +3,8 @@ import type { EquipMods, PlayerSpec, QSpec, SkillLevels, SkillSpec, Stats } from
 import type { CharDef, SkillDef } from '../data/characters';
 import { STAT } from '../data/stats';
 import { PLAYER } from '../data/player';
+import { applyRunes } from './runes';
+import type { RuneId } from '../data/runes';
 
 export function statsOf(c: CharDef, level: number, alloc: Stats): Stats {
   const g = (k: keyof Stats) => c.base[k] + c.growth[k] * (level - 1) + alloc[k];
@@ -20,14 +22,19 @@ function skillOf(c: CharDef, d: SkillDef, lv: number, s: Stats, m: EquipMods): S
   return o as SkillSpec;
 }
 
-/** s 는 장비 능력치까지 더한 값(run.runStats), m 은 장비의 나머지 효과 */
-export function specOf(c: CharDef, s: Stats, lv: SkillLevels, m: EquipMods = {}): PlayerSpec {
+export type RuneSlots = Partial<Record<'q' | 'w' | 'e', readonly (RuneId | null)[]>>;
+
+/** s 는 장비 능력치까지 더한 값(run.runStats), m 은 장비의 나머지 효과, runes = 홈 (앞 칸부터) */
+export function specOf(c: CharDef, s: Stats, lv: SkillLevels, m: EquipMods = {}, runes: RuneSlots = {}): PlayerSpec {
+  const q = skillOf(c, c.q, lv.q, s, m) as QSpec;
+  const rune = <T extends SkillSpec | undefined>(k: 'q' | 'w' | 'e', x: T): T =>
+    x && runes[k]?.some(Boolean) ? applyRunes(x, runes[k]!, k, c[k].cd as number, q.dmg) as T : x;
   return {
     maxHp: STAT.hpBase + s.str * STAT.hpPerStr + (m.hp ?? 0), hpRegen: s.str * STAT.regenPerStr + (m.regen ?? 0),
     maxMana: STAT.manaBase + s.int * STAT.manaPerInt, manaRegen: STAT.manaRegenBase + s.int * STAT.manaRegenPerInt + (m.manaRegen ?? 0),
     armor: s.agi * STAT.armorPerAgi + (m.armor ?? 0), speed: PLAYER.speed * (1 + (m.speed ?? 0)),
     passive: c.passive, pullImmune: c.pullImmune, dodge: m.dodge || undefined,
-    q: skillOf(c, c.q, lv.q, s, m) as QSpec, w: skillOf(c, c.w, lv.w, s, m), e: skillOf(c, c.e, lv.e, s, m), r: skillOf(c, c.r, lv.r, s, m),
+    q: rune('q', q), w: rune('w', skillOf(c, c.w, lv.w, s, m)), e: rune('e', skillOf(c, c.e, lv.e, s, m)), r: skillOf(c, c.r, lv.r, s, m),
   };
 }
 
