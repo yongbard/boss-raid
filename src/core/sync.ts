@@ -1,6 +1,6 @@
 // 멀티 상태 주고받기 (설계 10절). 방장 폰은 보스·졸개 상태와 새로 생긴 보스 장판·탄을, 각 폰은 내 사람 상태와
 // 준 피해·새로 쏜 탄·장판을 보낸다. 받은 쪽에서 다른 사람 공격은 ghost(보이기만), 다른 사람 캐릭터는 remote(인형)
-import type { Add, Boss, Bullet, GameEvent, Hazard, Shot, World } from './types';
+import type { Add, Boss, Bullet, GameEvent, Hazard, Shot, Src, World } from './types';
 import { hurt } from './world';
 import { NET } from '../data/net';
 
@@ -54,7 +54,8 @@ export function applyPeer(w: World, id: number, s: PeerState, isHost: boolean): 
 export function applyDmg(w: World, list: Dmg[]): void {
   for (const d of list) {
     const t = w.bosses.find(b => b.id === d.target) ?? w.adds.find(a => a.id === d.target);
-    if (t) hurt(w, t, d.dmg, undefined, d.stun, d.tick, d.key ? { key: d.key, by: -1 } : undefined, true, d.g ?? 1);
+    const src: Src | undefined = d.key || d.slow ? { key: d.key ?? 'q', by: -1, ...(d.slow ? { mod: { frost: d.slow } } : {}) } : undefined; // 서리는 방장이 보스에 검
+    if (t) hurt(w, t, d.dmg, undefined, d.stun, d.tick, src, true, d.g ?? 1);
   }
 }
 

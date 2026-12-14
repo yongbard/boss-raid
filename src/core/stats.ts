@@ -4,7 +4,7 @@ import type { CharDef, SkillDef } from '../data/characters';
 import { STAT } from '../data/stats';
 import { PLAYER } from '../data/player';
 import { applyRunes } from './runes';
-import type { RuneId } from '../data/runes';
+import { RUNE, RUNES, type LegendId, type RuneId } from '../data/runes';
 
 export function statsOf(c: CharDef, level: number, alloc: Stats): Stats {
   const g = (k: keyof Stats) => c.base[k] + c.growth[k] * (level - 1) + alloc[k];
@@ -22,18 +22,24 @@ function skillOf(c: CharDef, d: SkillDef, lv: number, s: Stats, m: EquipMods): S
   return o as SkillSpec;
 }
 
-export type RuneSlots = Partial<Record<'q' | 'w' | 'e', readonly (RuneId | null)[]>>;
+export type RuneSlots = Partial<Record<'q' | 'w' | 'e' | 'r', readonly (RuneId | null)[]>>;
 
-/** s 는 장비 능력치까지 더한 값(run.runStats), m 은 장비의 나머지 효과, runes = 홈 (앞 칸부터) */
+/** s 는 장비 능력치까지 더한 값(run.runStats), m 은 장비의 나머지 효과, runes = 홈 (앞 칸부터, R 은 전설) */
 export function specOf(c: CharDef, s: Stats, lv: SkillLevels, m: EquipMods = {}, runes: RuneSlots = {}): PlayerSpec {
   const q = skillOf(c, c.q, lv.q, s, m) as QSpec;
-  const rune = <T extends SkillSpec | undefined>(k: 'q' | 'w' | 'e', x: T): T =>
-    x && runes[k]?.some(Boolean) ? applyRunes(x, runes[k]!, k, c[k].cd as number, q.dmg) as T : x;
+  const r0 = runes.r?.[0], legend = r0 && RUNES[r0]?.rarity === 'legend' ? r0 as LegendId : undefined;
+  const rune = <T extends SkillSpec | undefined>(k: 'q' | 'w' | 'e', x: T): T => {
+    const o = x && runes[k]?.some(Boolean) ? applyRunes(x, runes[k]!, k, c[k].cd as number, q.dmg) as T : x;
+    if (!o || legend !== 'frenzy') return o;
+    const f = { ...o, cd: Math.max(RUNE.frenzy.floor, o.cd * RUNE.frenzy.cd) } as SkillSpec; // 폭주: 쿨 바닥 40% 대신 0.5초
+    if ('dmg' in f) f.dmg *= RUNE.frenzy.dmg;
+    return f as T;
+  };
   return {
     maxHp: STAT.hpBase + s.str * STAT.hpPerStr + (m.hp ?? 0), hpRegen: s.str * STAT.regenPerStr + (m.regen ?? 0),
     maxMana: STAT.manaBase + s.int * STAT.manaPerInt, manaRegen: STAT.manaRegenBase + s.int * STAT.manaRegenPerInt + (m.manaRegen ?? 0),
     armor: s.agi * STAT.armorPerAgi + (m.armor ?? 0), speed: PLAYER.speed * (1 + (m.speed ?? 0)),
-    passive: c.passive, pullImmune: c.pullImmune, dodge: m.dodge || undefined,
+    passive: c.passive, pullImmune: c.pullImmune, dodge: m.dodge || undefined, ...(legend ? { legend } : {}),
     q: rune('q', q), w: rune('w', skillOf(c, c.w, lv.w, s, m)), e: rune('e', skillOf(c, c.e, lv.e, s, m)), r: skillOf(c, c.r, lv.r, s, m),
   };
 }

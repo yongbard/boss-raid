@@ -32,6 +32,7 @@
 - 2026-12-11: 재미 기능 후보 docs/2026-12-11-fun-ideas.md (다른 게임 모티브 24개, 추천: 마지막 일격 느리게·결과 등급·보스 대사, 보스 뒤 증강 3택1, 카운터, 쓰러진 친구 살리기).
 - 2026-12-11: 9단계 설계 docs/2026-12-11-phase9-design.md (카운터, Path of Exile 2 느낌 룬 30 + 전설 6, 3택1 카드; 9a·9b·9c 로 나눔). 9a(가지 boss-9a, 계획 docs/2026-12-11-phase9a-plan.md): W·E 공격 스킬 쿨·피해 1.5배(수문장 W 12·E 13.5, 점성술사 W 13.5, 궁수 W·E 10.5, 초당 피해·마나 그대로). 카운터: 보스마다 패턴 2개(버섯왕 4·2, 모래 여왕 1·4, 심해 군주 1·5)는 0.8초 준비(발밑 흰 원) → 0.4초 파란 틈(쉬움 0.6), 틈에 W·E 가 맞으면 "카운터!", 패턴 취소, 1.5초 기절, 그로기 게이지 +35. 숫자 src/data/counter.ts, 판정은 방장 폰(손님 피해는 0.15초 더 받음). 시험 267개. 화면은 Chrome 연결이 안 돼 못 봄.
 - 2026-12-14: 9b(가지 rune-9b, 계획 docs/2026-12-14-phase9b-plan.md): 룬 15개(갈래·다중·반복·메아리·집중·확산·잔상·착지 충격·불꽃·번개·폭발·분쇄·효율·신속·이어치기, src/data/runes.ts). Q·W·E 홈 3칸, 앞 칸일수록 셈(100/80/60%, 좋은 쪽 숫자만), 태그가 맞는 스킬에만, 같은 룬은 한 스킬에 하나, 쿨 바닥 40%. 판 시작·1·2보스 뒤 3택1 카드(룬), 이기면 룬 2개. 정비 화면 "룬" 탭(가방 룬을 누르고 홈을 누르면 낌, 찬 홈을 누르면 뺌, 바뀐 값 한 줄). 룬 그림은 코드로(갈래 색 동그라미 + 첫 글자), SVG·전설·R 칸·상점 룬·팔기는 9c. 시험 294개.
+- 2026-12-14: 9c(가지 phase9c, 계획 docs/2026-12-14-phase9c-plan.md): 룬 15개 더(가속·무거움·귀환·길게·빠른 틱·먼 걸음·서리·처형·기절 강화·카운터 강화·흡혈·마나 흡수·충전·희생·증폭, 일반 19·희귀 11). R 칸 1개에 전설 6(폭주·쌍둥이 별·되감기·그림자 분신·피의 계약·처형자, 판 전체). 3택1 카드 20% 는 판 카드(목숨·황금·강인함·홈 하나 더·룬 꾸러미·단골). 룬 상점(캠프마다 2개, 80·160·400 골드)·팔기(20·40·100). 룬 탭 다시 배치(스킬 4줄·홈 4·가방 16·상점 2·팔기/사기 단추). 룬 그림: 갈래별 바탕 모양(원·마름모·육각·네모·팔각) + 기호 SVG 36(src/tools/rune_svg.py). 시험 319개.
 
 ## 데이터
 
@@ -69,7 +70,7 @@ warcraft_usemap_1208/
 │   │   ├── world.ts              createWorld, step(1/60초 조각, 멀티 표시: 인형 remote·따라 하는 폰 follower·보이기만 ghost, 준 피해 dmg 사건): 이동·Q·W·E·R(강타·돌진·도약·별걸음·내 장판·유성우·뒤로 뛰기)·마나·기절·밀려남·아이템·장판·탄·졸개(물방울 감옥)·먹물·분노·승패
 │   │   ├── aim.ts                조준: 겨눈 곳(내 자리 기준) 또는 자동(가장 가까운 적, 없으면 보는 쪽), 스킬 닿는 거리·범위 (화면 미리보기도 씀)
 │   │   ├── stats.ts              능력치 + 스킬 레벨 → 체력·방어·마나·스킬 값 (PlayerSpec)
-│   │   ├── run.ts                한 판 상태: 승패·목숨·골드·경험치·레벨·분배·상점·드랍·장비 능력치(runStats)·저장 형식 검사
+│   │   ├── run.ts                한 판 상태: 승패·목숨·골드·경험치·레벨·분배·상점·드랍·장비 능력치(runStats)·룬(3택1·판 카드·상점 룬·팔기·홈)·저장 형식 검사
 │   │   ├── geom.ts               장판 모양 안에 있는지, 투기장 안으로 밀기
 │   │   ├── boss.ts               보스 공통: 패턴 고르기(thinkWith: 쿨타임·2·3구간 진입 공략 먼저·겹침 구간), 공략 판정(runMech·bossTick), 그로기 게이지(addGauge·groggy), 카운터(tryCounter), 안전 원, 틈 있는 탄 줄(bulletLine: 풍뎅이·해일). 시험 boss.test.ts, groggy.test.ts, counter.test.ts
 │   │   ├── bosses.ts             스테이지 boss 이름 → 보스 (BOSSES)
@@ -81,7 +82,7 @@ warcraft_usemap_1208/
 │   │   ├── sync.ts               멀티 주고받기: 방장 보스 상태(hostSnap·applySnap), 내 상태(peerState·applyPeer), 받은 피해(applyDmg), 인형 따라가기
 │   │   ├── clock.ts              실제 프레임 → 조각 수 (한 프레임 최대 0.1초)
 │   │   └── rng.ts                시드 난수 (blade_duel 과 같음)
-│   ├── data/                     수치만: net(주고받기 횟수·인형), arena, player, hit(보스 피해 등급), groggy(그로기 게이지·보상), counter(카운터 준비·틈·기절), runes(룬 15·칸 배율·3택1 무게), mushroom, queen, deep, equip(장비 14·등급·드랍 무게), stats(공통 능력치), characters(캐릭터 3·스킬), difficulty(expert 겹치기·분노), stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
+│   ├── data/                     수치만: net(주고받기 횟수·인형), arena, player, hit(보스 피해 등급), groggy(그로기 게이지·보상), counter(카운터 준비·틈·기절), runes(룬 30·전설 6·칸 배율·3택1·상점 값·판 카드), mushroom, queen, deep, equip(장비 14·등급·드랍 무게), stats(공통 능력치), characters(캐릭터 3·스킬), difficulty(expert 겹치기·분노), stages(스테이지 3·경험치 곡선), items(판 시작 값·아이템·상점)
 │   ├── game/                     Phaser 장면
 │   │   ├── TitleScene.ts         제목: 난이도·캐릭터 고르기, 시작, 이어 하기, 같이 하기 (?room=코드 면 바로 방으로)
 │   │   ├── RoomScene.ts          같이 하기 방: 만들기·코드로 들어가기, 코드·링크, 자리 4줄, 캐릭터, 방장 난이도·시작
@@ -96,7 +97,7 @@ warcraft_usemap_1208/
 │   │   ├── draw.ts               상태 → 화면: 사람·보스는 그림(없으면 도형), 장판은 효과 그림(decal), 사람은 장판 위·발밑 고리·1.2배·테두리 빛, 내 스킬 연출·빠른 움직임 바람 줄기, 터짐 번쩍임·금 자국·입자·흔들림, 탄은 이미지 400개 돌려 씀
 │   │   ├── fx.ts                 보스 장판 연출: fxArt·wallArt(그림) 와 drawFx·drawWall(그림이 없을 때 도형) — 뿌리·포자 덩어리·독 웅덩이·모래 기둥·솟음·촉수·번개, 해일 벽 조각, 보스 색
 │   │   ├── tone.ts               장판 색 규칙 toneOf(즉사 → 안전 → 내 스킬 → 먹물 → 끌림 → 바람 → 느림 → 위험), 효과 그림 이름 FX_ART (Phaser 없음, tone.test.ts)
-│   │   ├── runeUi.ts             룬 동그라미 그리기, 바뀐 값 한 줄, 3택1 덮개
+│   │   ├── runeUi.ts             룬 그리기(갈래별 바탕 모양 + 기호 그림 runeMark), 바뀐 값 한 줄, 3택1 덮개(룬·판 카드)
 │   │   ├── hitfeel.ts            타격감 규칙 hitStyle(숫자 크기·색, 큰 타격 = 틱 아님), HIT_FEEL 시간·개수 (Phaser 없음, hitfeel.test.ts)
 │   │   ├── decal.ts              효과 그림 돌려 쓰기 Decals: img·slice(NineSlice)·tile(TileSprite), 그림이 없으면 false
 │   │   ├── fxart.test.ts         효과 SVG 시험: FX_ART 마다 파일, viewBox, 외부 참조 없음
@@ -120,8 +121,10 @@ warcraft_usemap_1208/
 │   ├── public/art/               게임용 그림 시트: {이름}.json, {이름}_{동작}.webp, floor_{보스}.webp(바닥), arrow·star.webp(탄) (사람 idle·walk·attack·cast·death, 줄 = 방향 8, 칸 = 프레임)
 │   ├── public/art/items/         아이템 그림 {아이디}.svg 25개 (Claude 가 직접 그림, viewBox 0 0 96 96)
 │   ├── public/art/fx/            장판·효과 그림 {이름}.svg 21개 (흰·회색, 게임에서 색 입힘, Claude 가 직접 그림)
+│   ├── public/art/runes/         룬 기호 {아이디}.svg 36개 (흰 기호 64px, rune_svg.py 가 만듦)
 │   └── tools/
 │       ├── font_subset.py        글꼴 줄이기: 코드에 나오는 글자만 담은 woff (300KB 넘으면 멈춤)
+│       ├── rune_svg.py           룬 기호 SVG 36개 만들기 → src/public/art/runes/
 │       ├── smoke.ts              방 서버 확인 (npm run smoke [-- 주소])
 │       ├── blend/common.py       Blender 공통: 모델 불러오기·원화 입히기·소품 떼기·살 붙이기·외곽선·8방향 찍기
 │       ├── blend/human.py        사람 뼈대·동작 (대기 6·걷기 12·공격 6·기술 6·쓰러짐 6, --kind 캐릭터, --bow 소품 떼기, --hands 손 자리)

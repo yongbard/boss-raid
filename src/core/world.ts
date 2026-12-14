@@ -1,5 +1,5 @@
 // 규칙 한 조각(dt) 진행. 화면·서버와 무관한 순수 코드
-import type { Add, Aim, Boss, Bullet, CastKey, Fx, Src, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, SkillKey, SkillSpec, Slot, World } from './types';
+import type { Add, Aim, Boss, Bullet, CastKey, Fx, Src, GameEvent, Hazard, Mods, Player, PlayerInput, PlayerSpec, Shape, Shot, SkillKey, SkillSpec, Slot, World } from './types';
 import { ITEM } from '../data/items';
 import { makeRng } from './rng';
 import { clampToArena, contains } from './geom';
@@ -7,7 +7,7 @@ import { DEFAULT_SPEC, PLAYER } from '../data/player';
 import { HARD_MODS } from '../data/difficulty';
 import { armorFactor } from './stats';
 import { aimAt, hidden, targets } from './aim';
-import { addGauge, bossTick, groggy, tryCounter } from './boss';
+import { addGauge, bossTick, counterOpen, groggy, tryCounter } from './boss';
 import { GROGGY } from '../data/groggy';
 import { RUNE } from '../data/runes';
 
@@ -77,7 +77,15 @@ export function damage(w: World, p: Player, dmg: number, ev: GameEvent[], invuln
 /** 스킬 피해 배율: 분노 물약 × 점성술사 쌓기 (쓰는 순간 계산) */
 function power(w: World, p: Player): number {
   const pv = p.spec.passive, stacks = pv.kind === 'stack' && w.t < p.stackUntil ? p.stacks : 0;
-  return (w.t < p.rageUntil ? ITEM.rageMul : 1) * (1 + (pv.kind === 'stack' ? pv.per : 0) * stacks);
+  return (w.t < p.rageUntil ? ITEM.rageMul : 1) * (1 + (pv.kind === 'stack' ? pv.per : 0) * stacks) * (1 + (p.amp ?? 0))
+    * (p.spec.legend === 'pact' ? RUNE.pact.dmg : 1);
+}
+
+/** 스킬 값 치르기: 보통 마나, 전설 피의 계약이면 체력 (값보다 많을 때만) */
+export const canPay = (p: Player, mana: number) => p.spec.legend === 'pact' ? p.hp > mana * RUNE.pact.hpPerMana : p.mana >= mana;
+function pay(p: Player, mana: number) {
+  if (p.spec.legend === 'pact') p.hp -= mana * RUNE.pact.hpPerMana;
+  else p.mana -= mana;
 }
 
 /** 소비 아이템 한 칸 쓰기. 빈 칸이면 아무 일 없음, 다 쓰면 칸을 지워 뒤 칸이 당겨진다 */
@@ -98,19 +106,28 @@ function useItem(w: World, p: Player, i: number, ev: GameEvent[]) {
  *  ev 를 주면 dmg 사건을 넣는다 (멀티에서 방장에게 보냄). tick = 계속 장판의 한 번 (그리는 쪽이 타격감을 작게), 'first' = 그 대상 첫 틱(카운터 됨).
  *  src = 낸 스킬(카운터는 W·E, 룬 맞음 효과), g = 게이지 배율(손님 분쇄) */
 export function hurt(w: World, t: Boss | Add, dmg: number, ev?: GameEvent[], stun?: number, tick?: boolean | 'first', src?: Src, guest = false, g = 1) {
-  const isBoss = w.bosses.includes(t as Boss), gm = g * (src?.mod?.gauge ?? 1);
-  if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg * (isBoss && groggy(w, t as Boss) ? GROGGY.dmgMul : 1); // 그로기 중 2배 (사건은 곱하기 전 값: 방장이 다시 곱함)
-  if (isBoss && !w.follower) addGauge(w, t as Boss, dmg * gm, stun); // 손님은 방장 값을 받음
-  if (stun && isBoss) (t as Boss).stunUntil = Math.max((t as Boss).stunUntil ?? 0, w.t + stun);
+  const isBoss = w.bosses.includes(t as Boss), m = src?.mod, gm = g * (m?.gauge ?? 1), b = t as Boss;
+  if (isBoss && m?.exec && b.hp < b.maxHp * RUNE.execAt) dmg *= 1 + m.exec; // 룬 처형 (사건에 곱한 값: 방장은 다시 안 곱함)
+  if (isBoss && src && groggy(w, b) && w.players[src.by]?.spec.legend === 'reaper') dmg *= RUNE.reaper; // 전설 처형자 (방장 applyDmg 는 by -1 이라 다시 안 곱함)
+  if (!(w.bossInvulnerable && isBoss)) t.hp -= dmg * (isBoss && groggy(w, b) ? GROGGY.dmgMul : 1); // 그로기 중 2배 (사건은 곱하기 전 값: 방장이 다시 곱함)
+  if (isBoss && !w.follower) addGauge(w, b, dmg * gm, stun); // 손님은 방장 값을 받음
+  if (stun && isBoss) b.stunUntil = Math.max(b.stunUntil ?? 0, w.t + stun);
+  if (m?.frost && isBoss) b.slowUntil = Math.max(b.slowUntil ?? 0, w.t + m.frost);
   const we = src?.key === 'w' || src?.key === 'e' ? src.key : undefined; // 카운터는 W·E 만, 틱 장판은 첫 틱만
-  if (we && isBoss && tick !== true) tryCounter(w, t as Boss, guest);
-  ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}), ...(we ? { key: we } : {}), ...(gm !== 1 ? { g: gm } : {}) });
-  if (src?.mod) onHit(w, t, dmg, src, !!tick);
+  const countered = !!we && isBoss && tick !== true && (w.follower ? counterOpen(w, b, true) : tryCounter(w, b, guest)); // 손님은 받은 틈으로 미리 봄 (룬 카운터 강화)
+  ev?.push({ type: 'dmg', target: t.id, dmg, ...(stun ? { stun } : {}), ...(tick ? { tick: true as const } : {}), ...(we ? { key: we } : {}), ...(gm !== 1 ? { g: gm } : {}), ...(m?.frost ? { slow: m.frost } : {}) });
+  if (m) onHit(w, t, dmg, src!, !!tick);
+  if (countered && m?.riposte) { // 룬 카운터 강화: 덤 피해(출처 없음) + 이 스킬 쿨 초기화
+    hurt(w, t, dmg * m.riposte, ev);
+    const p = w.players[src!.by];
+    if (p && !p.remote) p.cds[we!] = w.t;
+  }
 }
 
 /** 룬 맞음 효과 (효과로 생긴 피해는 src 가 없어 다시 부르지 않음). 불꽃은 틱에도, 나머지는 틱이 아닐 때만 */
 function onHit(w: World, t: Boss | Add, dmg: number, src: Src, tick: boolean) {
-  const m = src.mod!;
+  const m = src.mod!, p = w.players[src.by], mine = !!p && !p.remote && p.alive; // 흡혈·마나 흡수·증폭·이어치기는 이 폰의 사람만
+  if (mine && m.leech) p.hp = Math.min(p.maxHp, p.hp + dmg * m.leech);
   if (m.burn) {
     const n = Math.round(RUNE.burn.time / RUNE.burn.tick);
     (w.burns ??= []).push({ target: t.id, per: (dmg * m.burn) / n, next: w.t + RUNE.burn.tick, until: w.t + RUNE.burn.time });
@@ -118,8 +135,10 @@ function onHit(w: World, t: Boss | Add, dmg: number, src: Src, tick: boolean) {
   if (tick) return;
   if (m.bolt) addHazard(w, { k: 'circle', x: t.x, y: t.y, r: RUNE.bolt.r }, { warn: RUNE.bolt.delay, active: 0.1, dmg: dmg * m.bolt, byPlayer: true, fx: 'shock' });
   if (m.blast) addHazard(w, { k: 'circle', x: t.x, y: t.y, r: RUNE.blastR }, { warn: 0, active: 0.1, dmg: dmg * m.blast, byPlayer: true, fx: 'blast' });
-  const p = w.players[src.by];
-  if (m.link && p && !p.remote) p.nextShotAt = Math.min(p.nextShotAt, w.t);
+  if (!mine) return;
+  if (m.siphon) p.mana = Math.min(p.spec.maxMana, p.mana + m.siphon);
+  if (m.amp) p.amp = Math.max(p.amp ?? 0, m.amp);
+  if (m.link) p.nextShotAt = Math.min(p.nextShotAt, w.t);
 }
 
 /** 내 스킬 장판 (메아리면 echoDelay 뒤 같은 자리에 하나 더, 메아리의 메아리는 없음) */
@@ -143,12 +162,25 @@ function moveEnd(w: World, p: Player, from: { x: number; y: number }, src?: Src)
 
 export { hidden };
 
+/** 쓸 수 있는 시각: cds = 모두 찼을 시각, 룬 충전이면 그보다 (충전 - 1) × 쿨 앞서 한 번 */
+export const readyAt = (p: Player, k: SkillKey, s: SkillSpec) => p.cds[k] - ((s.mod?.charges ?? 1) - 1) * s.cd;
+
+/** 스킬을 쓴 뒤: 룬 희생(체력, 1 아래로 안 감), 증폭은 썼으니 지움 */
+function spent(p: Player, s: SkillSpec) {
+  if (s.mod?.blood) p.hp = Math.max(1, p.hp - p.maxHp * s.mod.blood);
+  p.amp = undefined;
+}
+
 /** W·E·R: 배웠고, 대기가 끝났고, 마나가 있고, 효과를 냈을 때만 마나·대기를 쓴다 */
 function castSkill(w: World, p: Player, k: SkillKey, aim?: Aim) {
   const s = p.spec[k];
-  if (!s || w.t < p.cds[k] || p.mana < s.mana || !applySkill(w, p, s, k, aim)) return;
-  p.mana -= s.mana;
-  p.cds[k] = w.t + s.cd;
+  if (!s || w.t < readyAt(p, k, s) || !canPay(p, s.mana) || !applySkill(w, p, s, k, aim)) return;
+  pay(p, s.mana);
+  p.cds[k] = Math.max(p.cds[k], w.t) + s.cd;
+  spent(p, s);
+  if (k !== 'r') mirror(w, p, k, aim);
+  else if (p.spec.legend === 'rewind') { p.cds.w = Math.min(p.cds.w, w.t); p.cds.e = Math.min(p.cds.e, w.t); p.nextShotAt = Math.min(p.nextShotAt, w.t); }
+  else if (p.spec.legend === 'shadow') p.shadow = { x: p.x, y: p.y, until: w.t + RUNE.shadow.time };
   if (s.mod?.repeat) p.repeat = { at: w.t + RUNE.repeatDelay, k, to: aimAt(w, p, s, aim), mul: s.mod.repeat };
   const pv = p.spec.passive;
   if (pv.kind === 'stack') { // 이번 스킬은 쌓기 전 배율, 다음 스킬부터 +1
@@ -198,7 +230,7 @@ function applySkill(w: World, p: Player, s: SkillSpec, k: SkillKey, aim?: Aim, m
       p.dash = { dx: -Math.cos(a), dy: -Math.sin(a), left: s.dist, speed: s.speed, dmg: 0, stun: 0, noHit: true, src, from: { x: p.x, y: p.y } };
       for (let i = 0; i < n; i++) {
         const b = a + (i - (n - 1) / 2) * s.spread;
-        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * pow, until: w.t + s.range / s.speed, by: p.id, src });
+        w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * s.speed, vy: Math.sin(b) * s.speed, dmg: s.dmg * pow, until: w.t + s.range / s.speed, by: p.id, src, back: s.mod?.ret && s.range / s.speed });
       }
       return true;
     }
@@ -222,19 +254,33 @@ function fireQ(w: World, p: Player, aim: Aim | undefined, mul: number) {
   for (let i = 0; i < n; i++) {
     const b = a + (i - (n - 1) / 2) * RUNE.fan;
     w.shots.push({ x: p.x, y: p.y, vx: Math.cos(b) * q.speed, vy: Math.sin(b) * q.speed,
-      dmg: q.dmg * pow, until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id, src });
+      dmg: q.dmg * pow, until: w.t + q.range / q.speed, pierce: q.pierce || undefined, hit: q.pierce ? new Set() : undefined, by: p.id, src, back: q.mod?.ret && q.range / q.speed });
   }
 }
 
 /** Q: 한 번 누르면 한 번. 겨눈 쪽으로 쏘기 또는 강타, 마나가 모자라면 안 나감 */
 function castQ(w: World, p: Player, moving: boolean, aim?: Aim) {
   const q = p.spec.q;
-  if (p.mana < q.mana) return;
-  p.mana -= q.mana;
+  if (!canPay(p, q.mana)) return;
+  pay(p, q.mana);
   fireQ(w, p, aim, 1);
   if (q.mod?.repeat) p.repeat = { at: w.t + RUNE.repeatDelay, k: 'q', to: aimAt(w, p, q, aim), mul: q.mod.repeat };
+  if (p.spec.legend === 'twin' && p.spec.w) applySkill(w, p, p.spec.w, 'w', aim, RUNE.twin); // 쌍둥이 별: W 도 (쿨·마나 없이)
+  mirror(w, p, 'q', aim);
+  spent(p, q);
   const pv = p.spec.passive;
   p.nextShotAt = w.t + q.cd * (moving && pv.kind === 'moveCd' ? pv.mul : 1); // 궁수: 움직이며 쏘면 빨리
+}
+
+/** 전설 그림자 분신: 분신 자리에서 같은 곳으로 한 번 더 (피해 × 0.5). 움직이는 스킬(돌진·도약·별걸음·뒤로 뛰기)은 안 따라 함 */
+function mirror(w: World, p: Player, k: CastKey, aim?: Aim) {
+  const sh = p.shadow, s = k === 'q' ? p.spec.q : p.spec[k];
+  if (!sh || w.t >= sh.until || !s || !(s.kind === 'shot' || s.kind === 'wave' || s.kind === 'zone' || s.kind === 'meteors')) return;
+  const to = aimAt(w, p, s, aim), x = p.x, y = p.y, a = { x: to.x - sh.x, y: to.y - sh.y };
+  p.x = sh.x; p.y = sh.y; // 스킬은 쓰는 사람 자리에서 나가므로 잠깐 옮김
+  if (k === 'q') fireQ(w, p, a, RUNE.shadow.mul);
+  else applySkill(w, p, s, k, a, RUNE.shadow.mul);
+  p.x = x; p.y = y;
 }
 
 /** 룬 반복: 기다리던 스킬을 같은 곳으로 한 번 더 (마나·쿨 없이, 반복의 반복은 없음) */
@@ -277,6 +323,14 @@ function trackMech(w: World) {
     w.mechSeen = undefined;
     for (const p of w.players) if (!p.remote && p.alive && !p.mechHit) p.perfect = (p.perfect ?? 0) + 1;
   }
+}
+
+/** 룬 귀환: 탄을 거꾸로 돌려 back 초 더, 피해 × ret, 다시 맞힐 수 있게 (except = 방금 맞은 대상은 빼고). 한 번만 */
+function turn(w: World, s: Shot, except?: number): boolean {
+  s.vx = -s.vx; s.vy = -s.vy; s.until = w.t + s.back!; s.back = undefined;
+  s.dmg *= s.src?.mod?.ret ?? 1;
+  s.hit = new Set(except === undefined ? [] : [except]);
+  return true;
 }
 
 /** 밀어내는 곳: 원 장판의 가운데 (사각형·안전 원·삼각형은 안 밀림) */
@@ -337,7 +391,8 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
     if (hidden(w, b) || (b.stunUntil !== undefined && w.t < b.stunUntil)) continue;
     think(w, b);
     const c = b.charge;
-    if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt; b.y += c.vy * dt; clampToArena(b, b.r); }
+    const k = b.slowUntil !== undefined && w.t < b.slowUntil ? 1 - RUNE.frostSlow : 1; // 룬 서리
+    if (c && w.t >= c.from && w.t < c.until) { b.x += c.vx * dt * k; b.y += c.vy * dt * k; clampToArena(b, b.r); }
   }
 
   for (const a of w.adds) {
@@ -361,13 +416,13 @@ export function step(w: World, dt: number, inputs: PlayerInput[], think: (w: Wor
 
   // 내 탄 → 보스·졸개
   w.shots = w.shots.filter(s => {
-    if (w.t >= s.until) return false;
+    if (w.t >= s.until) return !!s.back && !s.ghost && turn(w, s);
     if (s.ghost) return true; // 다른 사람 탄: 그 사람 폰이 맞힘을 계산
     const hit = targets(w).find(t => !s.hit?.has(t.id) && Math.hypot(t.x - s.x, t.y - s.y) <= t.r);
     if (!hit) return true;
     hurt(w, hit, s.dmg, ev, undefined, undefined, s.src);
     s.hit?.add(hit.id);
-    return !!s.pierce;
+    return !!s.pierce || (!!s.back && turn(w, s, hit.id));
   });
 
   // 장판·탄 → 사람

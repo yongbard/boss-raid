@@ -3,7 +3,7 @@
 // 주소 옵션(판 없이 확인용): ?boss=queen·deep (보스 고르기, 기본 버섯왕), ?pattern=N (그 보스 패턴 N 만 반복), ?perf=1 (성능 시험)
 import Phaser from 'phaser';
 import type { Boss, CharId, PlayerInput, RunState, SkillKey, World } from '../core/types';
-import { createWorld, enrageMul, step } from '../core/world';
+import { canPay, createWorld, enrageMul, readyAt, step } from '../core/world';
 import { runMech } from '../core/boss';
 import { BOSSES, type BossId } from '../core/bosses';
 import { advanceFrame, STEP } from '../core/clock';
@@ -191,9 +191,9 @@ export class ArenaScene extends Phaser.Scene {
       const left = (until: number, cd: number) => Math.min(1, Math.max(0, (until - this.w.t) / cd));
       const view = (k: SkillKey): SkillView => {
         const s = me.spec[k];
-        return s ? { learned: true, cd: left(me.cds[k], s.cd), noMana: me.mana < s.mana } : { learned: false, cd: 0, noMana: false };
+        return s ? { learned: true, cd: left(readyAt(me, k, s), s.cd), noMana: !canPay(me, s.mana) } : { learned: false, cd: 0, noMana: false };
       };
-      const q = { learned: true, cd: left(me.nextShotAt, me.spec.q.cd), noMana: me.mana < me.spec.q.mana };
+      const q = { learned: true, cd: left(me.nextShotAt, me.spec.q.cd), noMana: !canPay(me, me.spec.q.mana) };
       this.controls.draw(me.items, { q, w: view('w'), e: view('e'), r: view('r') });
     }
     this.drawHud();
