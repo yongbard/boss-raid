@@ -258,3 +258,4 @@
 - 확인: 실제 버섯왕 + 수문장으로 준비 → 틈 → W 카운터까지 시험. Chrome 확장이 연결되지 않아 화면 사진·프레임은 못 잼.
 - 시험 253 → 267개(counter.test 13, stats W·E, world key).
 - push: main 701333b(9a), Actions 성공, 사이트 200.
+- 화면 확인(2026-12-14, Chrome 확장이 연결 안 돼 headless Chrome + CDP 스크립트로 localhost:5199): 파란 틈(보스 그림 파랑 + 고리), 수문장 W 로 "카운터!" 확인. 준비 흰 원이 너무 흐려서 목표 크기 흰 테두리 + 차오르는 밝은 원으로 바꿈. update 한 번(규칙 + 그리기 명령, 렌더 빼고) 중앙값 0.1 / p95 0.3 ms (headless 라 이전 값과 직접 비교는 안 됨). 사진 logs/9a_check/.

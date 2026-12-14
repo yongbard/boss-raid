@@ -257,10 +257,12 @@ export class Drawer {
     else if (s && this.blue.delete(key)) s.setTint(0xffffff).setTintMode(Phaser.TintModes.MULTIPLY);
     if (!c || w.t > c.until) return;
     const d = b.r * 2.4;
-    if (!open) {
-      const k = 1 - (c.from - w.t) / COUNTER.prep;
-      if (!this.decals.img('fx_tele_fill', b.x, b.y, d * k, d * k * 0.45, { tint: 0xffffff, alpha: 0.5, depth: 2.6 }))
-        this.top.fillStyle(0xffffff, 0.4).fillEllipse(b.x, b.y, d * k, d * k * 0.45);
+    if (!open) { // 다 차면 틈: 테두리(목표 크기)를 미리 보여 언제 차는지 읽히게
+      const k = Math.max(0.1, 1 - (c.from - w.t) / COUNTER.prep);
+      if (!this.decals.img('fx_tele_circle', b.x, b.y, d, d * 0.45, { tint: 0xffffff, alpha: 0.9, depth: 2.6 }))
+        this.top.lineStyle(4, 0xffffff, 0.9).strokeEllipse(b.x, b.y, d, d * 0.45);
+      if (!this.decals.img('fx_tele_fill', b.x, b.y, d * k, d * k * 0.45, { tint: 0xffffff, alpha: 0.8, add: true, depth: 2.6 }))
+        this.top.fillStyle(0xffffff, 0.6).fillEllipse(b.x, b.y, d * k, d * k * 0.45);
     } else if (!this.decals.img('fx_tele_circle', b.x, b.y, d * 1.2, d * 0.55, { tint: COUNTER_BLUE, add: true, depth: 2.6 }))
       this.top.lineStyle(6, COUNTER_BLUE, 1).strokeEllipse(b.x, b.y, d * 1.2, d * 0.55);
   }
