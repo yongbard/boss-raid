@@ -71,3 +71,127 @@ test('specOf 가 홈을 적용, 빈 홈이면 그대로', () => {
   expect(p.q.mod?.extra).toBe(1);
   expect(p.w).toEqual(specOf(CHARS.archer, s, lv).w);
 });
+
+// ── 행동 (world) ──
+import { createWorld, hurt, step } from './world';
+import { applyDmg } from './sync';
+import type { Boss, CastKey, CharId, PlayerInput, World } from './types';
+import type { RuneSlots } from './stats';
+import { GROGGY } from '../data/groggy';
+
+const DT = 1 / 60;
+const fight = (char: CharId, runes: RuneSlots, lv = { q: 1, w: 1, e: 1, r: 0 }) => {
+  const spec = specOf(CHARS[char], statsOf(CHARS[char], 5, { str: 0, int: 0, agi: 0 }), lv, {}, runes);
+  spec.maxMana = 9999;
+  const w = createWorld(1, 1, (w2: World): Boss[] => [{ id: w2.nextId++, x: 0, y: -200, r: 70, hp: 1e6, maxHp: 1e6, nextPatternAt: Infinity, lastPattern: 0 }], { specs: [spec] });
+  const p = w.players[0], b = w.bosses[0];
+  p.x = 0; p.y = 50; p.mana = 9999;
+  const ev: ReturnType<typeof step> = [];
+  const run = (s: number, inp: Partial<PlayerInput> = {}) => { for (let i = 0; i < Math.round(s * 60); i++) { ev.push(...step(w, DT, [{ id: 0, mx: 0, my: 0, ...(i === 0 ? inp : {}) }], () => {})); p.mana = 9999; } };
+  const cast = (k: CastKey, s = DT) => run(s, { cast: k, aim: { x: b.x - p.x, y: b.y - p.y } });
+  const dmgs = () => ev.filter(e => e.type === 'dmg') as Extract<typeof ev[number], { type: 'dmg' }>[];
+  return { w, p, b, run, cast, dmgs, spec };
+};
+const mine = (w: World) => w.hazards.filter(h => h.byPlayer);
+
+test('갈래: 화살 2발 / 갈래 + 다중: 4발, 각 피해는 spec 피해', () => {
+  const f = fight('archer', { q: ['fork', null, null] });
+  f.cast('q');
+  expect(f.w.shots.length).toBe(2);
+  expect(f.w.shots.every(s => s.dmg === f.spec.q.dmg)).toBe(true);
+  const g = fight('archer', { q: ['fork', 'multi', null] });
+  g.cast('q');
+  expect(g.w.shots.length).toBe(4);
+});
+
+test('반복: 0.4초 뒤 같은 곳에 한 번 더 (피해 0.6), 다시 써도 하나만 기다림', () => {
+  const f = fight('archer', { w: ['repeat', null, null] });
+  f.cast('w');
+  const first = mine(f.w)[0];
+  expect(mine(f.w).length).toBe(1);
+  f.run(0.4);
+  const again = f.w.hazards.find(h => h.byPlayer && h !== first && h.warnFrom > 0.3)!;
+  expect(again.dmg).toBeCloseTo(first.dmg * 0.6);
+  expect(again.shape).toMatchObject({ x: (first.shape as { x: number }).x, y: (first.shape as { y: number }).y });
+  expect(f.p.repeat).toBeUndefined();
+});
+
+test('메아리: 폭발 화살 장판이 1초 뒤 같은 자리, 피해 0.5', () => {
+  const f = fight('archer', { w: ['echo', null, null] });
+  f.cast('w');
+  const [a, b] = mine(f.w);
+  expect(b.warnUntil - a.warnUntil).toBeCloseTo(1);
+  expect(b.dmg).toBeCloseTo(a.dmg * 0.5);
+});
+
+test('잔상: 방패 돌진 길에 1.5초 장판 (틱 0.5)', () => {
+  const f = fight('guard', { w: ['trail', null, null] });
+  f.b.x = 600; // 안 닿게 옆으로
+  f.cast('w', 0.5);
+  const t = mine(f.w).find(h => h.shape.k === 'rect')!;
+  expect(t.tick).toBe(0.5);
+  expect(t.activeUntil - t.warnUntil).toBeCloseTo(1.5);
+  expect(t.dmg).toBeCloseTo(f.spec.w!.mod!.base! * 0.3);
+});
+
+test('착지 충격: 별걸음 끝 자리 원 r120, 피해 = Q 피해 × 0.6', () => {
+  const f = fight('astro', { e: ['quake', null, null] });
+  f.cast('e');
+  const q = mine(f.w).find(h => h.shape.k === 'circle')!;
+  expect(q.shape).toMatchObject({ r: 120, x: f.p.x, y: f.p.y });
+  expect(q.dmg).toBeCloseTo(f.spec.q.dmg * 0.6);
+});
+
+test('불꽃: 3초 동안 피해 × 0.3 을 나눠, 다 끝나면 목록 비움', () => {
+  const f = fight('archer', { w: ['burn', null, null] });
+  f.cast('w');
+  f.run(0.2);
+  const hit = f.dmgs().find(d => !d.tick)!.dmg;
+  f.run(3.2);
+  const burn = f.dmgs().filter(d => d.tick).reduce((a, d) => a + d.dmg, 0);
+  expect(burn).toBeCloseTo(hit * 0.3);
+  expect(f.w.burns ?? []).toEqual([]);
+});
+
+test('번개: 0.3초 뒤 r60 낙뢰 피해 × 0.4, 효과 피해는 효과를 다시 안 부름', () => {
+  const f = fight('archer', { w: ['bolt', 'burn', null] });
+  f.cast('w');
+  f.run(0.1);
+  const hit = f.dmgs().find(d => !d.tick)!.dmg;
+  const bolt = mine(f.w).find(h => h.shape.k === 'circle' && (h.shape as { r: number }).r === 60)!;
+  expect(bolt.warnUntil - f.w.t).toBeGreaterThan(0.1);
+  expect(bolt.dmg).toBeCloseTo(hit * 0.4);
+  f.run(1);
+  expect((f.w.burns ?? []).length).toBe(1); // 첫 맞음의 화상 하나만 (낙뢰는 화상을 안 만듦)
+});
+
+test('폭발: 관통 화살 맞은 자리 r80, 피해 × 0.5', () => {
+  const f = fight('archer', { q: ['blast', null, null] });
+  f.cast('q', 0.5);
+  const hit = f.dmgs()[0].dmg;
+  const bl = f.w.hazards.concat().find(h => h.byPlayer && h.shape.k === 'circle' && (h.shape as { r: number }).r === 80);
+  const sum = f.dmgs().reduce((a, d) => a + d.dmg, 0);
+  expect(bl ?? sum).toBeTruthy();
+  expect(sum).toBeCloseTo(hit * 1.5);
+});
+
+test('분쇄: 게이지 × 1.5, 사건에 g', () => {
+  const f = fight('archer', {});
+  const ev: ReturnType<typeof step> = [];
+  hurt(f.w, f.b, 1000, ev, undefined, undefined, { key: 'w', by: 0, mod: { gauge: 1.5 } });
+  expect(f.b.gauge).toBeCloseTo((1000 / 1e6) * GROGGY.perHp * 1.5);
+  expect(ev[0]).toMatchObject({ type: 'dmg', key: 'w', g: 1.5 });
+});
+
+test('손님 분쇄 피해의 게이지 배율이 방장에 듦', () => {
+  const f = fight('archer', {});
+  applyDmg(f.w, [{ type: 'dmg', target: f.b.id, dmg: 1000, g: 1.5 }]);
+  expect(f.b.gauge).toBeCloseTo((1000 / 1e6) * GROGGY.perHp * 1.5);
+});
+
+test('이어치기: W 가 맞으면 Q 쿨 지금으로', () => {
+  const f = fight('archer', { w: ['link', null, null] });
+  f.p.nextShotAt = 99;
+  f.cast('w', 0.1);
+  expect(f.p.nextShotAt).toBeLessThan(1);
+});

@@ -30,7 +30,7 @@ test('틈 안 W 맞힘 → 카운터: 패턴 취소, 기절, 게이지 +35', () 
   const { w, b } = world();
   think(w, b);
   w.t = b.counter!.from + 0.1;
-  hurt(w, b, 100, undefined, undefined, undefined, 'w');
+  hurt(w, b, 100, undefined, undefined, undefined, { key: 'w', by: 0 });
   expect(b.counter).toBeUndefined();
   expect(b.stunUntil).toBeCloseTo(w.t + COUNTER.stun);
   expect(b.gauge).toBeCloseTo((100 / b.maxHp) * GROGGY.perHp + COUNTER.gauge);
@@ -45,9 +45,9 @@ test('틈 밖·Q·R 은 카운터 아님, 틈이 끝나면 패턴이 나옴', ()
   const { w, b } = world();
   think(w, b);
   const c = b.counter!;
-  w.t = c.from - 0.05; hurt(w, b, 10, undefined, undefined, undefined, 'w');
-  w.t = c.from + 0.1; hurt(w, b, 10, undefined, undefined, undefined, 'q');
-  hurt(w, b, 10, undefined, undefined, undefined, 'r');
+  w.t = c.from - 0.05; hurt(w, b, 10, undefined, undefined, undefined, { key: 'w', by: 0 });
+  w.t = c.from + 0.1; hurt(w, b, 10, undefined, undefined, undefined, { key: 'q', by: 0 });
+  hurt(w, b, 10, undefined, undefined, undefined, { key: 'r', by: 0 });
   expect(b.counter).toEqual(c);
   until(w, b, c.until + DT);
   expect(b.counter).toBeUndefined();
@@ -58,7 +58,7 @@ test('틈 밖·Q·R 은 카운터 아님, 틈이 끝나면 패턴이 나옴', ()
 test('성좌는 그 대상에게 첫 틱만 카운터', () => {
   const zone = (w: World, x: number, y: number) => {
     const h = addHazard(w, { k: 'circle', x, y, r: 100 }, { warn: 0, active: 3, dmg: 5, tick: 0.5, byPlayer: true });
-    h.key = 'w';
+    h.src = { key: 'w', by: 0 };
   };
   const run = (w: World, b: Boss, t: number) => { while (w.t < t - 1e-9) step(w, DT, [{ id: 0, mx: 0, my: 0 }], () => {}); void b; };
   const a = world();
@@ -108,7 +108,7 @@ test('혼자면 틈 끝 뒤 내 피해는 카운터 아님', () => {
   const { w, b } = world();
   think(w, b);
   w.t = b.counter!.until + 0.1;
-  hurt(w, b, 10, undefined, undefined, undefined, 'w');
+  hurt(w, b, 10, undefined, undefined, undefined, { key: 'w', by: 0 });
   expect(b.counterAt).toBeUndefined();
 });
 
@@ -161,7 +161,7 @@ test('손님 폰은 판정 안 함', () => {
   think(w, b);
   w.follower = true;
   w.t = b.counter!.from + 0.1;
-  hurt(w, b, 10, undefined, undefined, undefined, 'w');
+  hurt(w, b, 10, undefined, undefined, undefined, { key: 'w', by: 0 });
   expect(b.counter).toBeDefined();
 });
 
