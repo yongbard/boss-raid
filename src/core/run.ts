@@ -1,5 +1,5 @@
 // 한 판(솔로) 상태 바꾸기: 승패, 경험치·레벨, 분배, 상점, 저장 형식 (설계 3·4·5·8.2절)
-import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunState, ShopId, SkillLevels, StatKey, Stats } from './types';
+import type { BuyResult, CharId, Difficulty, ItemId, Mods, PlayerSpec, RunRunes, RunState, ShopId, SkillLevels, StatKey, Stats } from './types';
 import { STAT } from '../data/stats';
 import { CHARS } from '../data/characters';
 import { DIFFICULTY } from '../data/difficulty';
@@ -9,6 +9,9 @@ import { specOf, statsOf } from './stats';
 import { addDrops, equipMods, rollDrops } from './equip';
 import { EQUIP, type EquipId } from '../data/equip';
 import { GROGGY } from '../data/groggy';
+import { RUNE, RUNES, type RuneId } from '../data/runes';
+import { canSlot, type RuneKey } from './runes';
+import { makeRng } from './rng';
 
 export function newRun(char: CharId, diff: Difficulty, seed: number): RunState {
   return {
@@ -23,7 +26,64 @@ export function runStats(r: RunState): Stats {
   return { str: s.str + m.str, int: s.int + m.int, agi: s.agi + m.agi };
 }
 
-export const playerSpec = (r: RunState): PlayerSpec => specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip));
+export const playerSpec = (r: RunState): PlayerSpec => specOf(CHARS[r.char], runStats(r), r.skills, equipMods(r.equip), runesOf(r).slots);
+
+const RKEYS: RuneKey[] = ['q', 'w', 'e'];
+const RUNE_IDS = Object.keys(RUNES) as RuneId[];
+const emptySlots = () => ({ q: [null, null, null], w: [null, null, null], e: [null, null, null] }) as RunRunes['slots'];
+
+/** 판의 룬 (없으면 빈 것을 붙임: 9b 전 판·저장) */
+export const runesOf = (r: RunState): RunRunes => (r.runes ??= { bag: [], slots: emptySlots(), picked: 0 });
+
+/** 이 캐릭터의 Q·W·E 중 하나라도 낄 수 있는 룬 */
+const usable = (r: RunState) => RUNE_IDS.filter(id => RKEYS.some(k => canSlot(id, CHARS[r.char][k], k)));
+
+/** 무게(일반 3·희귀 1)로 n 개. distinct 면 서로 다르게 */
+function rollRunes(r: RunState, seed: number, n: number, distinct: boolean): RuneId[] {
+  const rng = makeRng(seed), pool = usable(r), out: RuneId[] = [];
+  while (out.length < n && pool.length) {
+    const total = pool.reduce((s, id) => s + RUNE.weight[RUNES[id].rarity], 0);
+    let x = rng() * total, i = 0;
+    while ((x -= RUNE.weight[RUNES[pool[i]].rarity]) >= 0 && i < pool.length - 1) i++;
+    out.push(pool[i]);
+    if (distinct) pool.splice(i, 1);
+  }
+  return out;
+}
+
+/** 3택1 고를 차례면 카드 3장 (판 시작, 1·2보스 뒤 캠프), 아니면 null. 같은 판·스테이지면 같은 카드 */
+export function offerOf(r: RunState): RuneId[] | null {
+  const R = runesOf(r);
+  if (r.state !== 'camp' || R.picked >= RUNE.picks || R.picked >= r.stage + 1) return null;
+  return rollRunes(r, r.seed * 7 + r.stage, 3, true);
+}
+
+export function takeOffer(r: RunState, i: number): boolean {
+  const o = offerOf(r);
+  if (!o?.[i]) return false;
+  const R = runesOf(r);
+  R.bag.push(o[i]);
+  R.picked++;
+  return true;
+}
+
+/** 가방 bagIndex 의 룬을 k 스킬 slot 칸에. 찬 칸이면 원래 룬은 가방으로. 못 끼거나 같은 스킬에 이미 있으면 false */
+export function slotRune(r: RunState, bagIndex: number, k: RuneKey, slot: number): boolean {
+  const R = runesOf(r), id = R.bag[bagIndex], row = R.slots[k];
+  if (!id || slot < 0 || slot >= row.length || !canSlot(id, CHARS[r.char][k], k) || row.some((x, j) => x === id && j !== slot)) return false;
+  R.bag.splice(bagIndex, 1);
+  if (row[slot]) R.bag.push(row[slot]!);
+  row[slot] = id;
+  return true;
+}
+
+export function unslotRune(r: RunState, k: RuneKey, slot: number): boolean {
+  const R = runesOf(r), id = R.slots[k][slot];
+  if (!id) return false;
+  R.slots[k][slot] = null;
+  R.bag.push(id);
+  return true;
+}
 
 /** fighters = 같이 싸우는 인원 (멀티 보스 체력) */
 export function worldMods(r: RunState, fighters = 1): Mods {
@@ -77,9 +137,11 @@ export function winStage(r: RunState, perfect = 0): { gold: number; exp: number 
   const before = r.equip.length;
   const dropGold = addDrops(r, stageDrops(r, perfect));
   const drops = r.equip.slice(before); // 실제로 들어간 것만 (겹친 것은 dropGold)
+  const runes = rollRunes(r, stageSeed(r) * 31 + 11, RUNE.drops, false);
+  runesOf(r).bag.push(...runes);
   r.stage++; r.attempt = 0;
   if (r.stage >= STAGES.length) r.state = 'cleared';
-  r.last = { win: true, gold, exp, drops, dropGold, ...(perfect > 0 ? { perfect: Math.min(perfect, GROGGY.perfectMax) } : {}) };
+  r.last = { win: true, gold, exp, drops, dropGold, runes, ...(perfect > 0 ? { perfect: Math.min(perfect, GROGGY.perfectMax) } : {}) };
   return { gold, exp };
 }
 
@@ -153,5 +215,24 @@ export function parseSave(text: string | null): RunState | null {
   if (!ok) return null;
   const eq: unknown[] = Array.isArray(r.equip) ? r.equip : []; // 2c 까지 저장은 equip 없음
   r.equip = [...new Set(eq.filter((i): i is EquipId => typeof i === 'string' && Object.prototype.hasOwnProperty.call(EQUIP, i)))].slice(0, RUN.equipSlots);
+  r.runes = cleanRunes(r, r.runes);
   return r;
+}
+
+/** 저장의 룬 검사: 모르는 것은 지움, 칸은 3, 못 끼거나 같은 스킬에 겹친 룬은 가방으로 */
+function cleanRunes(r: RunState, raw: unknown): RunRunes {
+  const o = (raw ?? {}) as { bag?: unknown; slots?: Record<string, unknown>; picked?: unknown };
+  const isRune = (x: unknown): x is RuneId => typeof x === 'string' && Object.prototype.hasOwnProperty.call(RUNES, x);
+  const bag = (Array.isArray(o.bag) ? o.bag : []).filter(isRune);
+  const slots = emptySlots();
+  for (const k of RKEYS) {
+    const row = o.slots?.[k];
+    (Array.isArray(row) ? row : []).slice(0, RUNE.slots).forEach((id, i) => {
+      if (!isRune(id)) return;
+      if (canSlot(id, CHARS[r.char][k], k) && !slots[k].includes(id)) slots[k][i] = id;
+      else bag.push(id);
+    });
+  }
+  const picked = Number.isInteger(o.picked) && (o.picked as number) >= 0 && (o.picked as number) <= RUNE.picks ? o.picked as number : 0;
+  return { bag, slots, picked };
 }

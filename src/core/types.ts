@@ -1,4 +1,5 @@
 import type { EquipId } from '../data/equip';
+import type { RuneId } from '../data/runes';
 
 export type Shape =
   | { k: 'circle'; x: number; y: number; r: number }
@@ -22,14 +23,14 @@ export interface Hazard {
   carry?: number;     // 보스 id: 이 장판이 터지는 순간 그 보스가 가운데로 옮김 (매장 마지막 솟음)
   mech?: true;        // 공략 패턴의 조각 (완벽 판정)
   spin?: { a0: number; v: number; t0: number; flip: number }; // 도는 사각형(회전 촉수): 각도 = a0 + v × 지난 시각, flip 뒤 반대로 (spinAngle)
-  key?: CastKey;      // 내 장판을 낸 스킬 (카운터 판정)
+  src?: Src;          // 내 장판을 낸 스킬 (카운터·룬 맞음 효과)
 }
 export interface Player {
   id: number; x: number; y: number; hp: number; maxHp: number; alive: boolean;
   invulnUntil: number; nextShotAt: number; spec: PlayerSpec;
   dirX: number; dirY: number; // 마지막 이동 방향 (순간이동), 처음 위쪽
   shieldUntil: number; rageUntil: number; items: Slot[];
-  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean; land?: { dmg: number; r: number; stun: number }; key?: CastKey }; // 돌진·뒤로 뛰기·도약 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤, land = 끝난 자리에 원 피해(도약)
+  dash?: { dx: number; dy: number; left: number; speed: number; dmg: number; stun: number; noHit?: boolean; land?: { dmg: number; r: number; stun: number }; src?: Src; from?: { x: number; y: number } }; // 돌진·뒤로 뛰기·도약 중. dx,dy 단위 방향, left 남은 거리, noHit = 닿아도 안 멈춤, land = 끝난 자리에 원 피해(도약)
   mana: number; cds: { w: number; e: number; r: number }; // cds = 다시 쓸 수 있는 시각
   stacks: number; stackUntil: number;        // 점성술사 쌓기
   inkUntil: number;                          // 먹물: 이때까지 내 둘레 밖이 어두움 (보기만)
@@ -37,6 +38,7 @@ export interface Player {
   remote?: { x: number; y: number };         // 다른 폰이 계산하는 사람(멀티 인형): 받은 위치 = 따라갈 목표. 이 폰에서는 안 맞고 회복·죽음 판정 없음
   mechHit?: boolean;                         // 이번 공략 패턴 조각에 닿음
   perfect?: number;                          // 이번 보스전에서 맞지 않고 깬 공략 수 (이기면 장비 더)
+  repeat?: { at: number; k: CastKey; to: Aim; mul: number }; // 룬 반복: at 에 같은 곳(to, 절대 좌표)으로 한 번 더
 }
 export interface Boss {
   id: number; x: number; y: number; r: number; hp: number; maxHp: number;
@@ -56,7 +58,7 @@ export interface Boss {
 }
 export interface Bullet { x: number; y: number; vx: number; vy: number; r: number; dmg: number; until: number; from?: number; fx?: 'water'; mech?: true } // from 전에는 멈춤·안 맞음·안 보임, fx water = 해일 벽 조각
 export interface Add { id: number; x: number; y: number; r: number; hp: number; speed: number; dmg: number; decoy?: boolean; until?: number; trap?: number } // decoy = 가짜 보스(신기루), until 지나면 사라짐, trap = 이 사람을 가둔 물방울
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number; key?: CastKey } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; until: number; pierce?: boolean; hit?: Set<number>; ghost?: boolean; by?: number; src?: Src } // pierce: 맞혀도 지나감, 같은 대상은 hit 에 넣어 한 번만, ghost: 다른 사람 탄(보이기만), by = 쏜 사람 번호(그림 고르기)
 export interface World {
   t: number; rng: () => number; nextId: number; players: Player[]; bosses: Boss[];
   hazards: Hazard[]; bullets: Bullet[]; adds: Add[]; shots: Shot[]; split: boolean;
@@ -66,6 +68,7 @@ export interface World {
   fogUntil: number; // 모래 폭풍: 이때까지 내 둘레 밖이 어두움 (보기만)
   follower?: boolean; // 방장 아닌 폰(멀티): 보스를 지우거나 승패를 정하지 않음 (방장이 알려 줌)
   mechSeen?: number;  // 지금 세고 있는 공략의 t0 (완벽 판정, 폰마다)
+  burns?: { target: number; per: number; next: number; until: number }[]; // 룬 불꽃 화상: next 마다 per (이 폰의 사람이 건 것만)
 }
 // mx,my 는 -1 ~ 1, 길이 1 넘으면 1로. cast = 이번 조각에 누른 스킬(Q 포함, 한 번 = 한 번), aim = 겨눈 곳(내 자리 기준 상대 좌표, 없으면 자동), item = 이번 조각에 쓸 칸 0 ~ 3
 export type Aim = { x: number; y: number };
@@ -76,7 +79,7 @@ export type GameEvent =
   | { type: 'pattern'; bossId: number; pattern: number }
   | { type: 'bossDown'; bossId: number }
   | { type: 'item'; playerId: number; item: ItemId }
-  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true; key?: 'w' | 'e' } // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
+  | { type: 'dmg'; target: number; dmg: number; stun?: number; tick?: true; key?: 'w' | 'e'; g?: number } // g = 그로기 게이지 배율(룬 분쇄) // 이 폰의 사람이 보스·졸개(target = id)에 준 피해 (멀티에서 방장에게 보냄), tick = 계속 장판의 한 번(타격감 작게)
   | { type: 'win' }
   | { type: 'lose' };
 
@@ -86,7 +89,11 @@ export type CharId = 'guard' | 'astro' | 'archer';
 export type SkillKey = 'w' | 'e' | 'r';
 export type SkillLevels = { q: number; w: number; e: number; r: number };
 /** 레벨·능력치를 반영한 최종 스킬 값. dmg 는 이미 레벨·주 능력치 반영, cd 는 민첩 반영 */
-export type SkillSpec = { cd: number; mana: number } & (
+/** 룬 행동 (src/core/runes.ts applyRunes 가 채우고 world.ts 가 씀). 배율은 칸 배율까지 곱한 값, base = 잔상·착지 충격의 기준 피해 */
+/** 피해 출처: 어느 스킬(카운터), 누구(이어치기), 룬 행동 */
+export interface Src { key: CastKey; by: number; mod?: SkillMod }
+export interface SkillMod { extra?: number; repeat?: number; echo?: number; trail?: number; quake?: number; burn?: number; bolt?: number; blast?: number; gauge?: number; link?: true; base?: number }
+export type SkillSpec = { cd: number; mana: number; mod?: SkillMod } & (
   | { kind: 'shot'; dmg: number; range: number; speed: number; pierce: boolean }        // Q 별똥·관통
   | { kind: 'wave'; dmg: number; len: number; w: number }                               // 방패 강타(Q)·대지 가르기: 겨눈 쪽 사각형 한 번
   | { kind: 'dash'; dmg: number; dist: number; speed: number; stun: number }            // 방패 돌진: 처음 닿은 적 기절
@@ -113,6 +120,8 @@ export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
 export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';
 /** 한 판 상태. 캠프에서 로컬 저장하므로 JSON 으로 그대로 쓸 수 있는 값만 */
+/** 룬 가방(안 낀 것), 홈(Q·W·E 앞 칸부터), 3택1 고른 수 */
+export interface RunRunes { bag: RuneId[]; slots: Record<'q' | 'w' | 'e', (RuneId | null)[]>; picked: number }
 export interface RunState {
   v: 1; seed: number; char: CharId; diff: Difficulty;
   stage: number; attempt: number;          // stage 0 부터, attempt = 같은 스테이지 다시 한 횟수
@@ -121,7 +130,8 @@ export interface RunState {
   skills: SkillLevels; skillPts: number;
   items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
   equip: EquipId[];                        // 가진 장비 = 낀 장비 (6칸)
+  runes?: RunRunes;                        // 룬 (9b 전 저장은 없음 → runesOf 가 빈 것을 붙임)
   state: 'camp' | 'over' | 'cleared';
   fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배
-  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number; perfect?: number }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것, perfect = 완벽 공략으로 더 굴린 수
+  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number; perfect?: number; runes?: RuneId[] }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것, perfect = 완벽 공략으로 더 굴린 수
 }

@@ -150,3 +150,83 @@ test('완벽 공략 횟수만큼 장비를 더 굴리고 2 에서 멈춤 (8b)', 
   winStage(z);
   expect(z.last?.perfect).toBeUndefined();
 });
+
+// ── 룬 (9b) ──
+import { offerOf, playerSpec, runesOf, slotRune, takeOffer, unslotRune } from './run';
+import { canSlot } from './runes';
+import { CHARS } from '../data/characters';
+import { RUNE } from '../data/runes';
+
+test('판 시작에 3택1, 고르면 가방에, 다음은 1보스 뒤', () => {
+  const r = newRun('archer', 'hard', 5);
+  const o = offerOf(r)!;
+  expect(o.length).toBe(3);
+  expect(new Set(o).size).toBe(3);
+  for (const id of o) expect((['q', 'w', 'e'] as const).some(k => canSlot(id, CHARS.archer[k], k))).toBe(true);
+  expect(takeOffer(r, 1)).toBe(true);
+  expect(runesOf(r).bag).toEqual([o[1]]);
+  expect(offerOf(r)).toBeNull();
+  winStage(r);
+  expect(offerOf(r)?.length).toBe(3);
+});
+
+test('수문장 카드에는 투사체 룬이 없음', () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const o = offerOf(newRun('guard', 'hard', seed))!;
+    expect(o.some(id => id === 'fork' || id === 'multi' || id === 'blast')).toBe(false);
+  }
+});
+
+test('같은 판·같은 스테이지면 같은 카드', () => {
+  expect(offerOf(newRun('astro', 'hard', 9))).toEqual(offerOf(newRun('astro', 'hard', 9)));
+});
+
+test('3번 고르면 끝', () => {
+  const r = newRun('archer', 'hard', 1);
+  takeOffer(r, 0); winStage(r); takeOffer(r, 0); winStage(r); takeOffer(r, 0);
+  expect(runesOf(r).picked).toBe(RUNE.picks);
+  expect(offerOf(r)).toBeNull();
+});
+
+test('이기면 룬 2개, last.runes', () => {
+  const r = newRun('archer', 'hard', 1);
+  takeOffer(r, 0);
+  winStage(r);
+  expect(r.last?.runes?.length).toBe(RUNE.drops);
+  expect(runesOf(r).bag.length).toBe(1 + RUNE.drops);
+});
+
+test('끼우기·빼기·바꿔 끼기', () => {
+  const r = newRun('archer', 'hard', 1), R = runesOf(r);
+  R.bag = ['fork', 'fork', 'multi', 'focus'];
+  expect(slotRune(r, 0, 'q', 0)).toBe(true);             // 갈래 → Q 1칸
+  expect(R.bag).toEqual(['fork', 'multi', 'focus']);
+  expect(slotRune(r, 0, 'q', 1)).toBe(false);            // 같은 스킬에 갈래 또
+  expect(slotRune(r, 0, 'w', 0)).toBe(false);            // 갈래는 폭발 화살(범위)에 못 낌
+  expect(slotRune(r, 1, 'q', 0)).toBe(true);             // 다중으로 바꿔 끼기 → 갈래는 가방으로
+  expect(R.slots.q[0]).toBe('multi');
+  expect(R.bag).toEqual(['fork', 'focus', 'fork']);
+  expect(unslotRune(r, 'q', 0)).toBe(true);
+  expect(R.slots.q[0]).toBeNull();
+  expect(R.bag).toContain('multi');
+  expect(unslotRune(r, 'q', 0)).toBe(false);
+});
+
+test('playerSpec 에 홈이 듦', () => {
+  const r = newRun('archer', 'hard', 1);
+  runesOf(r).bag = ['fork'];
+  slotRune(r, 0, 'q', 0);
+  expect(playerSpec(r).q.mod?.extra).toBe(1);
+});
+
+test('parseSave 룬 검사', () => {
+  const r = newRun('archer', 'hard', 1);
+  const bad = { ...r, runes: { bag: ['fork', 'nope', 3], slots: { q: ['fork', 'fork', 'xx', 'blast'], w: ['fork'], e: 'x' }, picked: 7.5 } };
+  const s = parseSave(JSON.stringify(bad))!;
+  expect(s.runes!.slots.q).toEqual(['fork', null, null]);       // 겹친 갈래 → 가방, 모르는 것 지움, 3칸
+  expect(s.runes!.slots.w).toEqual([null, null, null]);         // 못 끼는 갈래 → 가방
+  expect(s.runes!.slots.e).toEqual([null, null, null]);
+  expect([...s.runes!.bag].sort()).toEqual(['fork', 'fork', 'fork']);
+  expect(s.runes!.picked).toBe(0);
+  expect(parseSave(JSON.stringify(newRun('archer', 'hard', 1)))!.runes).toEqual({ bag: [], slots: { q: [null, null, null], w: [null, null, null], e: [null, null, null] }, picked: 0 });
+});

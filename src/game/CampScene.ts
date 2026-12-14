@@ -1,9 +1,12 @@
-// 캠프(보스전 사이): 위 띠(스테이지·지난 결과·♥·골드), 왼쪽 캐릭터(능력치·스킬), 오른쪽 상점/장비 탭 + 설명 띠, 아래 가방·출발. 들어올 때와 바꿀 때마다 저장
+// 캠프(보스전 사이): 위 띠(스테이지·지난 결과·♥·골드), 왼쪽 캐릭터(능력치·스킬), 오른쪽 상점/장비/룬 탭 + 설명 띠, 아래 가방·출발. 들어올 때와 바꿀 때마다 저장
 // 멀티(session): 저장 없음, 출발 대신 준비. 방장이 모두 준비하면 다음 보스전, 모두 구경이면 판 끝. 목숨 0개면 구경 화면만
 // 배치: docs/2026-12-10-ui-mockup/screens.html 2번
 import Phaser from 'phaser';
 import type { BuyResult, RunState, ShopId, SkillLevels, SkillSpec, StatKey } from '../core/types';
-import { buy, playerSpec, runStats, spend, spendSkill } from '../core/run';
+import { buy, offerOf, playerSpec, runesOf, runStats, slotRune, spend, spendSkill, takeOffer, unslotRune } from '../core/run';
+import { canSlot, type RuneKey } from '../core/runes';
+import { RUNE, RUNES } from '../data/runes';
+import { drawRune, fitsText, modLine, offerOverlay, RARITY_NAME } from './runeUi';
 import { sellEquip } from '../core/equip';
 import { CHARS } from '../data/characters';
 import { RUN, SHOP } from '../data/items';
@@ -31,6 +34,11 @@ const IDS = Object.keys(SHOP) as ShopId[];
 const CARD = { x: 660, y: 156, w: 140, h: 124, gap: 10 }; // 상점 카드 4열
 const card = (i: number) => ({ x: CARD.x + (i % 4) * (CARD.w + CARD.gap), y: CARD.y + Math.floor(i / 4) * (CARD.h + 6) });
 const SKILL_X = [102, 248, 394, 540];
+const RKEYS: RuneKey[] = ['q', 'w', 'e'];
+const RSLOT = { x: 880, gap: 66, y: 210, dy: 76, r: 26 }; // 룬 칸: 스킬 줄마다 홈 3
+const BAG = { x: 690, y: 470, gap: 56, row: 54, per: 10, max: 20, r: 22 }; // 룬 가방
+const rslot = (ki: number, j: number) => ({ x: RSLOT.x + j * RSLOT.gap, y: RSLOT.y + ki * RSLOT.dy });
+const bagAt = (i: number) => ({ x: BAG.x + (i % BAG.per) * BAG.gap, y: BAG.y + Math.floor(i / BAG.per) * BAG.row });
 
 /** 스킬 한 줄: 피해·대기·마나 중 있는 것만 */
 function skillLine(s: SkillSpec): string {
@@ -50,11 +58,17 @@ export class CampScene extends Phaser.Scene {
   private derived: Phaser.GameObjects.Text[] = [];
   private skill!: Record<keyof SkillLevels, { plus: Btn; lock: Phaser.GameObjects.Text }>;
   private dyn!: Phaser.GameObjects.Graphics; // 바뀌는 것: 경험 바, 스킬 동그라미, 카드 테두리, 가방
-  private tab: 'shop' | 'equip' = 'shop';
+  private tab: 'shop' | 'equip' | 'rune' = 'shop';
   private pick?: ShopId; // 고른 상점 카드
+  private runePick?: number; // 고른 가방 룬 (가방 번호)
+  private runeObjs: Phaser.GameObjects.Text[] = [];
+  private rowSum: Phaser.GameObjects.Text[] = [];
+  private slotTxt: Phaser.GameObjects.Text[] = [];
+  private bagRune: Phaser.GameObjects.Text[] = [];
+  private bagHead!: Phaser.GameObjects.Text;
   private sellLock = 0;
   private pause!: PauseMenu;
-  private tabBtn!: Record<'shop' | 'equip', Btn>;
+  private tabBtn!: Record<'shop' | 'equip' | 'rune', Btn>;
   private shopObjs: (Phaser.GameObjects.Text | Phaser.GameObjects.Image)[] = [];
   private buyBtn!: Btn;
   private eqRows: { pic: Phaser.GameObjects.Image; name: Phaser.GameObjects.Text; text: Phaser.GameObjects.Text; sell: Btn }[] = [];
@@ -129,8 +143,9 @@ export class CampScene extends Phaser.Scene {
     });
     label(this, 30, 598, `지속 · ${c.passiveText}`, 15, COLOR.muted).setWordWrapWidth(590);
     // 오른쪽: 상점 / 장비 탭. 방금 장비를 얻었으면 장비 탭부터
-    const tabTo = (t: 'shop' | 'equip') => { this.tab = t; this.refresh(); };
-    this.tabBtn = { shop: button(this, 726, 116, '상점', () => tabTo('shop'), 20, 'wood', { w: 130 }), equip: button(this, 880, 116, '', () => tabTo('equip'), 20, 'wood', { w: 160 }) };
+    const tabTo = (t: 'shop' | 'equip' | 'rune') => { this.tab = t; this.runePick = undefined; this.refresh(); };
+    this.tabBtn = { shop: button(this, 726, 116, '상점', () => tabTo('shop'), 20, 'wood', { w: 130 }), equip: button(this, 880, 116, '', () => tabTo('equip'), 20, 'wood', { w: 160 }),
+      rune: button(this, 1040, 116, '', () => tabTo('rune'), 20, 'wood', { w: 140 }) };
     const last = r.last;
     this.tab = last?.drops?.length ? 'equip' : 'shop';
     this.shopObjs = [];
@@ -167,7 +182,9 @@ export class CampScene extends Phaser.Scene {
         }, 17, 'wood', { w: 120 }),
       };
     });
-    this.say(last?.dropGold ? `겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드` : '카드를 누르면 설명이 나옵니다');
+    this.makeRuneTab();
+    const gotRunes = last?.runes?.length ? `룬 ${last.runes.map(id => RUNES[id].name).join(', ')} 을 얻었습니다. ` : '';
+    this.say(gotRunes + (last?.dropGold ? `겹치거나 칸이 차서 장비 대신 +${last.dropGold} 골드` : gotRunes ? '' : '카드를 누르면 설명이 나옵니다'));
     // 아래: 가방 4칸, 출발(멀티는 준비)
     label(this, 24, 670, '가방', 20).setOrigin(0, 0.5);
     this.bagPic = Array.from({ length: RUN.slots }, (_, i) => this.pic(112 + i * 70, 670, 'hp', 44).setVisible(false));
@@ -179,6 +196,67 @@ export class CampScene extends Phaser.Scene {
       }, 30, 'gold', { w: 228, h: 72 });
     } else button(this, 1154, 670, '출발 ▶', () => this.scene.start('arena', { run: this.run }), 30, 'gold', { w: 228, h: 72 });
     this.refresh();
+    this.offer();
+  }
+
+  /** 3택1 차례면 덮개 (골라야 닫힘) */
+  private offer() {
+    const r = this.run, o = offerOf(r);
+    if (!o) return;
+    offerOverlay(this, r.char, o, runesOf(r).picked + 1, RUNE.picks, i => {
+      takeOffer(r, i);
+      this.say(`${RUNES[o[i]].name} 룬을 가방에 넣었습니다. 룬 칸에서 스킬에 끼웁니다`);
+      this.tab = 'rune';
+      this.changed();
+    });
+  }
+
+  /** 룬 탭: 스킬 줄(이름·홈 3·바뀐 값), 가방. 가방 룬을 누르면 고르고, 홈을 누르면 낌(고른 것 없으면 뺌) */
+  private makeRuneTab() {
+    const c = CHARS[this.run.char], on = () => this.tab === 'rune';
+    this.runeObjs.push(label(this, 670, 160, '앞 칸일수록 셈', 14, COLOR.muted).setOrigin(0, 0.5));
+    RUNE.slotMul.slice(0, RUNE.slots).forEach((m, j) => this.runeObjs.push(label(this, rslot(0, j).x, 160, `${m * 100}%`, 13, COLOR.muted).setOrigin(0.5)));
+    RKEYS.forEach((k, ki) => {
+      const y = rslot(ki, 0).y;
+      this.runeObjs.push(label(this, 670, y, `${k.toUpperCase()} ${c[k].name}`, 18).setOrigin(0, 0.5).setWordWrapWidth(170));
+      this.rowSum.push(label(this, 1090, y, '', 13, COLOR.muted).setOrigin(0, 0.5).setWordWrapWidth(170));
+      for (let j = 0; j < RUNE.slots; j++) {
+        const { x } = rslot(ki, j);
+        this.slotTxt.push(label(this, x, y, '', 22, '#ffffff').setOrigin(0.5).setDepth(202));
+        this.add.zone(x, y, RSLOT.r * 2 + 8, RSLOT.r * 2 + 8).setInteractive().on('pointerdown', () => { if (on()) this.tapSlot(k, j); });
+      }
+    });
+    this.bagHead = label(this, 670, 430, '', 17).setOrigin(0, 0.5);
+    for (let i = 0; i < BAG.max; i++) {
+      const { x, y } = bagAt(i);
+      this.bagRune.push(label(this, x, y, '', 18, '#ffffff').setOrigin(0.5).setDepth(202));
+      this.add.zone(x, y, BAG.gap - 4, BAG.row - 4).setInteractive().on('pointerdown', () => { if (on()) this.tapBag(i); });
+    }
+    this.runeObjs.push(...this.rowSum, ...this.slotTxt, ...this.bagRune, this.bagHead);
+  }
+
+  private tapBag(i: number) {
+    const id = runesOf(this.run).bag[i];
+    if (!id) return;
+    this.runePick = this.runePick === i ? undefined : i;
+    const d = RUNES[id];
+    this.say(this.runePick === undefined ? '' : `${d.name} (${RARITY_NAME[d.rarity]}) — ${d.text}. 낄 수 있는 곳: ${fitsText(this.run.char, id) || '없음'}`);
+    this.refresh();
+  }
+
+  private tapSlot(k: RuneKey, j: number) {
+    const r = this.run, R = runesOf(r);
+    if (this.runePick !== undefined) {
+      const id = R.bag[this.runePick];
+      const ok = slotRune(r, this.runePick, k, j);
+      this.say(ok ? `${RUNES[id].name} → ${k.toUpperCase()} ${j + 1}칸` : R.slots[k].includes(id) ? '같은 룬은 한 스킬에 하나' : '이 스킬에는 못 낍니다');
+      if (ok) this.runePick = undefined;
+    } else if (R.slots[k][j]) {
+      const id = R.slots[k][j]!;
+      unslotRune(r, k, j);
+      this.say(`${RUNES[id].name} 을 뺐습니다 (가방으로)`);
+    } else this.say('가방에서 룬을 먼저 고르세요');
+    this.changed();
   }
 
   /** 설명·알림 띠 (오른쪽 칸 아래 한 줄) */
@@ -260,7 +338,30 @@ export class CampScene extends Phaser.Scene {
     // 오른쪽 칸
     const shop = this.tab === 'shop';
     this.tabBtn.shop.setKind(shop ? 'gold' : 'wood');
-    this.tabBtn.equip.setText(`장비 ${r.equip.length} / ${RUN.equipSlots}`).setKind(shop ? 'wood' : 'gold');
+    const rune = this.tab === 'rune', R = runesOf(r);
+    this.tabBtn.equip.setText(`장비 ${r.equip.length} / ${RUN.equipSlots}`).setKind(this.tab === 'equip' ? 'gold' : 'wood');
+    this.tabBtn.rune.setText(`룬 ${R.bag.length}`).setKind(rune ? 'gold' : 'wood');
+    for (const o of this.runeObjs) o.setVisible(rune);
+    if (rune) {
+      const pickId = this.runePick !== undefined ? R.bag[this.runePick] : undefined;
+      RKEYS.forEach((k, ki) => {
+        const spec = p[k];
+        this.rowSum[ki].setText(spec ? [skillLine(spec), modLine(spec.mod)].filter(Boolean).join('\n') : '아직 안 배움');
+        R.slots[k].forEach((id, j) => {
+          const { x, y } = rslot(ki, j), fit = !pickId || canSlot(pickId, c[k], k);
+          g.fillStyle(0x1b130b, fit ? 1 : 0.4).fillCircle(x, y, RSLOT.r + 4).lineStyle(2, pickId && fit ? 0xfbe7a8 : 0x5a4426, fit ? 1 : 0.4).strokeCircle(x, y, RSLOT.r + 4);
+          if (id) drawRune(g, x, y, RSLOT.r, id, fit ? 1 : 0.4);
+          this.slotTxt[ki * RUNE.slots + j].setText(id ? RUNES[id].name[0] : '').setAlpha(fit ? 1 : 0.4);
+        });
+      });
+      this.bagHead.setText(`가방 ${R.bag.length}${R.bag.length > BAG.max ? ` (앞 ${BAG.max}개만 보임)` : ''}`);
+      for (let i = 0; i < BAG.max; i++) {
+        const id = R.bag[i], { x, y } = bagAt(i);
+        if (id) drawRune(g, x, y, BAG.r, id);
+        if (i === this.runePick) g.lineStyle(3, 0xfbe7a8, 1).strokeCircle(x, y, BAG.r + 5);
+        this.bagRune[i].setText(id ? RUNES[id].name[0] : '');
+      }
+    }
     for (const o of this.shopObjs) o.setVisible(shop);
     if (shop) IDS.forEach((id, i) => {
       const { x, y } = card(i), on = id === this.pick, cx = x + CARD.w / 2;
@@ -270,16 +371,17 @@ export class CampScene extends Phaser.Scene {
     });
     this.buyBtn.setVisible(shop && !!this.pick);
     if (this.pick) this.buyBtn.setText(`사기 ◉ ${SHOP[this.pick].price}`);
+    const eq = this.tab === 'equip';
     this.eqRows.forEach((row, i) => {
       const id = r.equip[i], d = id && EQUIP[id], isNew = !!id && !!r.last?.drops?.includes(id), y = 156 + i * 64;
-      if (!shop) g.fillStyle(0x000000, 0.35).fillRect(656, y, 600, 58)
+      if (eq) g.fillStyle(0x000000, 0.35).fillRect(656, y, 600, 58)
         .lineStyle(d ? 2 : 1, d ? Phaser.Display.Color.HexStringToColor(RARITY[d.rarity].color).color : 0x5a4426, 1).strokeRect(656, y, 600, 58);
-      const pic = !shop && !!d && this.textures.exists(itemKey(id));
+      const pic = eq && !!d && this.textures.exists(itemKey(id));
       if (pic) row.pic.setTexture(itemKey(id)).setDisplaySize(48, 48);
       row.pic.setVisible(pic);
-      row.name.setVisible(!shop).setText(d ? `${isNew ? '★ ' : ''}${d.name} (${RARITY[d.rarity].name})` : '빈 칸').setColor(d ? RARITY[d.rarity].color : COLOR.muted);
-      row.text.setVisible(!shop).setText(d ? d.text : '');
-      row.sell.setVisible(!shop && !!d).setText(d ? `팔기 ${RARITY[d.rarity].sell}` : '');
+      row.name.setVisible(eq).setText(d ? `${isNew ? '★ ' : ''}${d.name} (${RARITY[d.rarity].name})` : '빈 칸').setColor(d ? RARITY[d.rarity].color : COLOR.muted);
+      row.text.setVisible(eq).setText(d ? d.text : '');
+      row.sell.setVisible(eq && !!d).setText(d ? `팔기 ${RARITY[d.rarity].sell}` : '');
     });
     // 가방 4칸
     for (let i = 0; i < RUN.slots; i++) {
