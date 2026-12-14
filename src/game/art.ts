@@ -24,6 +24,12 @@ export function loadArt(scene: Phaser.Scene, names: string[]): void {
 }
 
 export const itemKey = (id: string) => 'item_' + id;
+export const runeKey = (id: string) => 'rune_' + id;
+
+/** 룬 기호 그림 (art/runes/{id}.svg, 흰 기호). 못 받으면 이름 첫 글자 */
+export function loadRunes(scene: Phaser.Scene, ids: readonly string[]): void {
+  for (const id of ids) if (!scene.textures.exists(runeKey(id))) scene.load.image(runeKey(id), `art/runes/${id}.svg`);
+}
 
 /** 효과 그림 (art/fx/{이름}.svg, 흰색이라 setTint 로 색). 이미 있는 것은 건너뜀, 못 받으면 도형으로 그림 */
 export function loadFx(scene: Phaser.Scene): void {

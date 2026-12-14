@@ -320,7 +320,7 @@ test('쌍둥이 별: Q 를 쓰면 W 장판도 (피해 0.5, W 쿨 그대로)', ()
   const f = fight('archer', { r: ['twin'] }, R1);
   f.cast('q');
   const z = mine(f.w)[0];
-  expect(z.dmg).toBeCloseTo(f.spec.w!.dmg * 0.5 as number);
+  expect(z.dmg).toBeCloseTo(v(f.spec.w!).dmg * 0.5);
   expect(f.p.cds.w).toBe(0);
 });
 
