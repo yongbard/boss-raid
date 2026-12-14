@@ -1,4 +1,5 @@
 import type { EquipId } from '../data/equip';
+import type { RuneId } from '../data/runes';
 
 export type Shape =
   | { k: 'circle'; x: number; y: number; r: number }
@@ -119,6 +120,8 @@ export interface Slot { id: ItemId; n: number }
 export type ShopId = ItemId | 'elixirStr' | 'elixirInt' | 'elixirAgi' | 'book' | 'feather';
 export type BuyResult = 'ok' | 'gold' | 'full' | 'max' | 'once';
 /** 한 판 상태. 캠프에서 로컬 저장하므로 JSON 으로 그대로 쓸 수 있는 값만 */
+/** 룬 가방(안 낀 것), 홈(Q·W·E 앞 칸부터), 3택1 고른 수 */
+export interface RunRunes { bag: RuneId[]; slots: Record<'q' | 'w' | 'e', (RuneId | null)[]>; picked: number }
 export interface RunState {
   v: 1; seed: number; char: CharId; diff: Difficulty;
   stage: number; attempt: number;          // stage 0 부터, attempt = 같은 스테이지 다시 한 횟수
@@ -127,7 +130,8 @@ export interface RunState {
   skills: SkillLevels; skillPts: number;
   items: Slot[]; featherStage: number;     // 깃털을 산 스테이지, 처음 -1
   equip: EquipId[];                        // 가진 장비 = 낀 장비 (6칸)
+  runes?: RunRunes;                        // 룬 (9b 전 저장은 없음 → runesOf 가 빈 것을 붙임)
   state: 'camp' | 'over' | 'cleared';
   fighting?: boolean;                      // 보스전 중 저장. 이 채로 다시 열리면 나간 것 = 패배
-  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number; perfect?: number }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것, perfect = 완벽 공략으로 더 굴린 수
+  last?: { win: boolean; gold: number; exp: number; drops?: EquipId[]; dropGold?: number; perfect?: number; runes?: RuneId[] }; // 캠프 위쪽에 보일 지난 보스전. dropGold = 겹치거나 가득 차서 골드로 바뀐 것, perfect = 완벽 공략으로 더 굴린 수
 }
